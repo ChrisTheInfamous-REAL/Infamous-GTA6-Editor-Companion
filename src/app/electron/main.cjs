@@ -295,6 +295,12 @@ function requireStableNetwork() {
   if (networkChangePending) throw new Error('Wait for the network settings change to finish.');
 }
 
+// Function = Main Window Guard for Windows network & firewall IPC
+function requireNetworkWindow(event) {
+  if (!mainWindow || mainWindow.isDestroyed()) throw new Error('Application window is not ready.');
+  if (event?.sender && event.sender !== mainWindow.webContents) throw new Error('Unauthorized network action.');
+}
+
 function startDownload(options) {
   requireTransferAvailable();
   options = { ...options };
@@ -1253,12 +1259,15 @@ ipcMain.handle('windows:ps5-network-fixer', async (event, ps5Ip = '') => {
   const batPath = path.join(__dirname, 'infamous', 'Infamous-PS5-Network-Fixer.bat');
   if (!fs.existsSync(batPath)) throw new Error('Network fixer script is missing from this installation.');
   const cleanIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(String(ps5Ip || '').trim()) ? String(ps5Ip).trim() : '';
-  const appExe = process.execPath || '';
-  const pyExe = pythonBin() || '';
-  const child = spawn('cmd.exe', ['/c', 'start', '""', batPath, cleanIp, appExe, pyExe], {
+  const safeArg = s => String(s || '').replace(/"/g, '');
+  const appExe = safeArg(process.execPath || '');
+  const pyExe = safeArg(pythonBin() || '');
+  const cmdLine = `start "" "${safeArg(batPath)}" "${cleanIp}" "${appExe}" "${pyExe}"`;
+  const child = spawn('cmd.exe', ['/d', '/c', cmdLine], {
     detached: true,
     stdio: 'ignore',
     windowsHide: false,
+    windowsVerbatimArguments: true,
   });
   child.unref();
   send('log', { message: '[network] Launched Infamous-PS5-Network-Fixer.bat (Windows UAC prompt requested).' });
