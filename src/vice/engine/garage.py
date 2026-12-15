@@ -1262,7 +1262,7 @@ _PLATE_TEXT = re.compile(r'([A-Z0-9]+)(?: +([A-Z0-9]+))?')    # a group, then ma
 # the cars whose plate can be changed (_plates' why): parked in a garage spot with the plate in a garage-form record
 # (None, PS5-tested), or (1.51.0, not tested on a PS5 yet) with the placeholder there (no_plate) or in a street-form
 # record (street_record, whose plate the game may swap for the placeholder again when it next saves)
-PLATE_EDIT = (None, 'no_plate', 'street_record')
+PLATE_EDIT = (None, 'no_plate', 'street_record', 'storage_record')
 
 
 def autosave_max():
@@ -1826,10 +1826,11 @@ def _plates(v, recs):
         if not key:
             car['why'] = 'no_record'
             continue
-        if prop is None or cont['slot'] == S_AMBIENT or r['slot'] not in SPOT_INDEX or \
-                PROPERTIES.get(prop['item'], {}).get('kind') == 'impound':
+        is_impound = prop is not None and PROPERTIES.get(prop['item'], {}).get('kind') == 'impound'
+        outside_garage = prop is None or cont['slot'] == S_AMBIENT or r['slot'] not in SPOT_INDEX
+        if is_impound:
             car['why'] = 'not_parked'
-            # Read-only display plate for cars outside a garage (e.g. phone/personal cars), without enabling edits
+            # Read-only display plate for impounded cars, without enabling edits
             if refs[key] == 1 and len(by_id.get(key, [])) == 1:
                 raw = _record_raw(recs[by_id[key][0]])
                 p = record_plate(raw) if raw is not None else None
@@ -1851,11 +1852,11 @@ def _plates(v, recs):
         m = next((m for m in MODELS.values() if m['item'] == r['item']), None)
         p = record_plate(raw) if raw is not None else None
         if p is None or m is None or not m['name'] or struct.unpack_from('<I', raw, 16)[0] != J(m['name'] + '_base_spec'):
-            car['why'] = 'layout'
+            car['why'] = 'not_parked' if outside_garage else 'layout'
             continue
         form, car['offset'], car['old'] = p
         car['plate'] = plate_text(car['old'])
-        car['why'] = 'street_record' if form != 'garage' else 'no_plate' if car['plate'] is None else None
+        car['why'] = 'storage_record' if outside_garage else 'street_record' if form != 'garage' else 'no_plate' if car['plate'] is None else None
         car['tested'] = car['why'] is None
         # a plate the editor can change but whose last position is blank: the game reads that as "no plate" and keeps the
         # car's registered plate (plate_halves refuses to write one now, but an older version or another editor could)

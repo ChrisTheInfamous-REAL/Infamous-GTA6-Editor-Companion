@@ -798,6 +798,41 @@ body .status-bar{padding:6px var(--gutter);min-height:38px}
 body .status-bar #status{font-size:12.5px}
 body .log-dock:not(.expanded){min-height:34px}
 
+/* Demonic Hellforge Modals, Dialogs & Pop-ups */
+body dialog,body dialog.modal{
+ background:
+  radial-gradient(ellipse 90% 35% at 50% 0%,rgba(210,38,14,.24),transparent 62%),
+  linear-gradient(180deg,#180f11,#0e090a)!important;
+ border:1px solid rgba(255,96,40,.38)!important;
+ border-radius:16px!important;
+ color:#fff5ed!important;
+ box-shadow:0 28px 72px rgba(0,0,0,.84),inset 0 1px 0 rgba(255,175,120,.14)!important;
+}
+body dialog::backdrop,body dialog.modal::backdrop{
+ background:rgba(5,3,4,.78)!important;
+ backdrop-filter:blur(8px)!important;
+}
+body dialog :is(h1,h2,h3,h4){
+ color:#fff6ef!important;
+ font-family:Forge,Manrope,sans-serif!important;
+ letter-spacing:.02em;
+}
+body dialog .modal-hint,body dialog p{color:#cbb8b2!important}
+body dialog .modal-actions{
+ border-top:1px solid rgba(255,155,110,.14);
+ padding-top:14px;margin-top:16px;
+}
+body dialog :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
+ background:#0a0708!important;
+ border:1px solid rgba(255,120,70,.28)!important;
+ color:#fff5ec!important;
+ border-radius:9px!important;
+}
+body dialog :is(input,select,textarea):focus-visible{
+ border-color:#ff551e!important;
+ box-shadow:0 0 0 3px rgba(255,86,28,.25)!important;
+}
+
 @media(max-width:1220px){
  #consolePage .inf-console-grid,.inf-cockpit-grid,#libraryPage .inf-library-split,.inf-settings-shell,.inf-help-workbench{grid-template-columns:1fr}
  .inf-sticky-rail,.inf-settings-nav{position:static}

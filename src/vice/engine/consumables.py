@@ -46,6 +46,7 @@ J = money.joaat
 M32 = fl.M32
 Q = money.K_QTY
 POCKET = J('slotid_pocket')
+TOOL_SLOT = J('slotid_tool')
 CHARACTERS, NTH, NAME = guns.CHARACTERS, guns.NTH, guns.NAME
 ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
 
@@ -62,6 +63,22 @@ CONSUMABLES = (
     ('manifestick_pure', J('consumable_pocket_manifestick_002'), 5),
 )
 
+# Heist & theft tools stored in K_MAIN under slotid_tool (verified in game-written GTA VI saves)
+TOOLS = (
+    ('slim_jim', J('tool_slim_jim'), 1),
+    ('key_cloner', J('tool_key_cloner'), 1),
+    ('snap_gun', J('tool_snap_gun'), 1),
+    ('cutoff_tool', J('tool_cutoff_tool'), 1),
+    ('crowbar', J('tool_crowbar'), 1),
+    ('screwdriver', J('tool_screwdriver'), 1),
+    ('dyepack_jammer', J('tool_dyepack_jammer'), 1),
+    ('police_scanner', J('tool_police_scanner'), 1),
+    ('relay_box', J('tool_relay_box'), 1),
+    ('parachute_backpack', J('tool_parachute_backpack'), 1),
+    ('lure_freshwater', J('tool_lure_freshwater_small_001'), 1),
+    ('lure_saltwater', J('tool_lure_saltwater_small_001'), 1),
+)
+
 # Pocket items in catalog_sp never seen in game-only saves; never included in 'all'
 EXPERIMENTAL = (
     ('trauma_kit', J('consumable_pocket_trauma_kit_001'), 10),
@@ -71,11 +88,14 @@ EXPERIMENTAL = (
     ('pet_snacks', J('consumable_pocket_petsnack_001'), 10),
 )
 
-ALL_CONSUMABLES = CONSUMABLES + EXPERIMENTAL
+ALL_CONSUMABLES = CONSUMABLES + TOOLS + EXPERIMENTAL
 ORDER = [h for _, h, _ in CONSUMABLES]
+TOOL_ORDER = [h for _, h, _ in TOOLS]
 ALL_ORDER = [h for _, h, _ in ALL_CONSUMABLES]
 MOST = {h: most for _, h, most in ALL_CONSUMABLES}
+SLOT_OF = {h: TOOL_SLOT for _, h, _ in TOOLS}
 PROVEN_IDS = frozenset(ORDER)
+TOOL_IDS = frozenset(TOOL_ORDER)
 EXPERIMENTAL_IDS = frozenset(h for _, h, _ in EXPERIMENTAL)
 
 RAW_NAME = {
@@ -88,6 +108,18 @@ RAW_NAME = {
     J('consumable_pocket_weed_420'): 'consumable_pocket_weed_420',
     J('consumable_pocket_manifestick_001'): 'consumable_pocket_manifestick_001',
     J('consumable_pocket_manifestick_002'): 'consumable_pocket_manifestick_002',
+    J('tool_slim_jim'): 'tool_slim_jim',
+    J('tool_key_cloner'): 'tool_key_cloner',
+    J('tool_snap_gun'): 'tool_snap_gun',
+    J('tool_cutoff_tool'): 'tool_cutoff_tool',
+    J('tool_crowbar'): 'tool_crowbar',
+    J('tool_screwdriver'): 'tool_screwdriver',
+    J('tool_dyepack_jammer'): 'tool_dyepack_jammer',
+    J('tool_police_scanner'): 'tool_police_scanner',
+    J('tool_relay_box'): 'tool_relay_box',
+    J('tool_parachute_backpack'): 'tool_parachute_backpack',
+    J('tool_lure_freshwater_small_001'): 'tool_lure_freshwater_small_001',
+    J('tool_lure_saltwater_small_001'): 'tool_lure_saltwater_small_001',
     J('consumable_pocket_trauma_kit_001'): 'consumable_pocket_trauma_kit_001',
     J('consumable_pocket_first_aid_kit_001'): 'consumable_pocket_first_aid_kit_001',
     J('consumable_pocket_health_bar_001'): 'consumable_pocket_health_bar_001',
@@ -106,6 +138,18 @@ LABEL = {
     J('consumable_pocket_weed_420'): itemnames.ITEM_LABELS.get(J('consumable_pocket_weed_420'), 'Joint'),
     J('consumable_pocket_manifestick_001'): itemnames.ITEM_LABELS.get(J('consumable_pocket_manifestick_001'), 'Vitality Manifestick'),
     J('consumable_pocket_manifestick_002'): itemnames.ITEM_LABELS.get(J('consumable_pocket_manifestick_002'), 'Pure Manifestick'),
+    J('tool_slim_jim'): 'Slim Jim',
+    J('tool_key_cloner'): 'Key Cloner',
+    J('tool_snap_gun'): 'Snap Gun',
+    J('tool_cutoff_tool'): 'Cut-Off Tool',
+    J('tool_crowbar'): 'Crowbar',
+    J('tool_screwdriver'): 'Screwdriver',
+    J('tool_dyepack_jammer'): 'Dye-Pack Jammer',
+    J('tool_police_scanner'): 'Police Scanner',
+    J('tool_relay_box'): 'Relay Box',
+    J('tool_parachute_backpack'): 'Parachute Backpack',
+    J('tool_lure_freshwater_small_001'): 'Freshwater Lure',
+    J('tool_lure_saltwater_small_001'): 'Saltwater Lure',
     J('consumable_pocket_trauma_kit_001'): 'Trauma Kit',
     J('consumable_pocket_first_aid_kit_001'): 'First Aid Kit',
     J('consumable_pocket_health_bar_001'): 'Energy Bar',
@@ -119,6 +163,18 @@ HINT = {
     J('consumable_pocket_bullshark_001'): 'Orange vial',
     J('consumable_pocket_manifestick_001'): 'Health booster',
     J('consumable_pocket_manifestick_002'): 'Focus booster',
+    J('tool_slim_jim'): 'Car door theft tool',
+    J('tool_key_cloner'): 'Electronic keyfob cloner',
+    J('tool_snap_gun'): 'Lockpicking snap gun',
+    J('tool_cutoff_tool'): 'Cuts Scoop Containers & padlocks',
+    J('tool_crowbar'): 'Pry & break-in tool',
+    J('tool_screwdriver'): 'Basic theft & pry tool',
+    J('tool_dyepack_jammer'): 'Disables bank dye packs',
+    J('tool_police_scanner'): 'Monitors police radio',
+    J('tool_relay_box'): 'Keyless signal relay tool',
+    J('tool_parachute_backpack'): 'Base-jump & bailout chute',
+    J('tool_lure_freshwater_small_001'): 'Freshwater fishing lure',
+    J('tool_lure_saltwater_small_001'): 'Saltwater fishing lure',
 }
 
 
@@ -133,7 +189,7 @@ class _State:
         qty = guns._column(inv[money.K_MAIN][Q], False)
         self.rows = {}                                           # item -> {'pos', 'guid', 'qty'}
         for r in self.view['rows']:
-            if r['item'] not in MOST or r['slot'] != POCKET:
+            if r['item'] not in MOST or r['slot'] != SLOT_OF.get(r['item'], POCKET):
                 continue                                         # other items, and a consumable kept elsewhere (the safehouse)
             if r['list'] != 1 or r['parent_guid'] != self.view['root'] or r['item'] in self.rows or qty[r['pos']] < 1:
                 raise fl.FeatureError('consumables_layout')
@@ -166,7 +222,7 @@ def read(b):
     chars = []
     for who, name, nth in CHARACTERS:
         c = {'key': who, 'name': name, 'problem': None, 'items': None, 'itemsFree': None,
-             'consumables': [], 'experimental': []}
+             'consumables': [], 'tools': [], 'experimental': []}
         try:
             if invs is None:
                 raise fl.FeatureError('consumables_layout')
@@ -179,6 +235,8 @@ def read(b):
         c['itemsFree'] = max(0, ITEM_MAX - c['items'])
         for key, h, most in CONSUMABLES:
             c['consumables'].append(_entry(st, key, h, most, exp=False))
+        for key, h, most in TOOLS:
+            c['tools'].append(_entry(st, key, h, most, exp=False))
         for key, h, most in EXPERIMENTAL:
             c['experimental'].append(_entry(st, key, h, most, exp=True))
         chars.append(c)
@@ -224,7 +282,7 @@ class _NewRows:
     """The rows a character gets, in the form items._layout takes: one pocket row per consumable added."""
 
     def __init__(self, st, add):
-        self.rows = [{'list': 1, 'item': h, 'slot': POCKET, 'parent': ('old', st.view['root']), 'qty': q, 'eq': False,
+        self.rows = [{'list': 1, 'item': h, 'slot': SLOT_OF.get(h, POCKET), 'parent': ('old', st.view['root']), 'qty': q, 'eq': False,
                       'extra': {}} for h, q in add]
 
 

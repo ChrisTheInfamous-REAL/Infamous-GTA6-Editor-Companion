@@ -7,7 +7,7 @@
   const MANUAL = '__garlic_new_account__';
 
   // Function Parse Account ID
-  // GarlicTransfer Enhanced: an Account ID typed by hand. Accepts the 16
+  // InfamousGTA6 Editor Enhanced: an Account ID typed by hand. Accepts the 16
   // hexadecimal characters (with or without 0x) and the decimal PSN account
   // ID shown by account ID lookup sites (any other length of digits),
   // converted exactly with BigInt.
@@ -115,7 +115,7 @@
       const account = state.accounts.find(item => item.id === id);
       if (!manual && (!accountId(id) || account)) return false;
       if (!nameDialog || !nameForm || !nameInput) {
-        report(uiText('Account naming is unavailable. Restart GarlicTransfer and try again.'), true);
+        report(uiText('Account naming is unavailable. Restart InfamousGTA6 Editor and try again.'), true);
         return false;
       }
       naming = { id: manual ? '' : id, opener, resolve: offer?.resolve, manual, select: offer?.select === true };

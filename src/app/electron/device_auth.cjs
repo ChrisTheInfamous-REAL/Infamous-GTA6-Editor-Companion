@@ -18,7 +18,7 @@ async function responseJson(response) {
 async function authorizeDevice({
   serverUrl,
   proxyUrl = '',
-  name = 'GarlicTransfer installation',
+  name = 'InfamousGTA6 Editor',
   onPending,
   openExternal,
   onBrowserOpenFailed,

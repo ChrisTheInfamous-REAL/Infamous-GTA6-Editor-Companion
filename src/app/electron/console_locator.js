@@ -76,7 +76,7 @@
       const button = item.pairButton, label = uiText(pairingLabels.get(status));
       const eligible = canUsePairing(console), hasMenu = eligible && savedPairing(status);
       const disabled = locked || !eligible || (!hasMenu && status !== 'unpaired');
-      const hint = !pairingAvailable ? uiText('Pairing is unavailable. Restart GarlicTransfer to try again.')
+      const hint = !pairingAvailable ? uiText('Pairing is unavailable. Restart InfamousGTA6 Editor to try again.')
         : !ps5(console) ? uiText('Select a discovered PS5 to pair it.')
         : !eligible ? uiText('Pairing requires the console ID and full firmware version. Discover this PS5 again.')
         : uiText(pairingHints[status]);

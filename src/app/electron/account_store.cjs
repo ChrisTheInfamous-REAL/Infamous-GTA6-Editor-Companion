@@ -120,7 +120,7 @@ class AccountStore {
     if (!this.recoveryRequired || !this.recoveryFile) return;
     const data = await this.fs.readFile(this.stateFile);
     if (!this.recoveryData || !Buffer.from(data).equals(this.recoveryData)) {
-      throw new Error('The account list changed after recovery. Restart GarlicTransfer to reload it before saving.');
+      throw new Error('The account list changed after recovery. Restart InfamousGTA6 Editor to reload it before saving.');
     }
   }
 

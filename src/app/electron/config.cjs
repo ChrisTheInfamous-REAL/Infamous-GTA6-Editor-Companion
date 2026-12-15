@@ -105,7 +105,7 @@ function saveSettings(settings) {
   const rememberPairing = settings.rememberPairing === undefined ? previous.rememberPairing : Boolean(settings.rememberPairing);
   const proxyUrl = normalizeProxyUrl(settings.proxyUrl ?? previous.proxyUrl);
   if (!limit) throw new Error(`Enter the JB firmware limit as major.minor, for example ${DEFAULT_JB_FIRMWARE}.`);
-  const lines = ['; GarlicTransfer settings'];
+  const lines = ['; InfamousGTA6 Editor settings'];
   for (const field of fields) {
     const value = field === 'uiLayout' ? (/^[a-z][a-z0-9-]{0,63}$/.test(settings[field] || '') ? settings[field] : 'chill')
       : field === 'uiLanguage' ? i18n.preference(settings[field])

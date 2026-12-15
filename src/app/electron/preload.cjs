@@ -186,7 +186,7 @@ contextBridge.exposeInMainWorld('infamous',{
   exportCopy:(id,n)=>callInf('export',id,n),
   resolve:(id,n)=>callInf('path',id,n),
   remove:id=>callInf('remove',id),
-  studio:(id,n)=>callInf('studio',id,n,window.localStorage.getItem('extraArt')==='yes'),
+  studio:(id,n)=>callInf('studio',id,n,window.localStorage.getItem('extraArt')!=='no'),
   credits:()=>callInf('credits'),
   notices:()=>callInf('notices'),
   revision:cb=>{ipcRenderer.on('inf:revision',(_,copy)=>cb(copy))}

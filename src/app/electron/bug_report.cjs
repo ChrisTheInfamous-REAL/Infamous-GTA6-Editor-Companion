@@ -124,7 +124,7 @@ function reportText({ app = {}, versions = process.versions, settings = {}, osMo
   now = new Date(), problem = {}, garlic = null } = {}) {
   const asked = cleanProblem(problem);
   const lines = [
-    'GarlicTransfer bug report',
+    'InfamousGTA6 Editor bug report',
     `Created: ${now.toISOString()}`,
     '',
     '[Problem]',
@@ -189,7 +189,7 @@ function buildBugReport({ app, settings, log = '', versions, osModule, now = new
 function summaryText({ app = {}, osModule = os, problem = {} } = {}) {
   const asked = cleanProblem(problem);
   const lines = [
-    `GarlicTransfer ${app.version || 'unknown'}${app.portable ? ' (portable)' : ''}`,
+    `InfamousGTA6 Editor ${app.version || 'unknown'}${app.portable ? ' (portable)' : ''}`,
     `System: ${osModule.type()} ${osModule.release()} (${osModule.arch()})`,
     `While: ${AREAS[asked.area]}`,
     '',

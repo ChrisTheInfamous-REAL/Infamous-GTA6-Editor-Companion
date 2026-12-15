@@ -28,7 +28,7 @@ bar.innerHTML=`<div class="if-crumb"><span id="if-title">Overview</span><span id
 doc.body.insertAdjacentHTML('beforeend',`<aside class="if-toast" role="status" id="if-toast" hidden></aside><div class="if-drop-overlay" hidden id="if-drop">${ic('folder-input')}<strong>Drop to import</strong><span>Keep the original and review a local copy</span></div>
 <dialog class="if-dialog" id="if-dialog"></dialog>`);
 const dialog=$('if-dialog');
-$('infExternalArt').checked=localStorage.getItem('extraArt')==='yes';
+$('infExternalArt').checked=localStorage.getItem('extraArt')!=='no';
 $('infExternalArt').onchange=e=>localStorage.setItem('extraArt',e.target.checked?'yes':'no');
 function modal(t,html){
   dialog.innerHTML=`<div class="if-modal-top"><h2>${t}</h2>${ib('close','Close','x')}</div>${html}`;

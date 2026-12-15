@@ -137,7 +137,7 @@ function createTransferWatch({ history, window = () => null, notify = () => {}, 
     };
     const title = (titles[`${entry.kind}:${entry.outcome}`] || (() => t('Transfer finished')))();
     const count = String(entry.count);
-    const body = entry.outcome !== 'done' ? (entry.message ? t(entry.message) : t('Open GarlicTransfer to see what happened.'))
+    const body = entry.outcome !== 'done' ? (entry.message ? t(entry.message) : t('Open InfamousGTA6 Editor to see what happened.'))
       : (entry.kind === 'upload' ? t('Saves sent: {0}.') : t('Saves downloaded: {0}.')).replace('{0}', count);
     try {
       notify({ title, body });

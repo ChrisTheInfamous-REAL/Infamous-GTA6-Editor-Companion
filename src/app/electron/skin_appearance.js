@@ -95,7 +95,7 @@
       document.title = theme?.brandName || originalTitle;
       image.alt = theme?.logo ? `${name} logo` : `${name} mascot`;
       const title = brand.querySelector('span'); title.textContent = name;
-      const subtitle = document.createElement('small'); subtitle.textContent = 'GarlicTransfer'; title.appendChild(subtitle);
+      const subtitle = document.createElement('small'); subtitle.textContent = 'InfamousGTA6 Editor'; title.appendChild(subtitle);
       if (classicBrand && originalClassic) {
         classicBrand.replaceChildren(...Array.from(originalClassic.childNodes, node => node.cloneNode(true)));
         if (theme?.brandName || theme?.logo) {
@@ -129,7 +129,7 @@
         layout?.reset(); branding(skin); onApply(Boolean(skin)); return true;
       }
       try {
-        if (!layout || typeof bridge.getSkinTheme !== 'function') throw new Error('Layout themes are unavailable. Restart GarlicTransfer.');
+        if (!layout || typeof bridge.getSkinTheme !== 'function') throw new Error('Layout themes are unavailable. Restart InfamousGTA6 Editor.');
         const theme = await bridge.getSkinTheme(skin.id);
         if (current !== themeRequest) return false;
         layout.apply({ ...theme, id: skin.id });

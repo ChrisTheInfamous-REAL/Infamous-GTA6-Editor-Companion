@@ -18,7 +18,7 @@ const net = require('node:net');
 const os = require('node:os');
 
 const VIRTUAL = /(vEthernet|Hyper-V|VirtualBox|VMware|VMnet|WSL|Tailscale|ZeroTier|WireGuard|OpenVPN|NordLynx|ProtonVPN|Mullvad|Hamachi|TAP-|\btap\d|\btun\d|utun|docker|br-|virbr|vboxnet|ham\d)/i;
-const RULE_NAME = 'GarlicTransfer - PS5 Data Transfer';
+const RULE_NAME = 'InfamousGTA6 Editor - PS5 Data Transfer';
 
 // Function = IPv4 Number
 function ipv4Number(address) {
@@ -50,7 +50,7 @@ function cards(interfaces = os.networkInterfaces()) {
 }
 
 // Function = Check
-// GarlicTransfer 0.5.0: texts are marked with t so the interface
+// InfamousGTA6 Editor 0.5.0: texts are marked with t so the interface
 // shows them in its language. A template keeps its parts and values
 // (`titleText` / `detailText`) for the renderer; `title` / `detail` stay
 // plain English for the copied report.
@@ -140,7 +140,7 @@ $profiles = Get-NetConnectionProfile | ForEach-Object { [pscustomobject]@{ alias
 `;
 
 // Function = App Program
-// Rules for this app's python.exe: any GarlicTransfer folder (installed,
+// Rules for this app's python.exe: any InfamousGTA6 Editor folder (installed,
 // portable unpack folders, temporary folders the portable used before).
 const isAppPython = program => /garlic/i.test(program) && /python\.exe$/i.test(program);
 
@@ -203,9 +203,9 @@ function macChecks({ globalState = '' } = {}) {
   const on = /enabled|State = 1|State = 2/i.test(globalState);
   return [
     check('mac-local', 'info', t('macOS 15 and later: allow Local Network'),
-      t('System Settings → Privacy & Security → Local Network → turn GarlicTransfer on. Without it macOS hides the PS5 from the app.')),
+      t('System Settings → Privacy & Security → Local Network → turn InfamousGTA6 Editor on. Without it macOS hides the PS5 from the app.')),
     on ? check('mac-firewall', 'info', t('The macOS firewall is on'),
-      t('If macOS asked whether to accept incoming connections for GarlicTransfer or python3, answer Allow. System Settings → Network → Firewall → Options shows the choice.'))
+      t('If macOS asked whether to accept incoming connections for InfamousGTA6 Editor or python3, answer Allow. System Settings → Network → Firewall → Options shows the choice.'))
       : check('mac-firewall', 'ok', t('The macOS firewall is off')),
   ];
 }

@@ -70,7 +70,7 @@ async function requireExportPath(destination) {
     for (const [root, candidate] of [[store.root, selected], [canonical, throughParent], [canonical, target]]) {
       const relative = path.relative(root, candidate);
       if (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
-        throw new Error(i18n.t('Choose an export folder outside GarlicTransfer’s temporary workspaces.'));
+        throw new Error(i18n.t('Choose an export folder outside InfamousGTA6 Editor’s temporary workspaces.'));
       }
     }
   }
@@ -416,7 +416,7 @@ async function postMultipart({ serverUrl, workerKey, proxyUrl, operation, accoun
   checkCanceled(signal);
   const crypto = require('node:crypto');
   const { once } = require('node:events');
-  const boundary = `----GarlicTransfer${crypto.randomBytes(16).toString('hex')}`;
+  const boundary = `----InfamousGTA6 Editor${crypto.randomBytes(16).toString('hex')}`;
   const url = new URL(`${apiOrigin(serverUrl)}/api/v1/jobs`);
   const fields = [['operation', operation]];
   if (operation === 'decrypt') fields.push(['include_sce_sys', 'true']);
@@ -829,7 +829,7 @@ async function runSaveJob(options, trustedInspection) {
   if (local) {
     if (!isIP(localHost)) throw new Error('enter a valid local oracle IP in Settings');
     if (!['ps4', 'ps5'].includes(platform)) throw new Error('unsupported local save platform');
-    if (typeof ensureLocalWorker !== 'function') throw new Error('the local save helper is not available; restart GarlicTransfer');
+    if (typeof ensureLocalWorker !== 'function') throw new Error('the local save helper is not available; restart InfamousGTA6 Editor');
   } else if (!String(workerKey || '').trim()) {
     if (sender && !sender.isDestroyed()) sender.send('device:event', { type: 'required' });
     throw new Error('Authorize the app first!');
@@ -1064,7 +1064,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
   });
   ipcMain.handle('save-editor:local-file', async (_event, { assets, entryId, filename, localSource, storageRoot }) => {
     if (localSource === 'localfolder') {
-      if (!localFolder) throw new Error('LocalFolder is unavailable. Restart GarlicTransfer.');
+      if (!localFolder) throw new Error('LocalFolder is unavailable. Restart InfamousGTA6 Editor.');
       return storageAccess(() => localFolder.inputs(entryId, filename), entryId, storageRoot);
     }
     if (localSource === 'pc') {
@@ -1134,7 +1134,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
     const target = await prepareWorkspaceReplacement(root, relative);
     const confirmation = await dialog.showMessageBox({
       type: 'question',
-      title: 'GarlicTransfer',
+      title: 'InfamousGTA6 Editor',
       message: i18n.t`Do you want to replace ${path.basename(target.selected)}?`,
       buttons: [i18n.t('No'), i18n.t('Yes')],
       defaultId: 0,
@@ -1204,7 +1204,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
   ipcMain.handle('save-editor:show', (_event, selected) => shell.showItemInFolder(selected));
   ipcMain.handle('save-editor:backup-local', async (_event, { assets, entryId, filename, localSource, storageRoot }) => {
     if (localSource === 'localfolder') {
-      if (!localFolder) throw new Error('LocalFolder is unavailable. Restart GarlicTransfer.');
+      if (!localFolder) throw new Error('LocalFolder is unavailable. Restart InfamousGTA6 Editor.');
       return storageAccess(() => localFolder.backup(entryId, filename), entryId, storageRoot);
     }
     if (localSource === 'pc') {
@@ -1220,7 +1220,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
   });
   // Function Save Operation
   async function saveOperation(event, action) {
-    if (jobsClosing) throw new Error('GarlicTransfer is closing.');
+    if (jobsClosing) throw new Error('InfamousGTA6 Editor is closing.');
     requireStableNetwork?.();
     if (activeJob) throw new Error('another save operation is already running');
     const controller = new AbortController();
@@ -1279,7 +1279,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
     if (!pcStore || !['pc', 'localfolder'].includes(options?.localSource)) throw new Error('Choose saves from Save storage.');
     if (typeof options.storageRoot !== 'string' || !options.storageRoot) throw new Error('Refresh Save storage before using the selected saves.');
     const source = options.localSource === 'localfolder' ? localFolder : pcStore;
-    if (!source) throw new Error('LocalFolder is unavailable. Restart GarlicTransfer.');
+    if (!source) throw new Error('LocalFolder is unavailable. Restart InfamousGTA6 Editor.');
     const grouped = options.files !== undefined;
     const descriptors = grouped ? options.files : [{ entryId: options.entryId, filename: options.filename }];
     if (!Array.isArray(descriptors) || !descriptors.length || descriptors.some(item => !item || typeof item.filename !== 'string'
@@ -1696,14 +1696,14 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
 
   // Function = LocalFolder State
   ipcMain.handle('save-editor:localfolder-state', (_event, root) => storageAccess(async paths => {
-    if (!localFolder) throw new Error('LocalFolder is unavailable. Restart GarlicTransfer.');
+    if (!localFolder) throw new Error('LocalFolder is unavailable. Restart InfamousGTA6 Editor.');
     return { root: await localFolder.folder(paths.libraryRoot) };
   }));
   // Function = Open LocalFolder
   ipcMain.handle('save-editor:localfolder-open', (_event, root) => {
     requireLocalFolderAvailable?.();
     return storageAccess(async paths => {
-      if (!localFolder) throw new Error('LocalFolder is unavailable. Restart GarlicTransfer.');
+      if (!localFolder) throw new Error('LocalFolder is unavailable. Restart InfamousGTA6 Editor.');
       const folder = await localFolder.folder(paths.libraryRoot);
       const error = await shell.openPath(folder);
       if (error) throw new Error(error);

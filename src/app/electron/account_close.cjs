@@ -64,7 +64,7 @@ function registerAccountClose({ app, window, ipcMain, dialog, timeoutMs = 15000,
     let discard = false;
     try {
       const choice = await dialog.showMessageBox(window, {
-        type: 'error', title: 'GarlicTransfer', message: t('Could not save account names.'),
+        type: 'error', title: 'InfamousGTA6 Editor', message: t('Could not save account names.'),
         detail: t(result.error || 'Keep editing to correct the names or retry saving.'),
         buttons: [t('Keep editing'), t('Discard unsaved names and close')],
         defaultId: 0, cancelId: 0, noLink: true,

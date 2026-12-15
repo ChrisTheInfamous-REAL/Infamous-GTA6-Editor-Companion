@@ -43,7 +43,7 @@
 
   // Verified offline PS5 & GTA VI Data Transfer Error Codex.
   // Every entry below is backed by official PlayStation 5 Support docs,
-  // InfamousGTA6 Editor (NotHGM/save-garage) transfer diagnostics, or GarlicTransfer protocol results.
+  // InfamousGTA6 Editor (NotHGM/save-garage) transfer diagnostics, or InfamousGTA6 Editor protocol results.
   const CODEX = [
     {
       code: 'CE-112025-1',
@@ -55,7 +55,7 @@
       description: 'The PS5 broadcast on UDP 1006 or connection on TCP 1004–1005 could not reach this PC.',
       steps: [
         'Keep both the PS5 and PC on the same home router (no guest Wi-Fi, VPN, or AP/client isolation).',
-        'On Windows, set your active network profile to Private and allow GarlicTransfer / python.exe through Windows Firewall (TCP 1004–1005, UDP 1006).',
+        'On Windows, set your active network profile to Private and allow InfamousGTA6 Editor / python.exe through Windows Firewall (TCP 1004–1005, UDP 1006).',
         'On macOS, allow incoming connections in Firewall and enable Local Network permission for the app.',
         'Start pairing in the app first, then open Data Transfer on the PS5 within 5 minutes.',
       ],
@@ -198,12 +198,12 @@
       code: 'NW-102264-3',
       prefixes: ['NW-102264'],
       category: 'Return / Upload',
-      source: 'GarlicTransfer & InfamousGTA6 Editor',
+      source: 'InfamousGTA6 Editor & InfamousGTA6 Editor',
       title: 'PS5 stopped Data Transfer right after the power button step',
       onPs5: 'Can’t transfer data. (NW-102264-3 / NW-102264-5)',
       description: 'The PS5 accepted the power button step, then closed the command connection before requesting any save (0/24 bytes) or failed to reach TCP port 1005 on this PC.',
       steps: [
-        'Allow GarlicTransfer and python.exe through Windows Firewall (TCP 1004–1005, UDP 1006) and set the PC network to Private.',
+        'Allow InfamousGTA6 Editor and python.exe through Windows Firewall (TCP 1004–1005, UDP 1006) and set the PC network to Private.',
         'Turn off VPNs/proxies, keep both devices on the same home router, and ensure IPv6 is enabled on your PC network adapter.',
         'Confirm the save is resigned for the destination PS5 user’s 16-character Account ID (Save Library → Resign).',
         'On the PS5, press OK, return to the home screen, open Data Transfer again, and retry.',
@@ -219,7 +219,7 @@
       description: 'The PS5 attempted to connect back to this PC on TCP 1005 during Return Saves, but the connection was blocked or dropped.',
       steps: [
         'Disable any VPN or proxy on your PC and verify both devices are on the same home network (no guest Wi-Fi).',
-        'Set Windows Network Profile to Private and allow Python / GarlicTransfer in Windows Firewall and any third-party antivirus suite.',
+        'Set Windows Network Profile to Private and allow Python / InfamousGTA6 Editor in Windows Firewall and any third-party antivirus suite.',
         'Verify IPv6 is enabled on the network adapter your PC uses to reach the PS5.',
       ],
     },
@@ -241,13 +241,13 @@
       code: 'NW-102265-6',
       prefixes: ['NW-102265'],
       category: 'Transfer Network',
-      source: 'PlayStation Support · GarlicTransfer #19',
+      source: 'PlayStation Support · InfamousGTA6 Editor #19',
       title: 'Unable to connect to server / transfer listener',
       onPs5: 'Unable to connect to the server (NW-102265-6)',
       description: 'The PS5 could not establish a connection to the transfer listener on this PC (also reported on PS5 firmware 14.23 when upload closes right after the 0x91 power signal).',
       steps: [
         'Ensure both PC and PS5 are on the same local network with no guest isolation or VPN.',
-        'Allow GarlicTransfer / python.exe through your firewall on TCP 1004–1005 and UDP 1006.',
+        'Allow InfamousGTA6 Editor / python.exe through your firewall on TCP 1004–1005 and UDP 1006.',
         'Enable IPv6 on your PC network adapter and retry from the PS5 home screen.',
         'If on PS5 firmware 14.23 and upload closes immediately after the power signal, export a bug report with the activity log.',
       ],
@@ -296,7 +296,7 @@
       code: '0x11',
       prefixes: ['0X11'],
       category: 'Data Transfer Result',
-      source: 'GarlicTransfer Protocol',
+      source: 'InfamousGTA6 Editor Protocol',
       title: RESULTS[0x11].title,
       onPs5: 'Data Transfer result 0x11',
       description: RESULTS[0x11].description,
@@ -306,7 +306,7 @@
       code: '0x17',
       prefixes: ['0X17'],
       category: 'Data Transfer Result',
-      source: 'GarlicTransfer Protocol',
+      source: 'InfamousGTA6 Editor Protocol',
       title: RESULTS[0x17].title,
       onPs5: 'Data Transfer result 0x17',
       description: RESULTS[0x17].description,
@@ -359,7 +359,7 @@
       code,
       title: 'Unlisted PS5 screen code',
       onPs5: code,
-      description: `${code} is not in the verified offline codex yet. GarlicTransfer does not guess fixes for unlisted codes.`,
+      description: `${code} is not in the verified offline codex yet. InfamousGTA6 Editor does not guess fixes for unlisted codes.`,
       steps: ['Look the code up on GarlicSaves (button below) or PlayStation Support.', 'Report it with the activity log if it happened during a transfer.'],
     };
   }

@@ -155,7 +155,7 @@
       showStatus('saving', 'Saving Privacy mode…');
       try {
         const api = typeof bridge === 'function' ? bridge() : bridge;
-        if (typeof api?.setYouTubeMode !== 'function') throw new Error('Privacy mode cannot be saved. Restart GarlicTransfer.');
+        if (typeof api?.setYouTubeMode !== 'function') throw new Error('Privacy mode cannot be saved. Restart InfamousGTA6 Editor.');
         const saved = await api.setYouTubeMode(requested);
         if (disposed) return false;
         if (saved !== requested && saved?.youtubeMode !== requested) throw new Error('Privacy mode was not saved. Try again.');

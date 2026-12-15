@@ -166,7 +166,7 @@ controls.externalTitleId.addEventListener('input', () => {
 // Function = Confirmation
 async function confirmAction(message) {
   if (typeof window.saveTransfer.confirm !== 'function') {
-    status(uiText('Confirmation is unavailable. Restart GarlicTransfer and try again.'));
+    status(uiText('Confirmation is unavailable. Restart InfamousGTA6 Editor and try again.'));
     return false;
   }
   try { return await window.saveTransfer.confirm(message) === true; }
@@ -209,7 +209,7 @@ function options() {
     sourcePort: Number(controls.sourcePort.value || 1004),
     dataPort: Number(controls.dataPort.value || 1005),
     discoveryPort: Number(controls.discoveryPort.value || 1006),
-    uploadDisplayName: controls.uploadDisplayName.value.trim() || 'GarlicTransfer',
+    uploadDisplayName: controls.uploadDisplayName.value.trim() || 'InfamousGTA6 Editor',
     preferIpv6: 'auto',
     rememberPairing: controls.rememberPairing.checked,
     jbFirmwareLimit: controls.jbFirmwareLimit ? controls.jbFirmwareLimit.value.trim() : consoleInfo.DEFAULT_JB_FIRMWARE,
@@ -477,9 +477,9 @@ async function openAdapterSettings() {
     networkSettingsHost = host;
     const name = result.interfaceAlias || networkAdapter?.interfaceAlias;
     controls.networkInstructions.textContent = result.opened === 'properties'
-      ? uiText('In Windows, check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to GarlicTransfer.')
-      : name ? uiText`In Windows Network Connections, right-click ${name} and choose Properties. Check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to GarlicTransfer.`
-        : uiText('In Windows Network Connections, right-click the adapter used for your PS5 and choose Properties. Check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to GarlicTransfer.');
+      ? uiText('In Windows, check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to InfamousGTA6 Editor.')
+      : name ? uiText`In Windows Network Connections, right-click ${name} and choose Properties. Check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to InfamousGTA6 Editor.`
+        : uiText('In Windows Network Connections, right-click the adapter used for your PS5 and choose Properties. Check Internet Protocol Version 6 (TCP/IPv6), click OK, then return to InfamousGTA6 Editor.');
   } catch (error) {
     if (request === networkRequest) {
       networkSettingsHost = '';
@@ -1456,7 +1456,7 @@ function saveWorkerMode(enabled, { report = true } = {}) {
   const request = ++workerModeVersion, settingsVersion = settingsSaveVersion;
   if (report) controls.settingsStatus.textContent = uiText('Saving worker mode…');
   const saving = workerModeQueue.then(() => {
-    if (typeof window.saveTransfer.setWorkerMode !== 'function') throw new Error('Restart GarlicTransfer to update worker settings.');
+    if (typeof window.saveTransfer.setWorkerMode !== 'function') throw new Error('Restart InfamousGTA6 Editor to update worker settings.');
     return window.saveTransfer.setWorkerMode(enabled);
   });
   workerModeQueue = saving.then(() => {
@@ -1641,7 +1641,7 @@ controls.manualConnectBtn.addEventListener('click', async () => {
 });
 
 let deviceAuthorizationPending = false;
-const authorizationDescriptionDefault = uiText('Remote oracle and online save tools require an authorized GarlicTransfer installation. Authorize this app with your GarlicSaves account to continue.');
+const authorizationDescriptionDefault = uiText('Remote oracle and online save tools require an authorized InfamousGTA6 Editor installation. Authorize this app with your GarlicSaves account to continue.');
 function hideDeviceAuthFallback() {
   controls.deviceAuthFallback.hidden = true;
 }
@@ -1848,7 +1848,7 @@ controls.firewallHelperBtn.addEventListener('click', async () => {
   controls.firewallStatus.textContent = uiText('Requesting Windows permission for local network access…');
   try {
     await window.saveTransfer.runFirewallHelper();
-    controls.firewallStatus.textContent = uiText('Local network access is allowed until GarlicTransfer closes.');
+    controls.firewallStatus.textContent = uiText('Local network access is allowed until InfamousGTA6 Editor closes.');
   } catch (error) {
     controls.firewallStatus.textContent = uiText`Could not allow local network access: ${error.message}`;
   } finally {

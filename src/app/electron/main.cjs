@@ -241,6 +241,7 @@ function stopActive() {
   active = null;
   if (session) session.canceled = true;
   if (session && session.powerTimer) clearTimeout(session.powerTimer);
+  if (session && session.finishTimer) clearTimeout(session.finishTimer);
   if (session && session.metadataProcess && !session.metadataClosed) session.metadataProcess.kill();
   if (session && session.process && session.process.exitCode === null) {
     if (session.kind === 'upload' && session.process.stdin.writable) session.process.stdin.end();
@@ -755,7 +756,7 @@ function startUpload(options) {
       DT_PORT: String(options.sourcePort || 1004),
       DT_DATA_PORT: String(options.dataPort || 1005),
       DT_DISCOVERY_PORT: String(options.discoveryPort || 1006),
-      DT_HOST_NAME: String(options.uploadDisplayName || 'GarlicTransfer'),
+      DT_HOST_NAME: String(options.uploadDisplayName || 'InfamousGTA6 Editor'),
       // ensureOracle() has already resolved these: for the volunteer oracle it
       // points at the local relay it just started, otherwise at the configured
       // console.  dt_source used to fall back to its own 192.168.0.125:9022
@@ -792,6 +793,16 @@ function startUpload(options) {
     }
     const child = spawn(command, args, { cwd: workDir, env: environment });
     session.process = child;
+    const scheduleUploadComplete = (message) => {
+      if (session.completed || active !== session) return;
+      if (session.finishTimer) clearTimeout(session.finishTimer);
+      session.finishTimer = setTimeout(() => {
+        if (active !== session || session.completed) return;
+        session.completed = true;
+        send('done', { message: message || 'Save upload completed. The console is restarting to finish.' });
+        stopActive();
+      }, 5000);
+    };
     let buffer = '';
     child.stdout.on('data', (chunk) => {
       buffer += chunk;
@@ -801,12 +812,18 @@ function startUpload(options) {
         buffer = buffer.slice(index + 1);
         if (!line) continue;
         send('log', { message: line });
+        if (session.transferFinished && !session.completed) {
+          scheduleUploadComplete(session.rebootAuthenticated
+            ? 'Save upload and reboot authentication completed.'
+            : 'Save upload completed. The console is restarting to finish.');
+        }
         if (line.includes("type 'power'")) {
           send('status', { step: 3, message: 'Sending the source power signal automatically in 1 second.' });
         }
         if (line.toLowerCase().includes('cmd=0xb3')) {
           session.transferFinished = true;
           send('status', { step: 3, message: 'Save data sent. Waiting for the console to disconnect.' });
+          scheduleUploadComplete('Save upload completed. The console is restarting to finish.');
         }
         if (line.toLowerCase().includes('response complete cmd=0xb0')) {
           session.rebootRequested = true;
@@ -815,18 +832,17 @@ function startUpload(options) {
         if (session.rebootRequested && line.toLowerCase().includes('response complete cmd=0x93')) {
           session.rebootAuthenticated = true;
           send('status', { step: 3, message: 'Reboot authentication acknowledged. Finishing the transfer.' });
+          scheduleUploadComplete('Save upload and reboot authentication completed.');
         }
-        if (session.transferFinished && !session.rebootRequested && line.toLowerCase().includes('response complete cmd=0x94')) {
-          session.completed = true;
-          send('done', { message: 'Save upload completed. The client may reboot to finish.' });
-          stopActive();
-          return;
+        if (session.transferFinished && line.toLowerCase().includes('response complete cmd=0x94')) {
+          send('status', { step: 3, message: 'Save data sent. Finishing transfer in 5 seconds…' });
+          scheduleUploadComplete('Save upload completed. The console is restarting to finish.');
         }
-        if (session.rebootAuthenticated && line.includes('[cmd] session ended:')) {
-          session.completed = true;
-          send('done', { message: 'Save upload and reboot authentication completed.' });
-          stopActive();
-          return;
+        if (session.transferFinished && (line.includes('[data] session ended:') || line.includes('[cmd] session ended:') || line.includes('[tcp] waiting for the next command connection'))) {
+          send('status', { step: 3, message: 'Console disconnected. Completing transfer in 5 seconds…' });
+          scheduleUploadComplete(session.rebootAuthenticated
+            ? 'Save upload and reboot authentication completed.'
+            : 'Save upload completed. The console is restarting to finish.');
         }
         if (line.includes('[dt] power-button simulation signalled')) session.powerSignalled = true;
         if (line.includes('[data] connection from')) session.dataConnected = true;
@@ -933,13 +949,13 @@ app.whenReady().then(() => {
     catch (error) { console.warn('Could not read startup preferences:', error.message); }
     return loadInterface(language).catch(error => {
       startup.fail(`The interface could not start: ${error.message}`);
-      dialog.showErrorBox('GarlicTransfer could not load', String(error.message || error));
+      dialog.showErrorBox('InfamousGTA6 Editor could not load', String(error.message || error));
     });
   } catch (error) {
     if (startup) startup.fail(`The interface could not start: ${error.message}`);
     else {
-      console.error('Could not start GarlicTransfer:', error);
-      dialog.showErrorBox('GarlicTransfer could not start', String(error.message || error));
+      console.error('Could not start InfamousGTA6 Editor:', error);
+      dialog.showErrorBox('InfamousGTA6 Editor could not start', String(error.message || error));
       app.quit();
     }
   }
@@ -1191,7 +1207,7 @@ ipcMain.handle('help:bug-summary', (_event, problem) => summaryText({ app: bugRe
 ipcMain.handle('help:bug-report', async (event, log, problem) => {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
   const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender) || window, {
-    defaultPath: path.join(app.getPath('downloads'), `GarlicTransfer-bug-report-${stamp}.zip`),
+    defaultPath: path.join(app.getPath('downloads'), `InfamousGTA6-Editor-bug-report-${stamp}.zip`),
     filters: [{ name: 'ZIP', extensions: ['zip'] }],
   });
   if (result.canceled || !result.filePath) return null;
@@ -1207,7 +1223,7 @@ ipcMain.handle('help:bug-report', async (event, log, problem) => {
   shell.showItemInFolder(result.filePath);
   return { name: path.basename(result.filePath), bytes: data.length };
 });
-ipcMain.handle('help:open-issues', () => shell.openExternal('https://github.com/earthonion/GarlicTransfer/issues/new'));
+ipcMain.handle('help:open-issues', () => shell.openExternal('https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion/issues/new'));
 // A code the PS5 showed (CE-…, NW-…) on the GarlicSaves error lookup.
 ipcMain.handle('help:error-lookup', (_event, code) => {
   const url = ps5Errors.lookupUrl(code);
@@ -1402,7 +1418,7 @@ ipcMain.handle('device:authorize', async (_event, options) => {
     const result = await authorizeDevice({
       serverUrl,
       proxyUrl,
-      name: settings.uploadDisplayName || 'GarlicTransfer installation',
+      name: settings.uploadDisplayName || 'InfamousGTA6 Editor',
       onPending: detail => {
         if (window && !window.isDestroyed()) window.webContents.send('device:event', { type: 'pending', ...detail });
       },
@@ -1499,7 +1515,7 @@ ipcMain.handle('app:confirm', async (event, message) => {
   confirmationPending = true;
   try {
     const result = await dialog.showMessageBox(owner, {
-      type: 'question', title: 'GarlicTransfer', message: message.trim(),
+      type: 'question', title: 'InfamousGTA6 Editor', message: message.trim(),
       buttons: [i18n.t('Cancel'), i18n.t('Continue')], defaultId: 0, cancelId: 0, noLink: true,
     });
     return window === owner && !owner.isDestroyed() && !event.sender.isDestroyed?.() && result.response === 1;

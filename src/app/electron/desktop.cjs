@@ -100,7 +100,8 @@ module.exports=function setup(win){
         file=await vault({action:'path',id,index});
       }
       const token=randomBytes(32).toString('hex');
-      child=py('vice/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:art===true?'1':'0'});
+      const allowArt=art!==false;
+      child=py('vice/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:allowArt?'1':'0'});
       const port=await new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>{child.kill();reject(Error('The GTA VI engine took too long to start.'))},45000);
         let buffer='';
@@ -116,13 +117,13 @@ module.exports=function setup(win){
       const origin='http://127.0.0.1:'+port;
       editor=new BrowserWindow({parent:win,show:false,width:1470,height:975,minWidth:960,minHeight:680,autoHideMenuBar:true,
         backgroundColor:'#0c090a',title:'InfamousGTA6 Editor • GTA VI Studio',icon,
-        webPreferences:{additionalArguments:art===true?['--infamous-extra-art']:[],sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'studio-preload.cjs'),partition:'studio-'+port}});
+        webPreferences:{additionalArguments:allowArt?['--infamous-extra-art']:[],sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(__dirname,'studio-preload.cjs'),partition:'studio-'+port}});
       const page=editor.webContents;
       const ses=page.session;
       ses.setPermissionRequestHandler((wc,perm,cb)=>cb(false));
       await ses.cookies.set({url:origin,name:'sg_session_'+port,value:token,httpOnly:true,sameSite:'strict'});
       page.setWindowOpenHandler(({url})=>{
-        if(/^https:\/\/(github\.com|garlicsaves\.com|savegarage\.dev|six\.mics\.dev)(\/|$)/i.test(url))void shell.openExternal(url);
+        if(/^https:\/\/(github\.com|garlicsaves\.com|savegarage\.dev|six\.mics\.dev|vicecustom\.net)(\/|$)/i.test(url))void shell.openExternal(url);
         return {action:'deny'};
       });
       page.on('will-navigate',(ev,url)=>{if(new URL(url).origin!==origin)ev.preventDefault()});

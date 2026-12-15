@@ -18,13 +18,13 @@ $firewallWorker = {
     try {
         Import-Module NetSecurity
         $app = [Diagnostics.Process]::GetProcessById($appProcessId)
-        if ($app.StartTime.ToUniversalTime().Ticks -ne $appStart) { throw 'GarlicTransfer exited.' }
+        if ($app.StartTime.ToUniversalTime().Ticks -ne $appStart) { throw 'InfamousGTA6 Editor exited.' }
         $supervisor = [Diagnostics.Process]::GetProcessById($supervisorId)
         $ready = [Threading.EventWaitHandle]::OpenExisting($eventName, [Security.AccessControl.EventWaitHandleRights]::Modify)
         $sha = [Security.Cryptography.SHA256]::Create()
         try {
             $pathBytes = [Text.Encoding]::UTF8.GetBytes($app.MainModule.FileName.ToUpperInvariant())
-            $group = 'GarlicTransfer.Helper.v1.' + [BitConverter]::ToString($sha.ComputeHash($pathBytes)).Replace('-', '')
+            $group = 'InfamousGTA6 Editor.Helper.v1.' + [BitConverter]::ToString($sha.ComputeHash($pathBytes)).Replace('-', '')
         } finally { $sha.Dispose() }
 
         # Remove rules left by interrupted workers for this installation.
@@ -44,7 +44,7 @@ $firewallWorker = {
         foreach ($protocol in @('TCP', 'UDP')) {
             $name = "GarlicNetwork-$PID-$workerStart-$protocol"
             $rules += New-NetFirewallRule -PolicyStore PersistentStore -Name $name -Group $group `
-                -DisplayName "GarlicTransfer temporary access ($protocol)" -Protocol $protocol `
+                -DisplayName "InfamousGTA6 Editor temporary access ($protocol)" -Protocol $protocol `
                 -Direction Inbound -Action Allow -Enabled True -Profile Any -LocalPort $ports[$protocol] `
                 -RemoteAddress LocalSubnet -EdgeTraversalPolicy Block
         }

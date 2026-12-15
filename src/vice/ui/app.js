@@ -4518,7 +4518,7 @@
     const rooms = [
       ['weapons', 'Weapons & Locker', 'gun', addN + remN, `${nf.format(totalWeapons)} owned`],
       ['ammo', 'Ammo', 'ammo', ammoEdits, ammoLeft ? `${nf.format(ammoLeft)} below full` : 'All full'],
-      ['consumables', 'Consumables', 'health', consEdits, consLeft ? `${nf.format(consLeft)} to fill` : 'All maxed'],
+      ['consumables', 'Consumables & Tools', 'health', consEdits, consLeft ? `${nf.format(consLeft)} to fill` : 'All maxed'],
       ['armory', 'Finishes & Standouts', 'sparkles', finishEdits, 'Standouts, kits & hex'],
     ];
     const subNav = `<div class="vc-arm-tabs" role="tablist" aria-label="Armory sections">${rooms.map(([id, lbl, icon, cnt, subTxt]) =>
@@ -4614,7 +4614,7 @@
   // Coke Baggie, Joint, Vitality Manifestick, Pure Manifestick + 5 experimental pocket items) with 0..max custom qty
   const consCount = c => Object.values(c || {}).reduce((n, v) => n + (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 0), 0);
   const consOpen = x => x.state === 'add' || x.state === 'raise';
-  const consAllOf = c => [...(c?.consumables || []), ...(c?.experimental || [])];
+  const consAllOf = c => [...(c?.consumables || []), ...(c?.tools || []), ...(c?.experimental || [])];
   const consWhoMap = (v, list = []) => {
     const out = {};
     if (Array.isArray(v)) {
@@ -4714,7 +4714,48 @@
         <div class="vc-armory-who-h"><div class="vc-armory-who-l"><h3>${who}</h3><span class="vc-armory-pill${isAllFull(c) ? ' is-ok' : ''}">${status(c)}</span></div></div>
         ${pb}<ul class="cons" aria-labelledby="cons-who-${c.key}">${itemsHtml}</ul>${expBlock}</section>`;
     }).join('');
-    return `<div class="group consumables mg3 mg3-cons" id="consumables">${banner}<div class="mg3-cons-list vc-cons-grid">${rows}</div></div>`;
+    const toolsOpen = (C?.characters || []).filter(c => !c.problem).flatMap(c => (c.tools || []).filter(consOpen).map(x => [c.key, x]));
+    const toolsLeft = toolsOpen.filter(([who, x]) => {
+      const m = consWhoMap(picks[who], [x]);
+      return (x.id in m ? m[x.id] : x.value) < x.max;
+    }).length;
+    const renderTool = (c, mine, room, x) => {
+      const edited = Object.prototype.hasOwnProperty.call(mine, x.id);
+      const id = `cons-${c.key}-${x.id}`;
+      const now = edited ? mine[x.id] : x.value;
+      const owned = now >= 1;
+      const needsSlot = x.state === 'add' && !edited && room < 1;
+      const hint = x.hint ? `<span class="vc-cons-hint">${esc(x.hint)}</span>` : '';
+      const btn = (act, text, cls, off) => `<button class="btn small${cls}" id="${id}-b" data-act="${act}" data-who="${c.key}" data-id="${x.id}" aria-labelledby="${id}-b ${id}-n cons-who-${c.key}" ${off ? 'disabled' : ''}>${text}</button>`;
+      const ctl = edited
+        ? `${btn('cons-undo', 'Undo', ' quiet', false)}`
+        : owned
+          ? `<span class="cons-done">Owned</span>${btn('cons-tool-remove', 'Remove', ' quiet', false)}`
+          : btn('cons-max', 'Unlock', ' primary', needsSlot);
+      return `<li class="${edited ? 'on' : ''}${!edited && owned ? ' is-maxed' : ''}">
+        <span class="nm" id="${id}-n" data-no-i18n>${esc(x.label)}${hint}</span>
+        <span class="vc-cons-ctl">${ctl}</span>
+        <span class="was">${edited ? (owned ? 'will unlock' : 'will remove') : ''}</span></li>`;
+    };
+    const toolsRows = C.characters.map(c => {
+      const who = `<span id="tools-who-${c.key}">${person(c.key, c.name)}</span>`;
+      if (c.problem) return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${c.key}"><div class="vc-armory-who-h"><h3>${who}</h3></div>${mg3Problem('tools-read', esc(ERR['save_' + c.problem] || ERR.save_layout_changed), '')}</section>`;
+      const list = c.tools || [];
+      if (!list.length) return '';
+      const all = consAllOf(c), mine = consWhoMap(picks[c.key], all);
+      const room = (c.itemsFree ?? 0) - consAdds(c, mine) - missingAmmoRows(s.file, c.key);
+      const ownedN = list.filter(x => (x.id in mine ? mine[x.id] : x.value) >= 1).length;
+      const allOwned = ownedN >= list.length;
+      return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${c.key}" aria-labelledby="tools-who-${c.key}">
+        <div class="vc-armory-who-h"><div class="vc-armory-who-l"><h3>${who}</h3><span class="vc-armory-pill${allOwned ? ' is-ok' : ''}">${allOwned ? 'All tools unlocked' : `${ownedN} / ${list.length} owned`}</span></div></div>
+        <ul class="cons" aria-labelledby="tools-who-${c.key}">${list.map(x => renderTool(c, mine, room, x)).join('')}</ul></section>`;
+    }).join('');
+    const toolsBlock = toolsRows
+      ? `<div class="vc-arm-card-h vc-cons-subhead" id="tools-unlocks" style="margin-bottom:14px"><div><h3>Tools &amp; Heist Gear ${riskTag('tested')}</h3><p class="vc-arm-sub">Unlock Slim Jim, Key Cloner, Snap Gun, Cut-Off Tool, Crowbar, Dye-Pack Jammer, Police Scanner, Relay Box &amp; more.</p></div>
+          <div class="vc-arm-card-acts"><button class="btn small primary" data-act="cons-tools-all" ${toolsLeft ? '' : 'disabled'}>${ic('key')}Unlock all tools</button></div></div>
+          <div class="mg3-cons-list vc-cons-grid" style="margin-bottom:26px">${toolsRows}</div>`
+      : '';
+    return `<div class="group consumables mg3 mg3-cons" id="consumables">${toolsBlock}${banner}<div class="mg3-cons-list vc-cons-grid">${rows}</div></div>`;
   }
   function onConsQty(el) {
     const s = slotOf(S.slot), d = draftOf(s.file), C = S.detail[s.file]?.consumables;
@@ -4747,13 +4788,26 @@
         }
         if (Object.keys(cur).length) d.consumables[c.key] = cur; else delete d.consumables[c.key];
       }
+    } else if (a === 'cons-tools-all') {
+      for (const c of C?.characters || []) {
+        if (c.problem) continue;
+        const cur = consWhoMap(d.consumables[c.key], consAllOf(c));
+        let room = Math.max(0, (c.itemsFree ?? 0) - missingAmmoRows(s.file, c.key) - consAdds(c, cur));
+        for (const x of (c.tools || [])) {
+          if (x.value >= x.max) { delete cur[x.id]; continue; }
+          if (x.state === 'raise' || x.id in cur || (x.state === 'add' && room-- > 0)) cur[x.id] = x.max;
+        }
+        if (Object.keys(cur).length) d.consumables[c.key] = cur; else delete d.consumables[c.key];
+      }
     } else if (a === 'cons-none') d.consumables = {};
     else {
       const who = b.dataset.who, id = b.dataset.id;
       const ch = C?.characters?.find(c => c.key === who);
       const item = ch && consAllOf(ch).find(x => x.id === id);
       const cur = consWhoMap(d.consumables[who], ch ? consAllOf(ch) : []);
-      if (a === 'cons-max' && item) cur[id] = item.max; else delete cur[id];
+      if (a === 'cons-max' && item) cur[id] = item.max;
+      else if (a === 'cons-tool-remove' && item) cur[id] = 0;
+      else delete cur[id];
       if (Object.keys(cur).length) d.consumables[who] = cur; else delete d.consumables[who];
     }
     S.mainKey = ''; renderMain(); renderPending(); renderCounts();
@@ -11907,6 +11961,26 @@
       <span class="ga-up-bar-acts">${missing ? `<button type="button" class="btn small" data-act="ga-up-all">${ic('plus')}Upgrade all parked cars</button>` : ''}
       ${staged ? `<button type="button" class="btn small quiet" data-act="ga-up-clear">${ic('restore')}Undo upgrades</button>` : ''}</span></div>`;
   }
+  function gaBatchPlateBar(file) {
+    const G = S.garage[file], g = gaDraft(file);
+    const editable = (G?.vehicles || []).filter(v => v.plateEdit && v.key);
+    const added = Object.values(g.add || {}).filter(a => a.record === 'donor');
+    const total = editable.length + added.length;
+    if (!total) return '';
+    const staged = Object.keys(g.plates || {}).length + added.filter(a => a.plate).length;
+    return `<div class="ga-batch-plate" role="group" aria-label="Batch license plate stamp">
+      <span class="ga-bp-head">${ic('plate')}<span><strong>Batch Plate Stamp</strong> <span class="ga-bp-sub">${nf.format(total)} editable ${total === 1 ? 'vehicle' : 'vehicles'}</span></span></span>
+      <span class="ga-bp-ctl">
+        <span class="ga-plate-in" dir="ltr">
+          <input type="text" id="ga-bp-l" maxlength="${GA_HALF}" size="${GA_HALF}" placeholder="INF" value="${esc(S.ga.bpL || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-no-i18n aria-label="Batch plate left of emblem">
+          <span class="ga-plate-gap" aria-hidden="true"></span>
+          <input type="text" id="ga-bp-r" maxlength="${GA_HALF + GA_GAP}" size="${GA_HALF}" placeholder="666" value="${esc(S.ga.bpR || '')}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-no-i18n aria-label="Batch plate right of emblem">
+        </span>
+        <button type="button" class="btn small primary" data-act="ga-plate-all">${ic('plate')}Apply to all cars</button>
+        ${staged ? `<button type="button" class="btn small quiet" data-act="ga-plate-all-clear">${ic('restore')}Reset all plates</button>` : ''}
+      </span>
+    </div>`;
+  }
   // the red tag, after the 1.45.0 PS5 test (a car added the 1.44.1 way had no tag and took mods): what to do about an
   // old car that has one. The 1.45.0 bar and per-car button that cleared a save bit are gone: that bit isn't the cause.
   const GA_TAG_NOTE = 'Cars added by InfamousGTA6 Editor 1.42.2 or later don’t get the red tag. If a car added by an older version has one and can’t be customised, remove it here and add it again.';
@@ -12077,6 +12151,7 @@
         <ul class="ga3-gpick ga-loc-pills" aria-labelledby="ga3-gpick-h">${cards}</ul>
       </div>
       <h4 class="ga3-h" id="ga3-cars-h"><span class="ga3-h-n" aria-hidden="true">2</span>Pick a car, or a free spot</h4>
+      ${gaBatchPlateBar(s.file)}
       <div id="ga-mine-body">${gaMineBody(s, plan)}</div>
     </div>`;
   }
@@ -12392,6 +12467,7 @@
     // so warn until the player sets one that sticks. Clears once they type a new plate.
     // 1.51.0: a placeholder plate or a street-form record can be changed too, not tested on a PS5 yet
     const untested = v.plateWhy === 'no_plate' ? 'The save holds no plate for this car (the game’s placeholder, BOB RU), so the game picks one when it comes out. Setting a plate here isn’t tested on a PS5 yet.'
+      : v.plateWhy === 'storage_record' ? 'This car is stored outside a garage spot (such as phone/personal storage). Changing its plate writes directly to its saved car record.'
       : v.plateWhy === 'street_record' ? 'The game sometimes saves this car’s plate as its placeholder instead. Changing it isn’t tested on a PS5 yet, and the new plate may not stay.' : '';
     const warn = (untested ? `<p class="note" id="ga-plate-untested-${k}">${untested}</p>` : '') + (v.plateReverts && !p ? `<p class="note warn" id="ga-plate-revert-${k}">This plate ends in a blank, so in game the car keeps its own registered plate instead. A plate typed here ends at the last position and stays, for example “AB CD”.</p>` : '');
     // the error's id goes last: the typing handler finds the error box as the last of them
@@ -14213,12 +14289,13 @@
         const intSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.interior.includes(sl.slot));
         inspBody = `${expHint}<div class="vc-insp-rows">${intSlots.length ? intSlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot))).join('') : '<p class="note">No interior or roof slots listed for this model.</p>'}</div>`;
       } else if (rail === 'plate') {
-        const pedited = !!(pv?.key && g.plates[pv.key]);
+        const pedited = pv ? !!(pv.key && g.plates[pv.key]) : !!(car.a?.plate);
         const curPlateText = pv ? (pedited ? g.plates[pv.key].to : pv.plate || '') : (car.a?.plate || '');
         const plateDesignName = pv ? vcPlateDesignOf(s.file, pv) : '';
         const plateSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.plate.includes(sl.slot));
+        const liveKey = pv?.key || (car.kind === 'add' ? 'add:' + car.key : '');
         inspBody = `<div class="vc-plate-hero-box">
-            ${vcPlateBadge(curPlateText || 'VIC  CUS', plateDesignName, 'hero', pv?.key || '', pedited)}
+            ${vcPlateBadge(curPlateText || 'VIC  CUS', plateDesignName, 'hero', liveKey, pedited)}
             <span class="vc-plate-design-lbl">${esc(plateDesignName || 'Leonida Flamingo (Default)')}</span>
           </div>
           ${pv ? `<div class="vc-insp-grp vc-plate-ctl-box">
@@ -14227,6 +14304,10 @@
             ${pv.plateEdit && pv.key ? `${gaPlateCtl(s.file, pv, 'ge-car')}<p class="ge-fine">Type up to 3 letters/numbers left of the emblem and 3 to 5 on the right (up to 8 characters total).</p>`
               : pv.record && pv.plate ? `<p class="ge-fine">${esc(T(GA_PLATE_WHY[pv.plateWhy] || GA_PLATE_WHY.layout))}</p>${firstEditable ? `<button type="button" class="btn small" data-act="ge-car" data-car="${esc(firstEditable.id)}">Edit plate on ${esc(firstEditable.label)}</button>` : ''}`
               : `<p class="ge-fine">${gaNoPlate(pv)} ${esc(T(GA_NO_PLATE_HELP[gaNoPlateKind(pv)]))}</p>`}
+          </div>` : car.kind === 'add' && car.a ? `<div class="vc-insp-grp vc-plate-ctl-box">
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">CUSTOM PLATE TEXT (LETTERS &amp; NUMBERS)</h5></div>
+            ${gaPickPlate(car.key, car.a) || '<p class="ge-fine">Switch this added car to "With a car record" to set a custom plate.</p>'}${car.a.record === 'donor' ? gaPlateErr('ga-pplate-err-' + car.a.uid) : ''}
+            <p class="ge-fine">Type up to 3 letters/numbers left of the emblem and 3 to 5 on the right (up to 8 characters total).</p>
           </div>` : ''}
           ${plateSlots.length ? `<div class="vc-insp-grp">
             <h5 class="vc-insp-gh">PLATE DESIGN, FRAME &amp; POSITION</h5>
@@ -15067,6 +15148,13 @@
       if (none || t === v.plate) delete g.plates[v.key]; else g.plates[v.key] = {key: v.key, from: v.plate || '', to: t};   // '' for the placeholder
     } else if (!problem && a) {
       if (none) delete a.plate; else a.plate = gaPlateText(l, r);
+      const addLiveKey = 'add:' + el.dataset.gaPickPlate;
+      const addLiveText = none ? (gaStandout(gaIndex(G), a)?.plate || GA_DONOR) : gaLay(l, r);
+      for (const elLive of $$(`[data-vc-plate-live="${CSS.escape(addLiveKey)}"]`)) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = vcPlateBadge(addLiveText || 'VIC  CUS', '', 'hero', addLiveKey, !none);
+        if (tmp.firstElementChild) elLive.replaceWith(tmp.firstElementChild);
+      }
     }
     // the plate the game will show: the one typed, else the save's (a parked car) or InfamousGTA6 Editor's (a car added)
     const pv = box.querySelector('.ga-plate-pv');
@@ -19148,6 +19236,7 @@
     ['Mod shop (Garage & Car Editor)', [W_EDIT, W_GA], 'mods livery underglow neon wheels rims spoiler bumper tint paint plate tuning studio showroom', {tab: 'garage', ga: 'studio'}],
     ['Wheel spacing, camber & suspension kits', [W_EDIT, W_GA, 'Mod shop'], 'wheel spacing offset stance fitment width camber tire size suspension kits slammed lowered lifted ride height', {tab: 'garage', ga: 'studio'}],
     ['License plate text, designs & frames', [W_EDIT, W_GA, 'Mod shop'], 'license plate licence custom text leonida flamingo gloriana frame holder design position', {tab: 'garage', ga: 'studio'}],
+    ['Unlock tools (Slim Jim, Key Cloner, Snap Gun, Cut-Off Tool)', [W_EDIT, 'Guns, ammo & consumables'], 'tools unlock slim jim key cloner snap gun cut-off cutoff crowbar screwdriver dye pack jammer police scanner relay box parachute lure heist gear', {tab: 'ammo', arm: 'consumables'}],
     ['Vehicle fuel level & cargo bay', [W_EDIT, W_GA, 'Mod shop'], 'fuel gas tank percentage cargo bay trunk inspect cargo', {tab: 'garage', ga: 'studio'}],
     ['Add a car', [W_EDIT, W_GA], 'add car vehicle new spawn bike rocket bike pulsebike hauners ridgway calder dibnah yacht boat', {tab: 'garage', ga: 'add'}],
     ['Police & emergency', [W_EDIT, W_GA], 'police cop vcpd sheriff fire ems ambulance lights siren unmarked police spec montagne riot', {tab: 'garage', ga: 'police'}],
@@ -21771,6 +21860,39 @@
         else S.ga.moveFor = k;
         gaTidy(s.file); gaRender();
         $(`[data-act="ga-move"][data-spot="${CSS.escape(spot)}"]`)?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'ga-plate-all' || a === 'ga-plate-all-clear') {
+        const G = S.garage[s.file];
+        if (a === 'ga-plate-all-clear') {
+          g.plates = {};
+          for (const addCar of Object.values(g.add || {})) delete addCar.plate;
+          gaTidy(s.file); gaRender();
+          toast('Cleared all staged license plate edits.', 'ok');
+          return;
+        }
+        const lEl = $('#ga-bp-l'), rEl = $('#ga-bp-r');
+        const l = (lEl?.value || '').toUpperCase().replace(/ /g, '');
+        const r = (rEl?.value || '').toUpperCase().replace(/ /g, '');
+        S.ga.bpL = l; S.ga.bpR = r;
+        if (!l && !r) { toast('Type a plate first (up to 3 left and 3–5 right).', 'error'); lEl?.focus(); return; }
+        const prob = gaPlateProblem(l, r);
+        if (prob) { toast(ERR['save_' + prob] || 'Invalid license plate text.', 'error'); lEl?.focus(); return; }
+        const text = gaPlateText(l, r);
+        let stamped = 0;
+        for (const v of (G?.vehicles || [])) {
+          if (!v.plateEdit || !v.key) continue;
+          if (text === v.plate) delete g.plates[v.key];
+          else g.plates[v.key] = {key: v.key, from: v.plate || '', to: text};
+          stamped++;
+        }
+        for (const addCar of Object.values(g.add || {})) {
+          if (addCar.record !== 'donor') continue;
+          addCar.plate = text;
+          stamped++;
+        }
+        gaTidy(s.file); gaRender();
+        toast(`Stamped plate ${text} onto ${stamped} ${stamped === 1 ? 'vehicle' : 'vehicles'} — click Save edits to write.`, 'ok');
         return;
       }
       if (a === 'ga-up-all' || a === 'ga-up-clear') {
