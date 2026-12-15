@@ -83,30 +83,44 @@
       <button id="cmpConnectionSettings" type="button">Connection settings</button>
       <button id="cmpViewLog" type="button">View log</button>
     </div>
+    <nav id="infPipelineBar" class="inf-pipeline" aria-label="PS5 transfer pipeline" hidden>
+      <div class="inf-pipe-steps">
+        <button type="button" class="inf-pipe-step" data-pipe="console"><span class="inf-pipe-num">01</span><span class="inf-pipe-label">Link Console</span></button>
+        <span class="inf-pipe-sep" aria-hidden="true">›</span>
+        <button type="button" class="inf-pipe-step" data-pipe="download"><span class="inf-pipe-num">02</span><span class="inf-pipe-label">Pull Saves</span></button>
+        <span class="inf-pipe-sep" aria-hidden="true">›</span>
+        <button type="button" class="inf-pipe-step" data-pipe="library"><span class="inf-pipe-num">03</span><span class="inf-pipe-label">Save Library</span></button>
+        <span class="inf-pipe-sep" aria-hidden="true">›</span>
+        <button type="button" class="inf-pipe-step" data-pipe="upload"><span class="inf-pipe-num">04</span><span class="inf-pipe-label">Return Saves</span></button>
+      </div>
+      <div class="inf-pipe-meta">
+        <span id="infPipeTarget" class="inf-pipe-target"><i aria-hidden="true"></i><span id="infPipeTargetText">No PS5 linked</span></span>
+        <button type="button" class="inf-pipe-fixer" data-pipe-fixer title="Open Windows PS5 Network &amp; Firewall Fixer">Network Fixer</button>
+      </div>
+    </nav>
+
     <div class="page-scroll">
 
       <!-- ═══ Console ═══ -->
-      <section id="consolePage" class="page inf-console-page">
-        <div class="inf-console-hero">
-          <div class="inf-xfer-seal" aria-hidden="true"></div>
-          <div class="inf-console-art" aria-hidden="true"></div>
-          <div class="inf-console-hero-body">
-            <div class="inf-console-kicker">PS5 TRANSFER · LAN LINK</div>
+      <section id="consolePage" class="page inf-console-page inf-deck-page">
+        <header class="inf-cmd-head">
+          <div class="inf-cmd-copy">
+            <div class="inf-console-kicker">STAGE 01 · LAN LINK</div>
             <h2>My Console</h2>
-            <p class="page-desc">Scan your home network for a PlayStation 5, pair once, and lock in your transfer target.</p>
-            <div class="inf-console-hero-actions">
-              <button id="discoverBtn" class="btn-primary" type="button">Scan for PS5</button>
-              <p id="consoleLocatorStatus" class="inf-console-status" role="status" aria-live="polite">Scan your network to locate a PS5.</p>
-            </div>
+            <p class="inf-cmd-sub">Scan your local network for a PS5, pair once, and lock in your active transfer target.</p>
           </div>
-        </div>
+          <div class="inf-cmd-actions">
+            <p id="consoleLocatorStatus" class="inf-console-status" role="status" aria-live="polite">Scan your network to locate a PS5.</p>
+            <button id="discoverBtn" class="btn-primary" type="button">Scan for PS5</button>
+          </div>
+        </header>
 
         <div class="inf-console-grid">
           <div id="consoleDiscoveryCard" class="card inf-console-radar">
             <div class="console-locator-heading">
               <div>
                 <h3>Network Radar</h3>
-                <p class="card-hint">Pick your PS5 in the Target column. Remote processing uses GarlicSaves.</p>
+                <p class="card-hint">Select your PS5 in the Target column. Remote key derivation uses GarlicSaves.</p>
               </div>
               <p id="consolePairingHint" class="inf-console-hint-pill">Right-click Paired to forget</p>
             </div>
@@ -119,7 +133,7 @@
             </div>
           </div>
 
-          <div class="inf-console-rail">
+          <aside class="inf-console-rail inf-sticky-rail">
             <div class="card inf-console-dock">
               <div class="inf-dock-block">
                 <div class="inf-dock-title">Active Target</div>
@@ -173,197 +187,209 @@
                 </div>
               </div>
             </div>
-          </div>
+
+            <div class="card inf-fixer-nudge">
+              <div class="inf-dock-title">TROUBLESHOOTING</div>
+              <p class="card-hint">PS5 not showing up on radar? Run the one-click Windows Firewall &amp; IPv6 Fixer.</p>
+              <button type="button" class="btn-secondary inf-nudge-btn" data-pipe-fixer>Open PS5 Network Fixer →</button>
+            </div>
+          </aside>
         </div>
       </section>
 
       <!-- ═══ Download ═══ -->
-      <section id="downloadPage" class="page inf-xfer-page" hidden>
-        <div class="inf-xfer-hero inf-hero-pull">
-          <div class="inf-xfer-seal" aria-hidden="true"></div>
-          <div class="inf-xfer-art inf-art-pull" aria-hidden="true"></div>
-          <div class="inf-xfer-hero-body">
-            <div class="inf-console-kicker">PS5 TRANSFER · EXTRACTION</div>
+      <section id="downloadPage" class="page inf-xfer-page inf-deck-page" hidden>
+        <header class="inf-cmd-head">
+          <div class="inf-cmd-copy">
+            <div class="inf-console-kicker">STAGE 02 · EXTRACTION</div>
             <h2>Pull Saves</h2>
-            <p class="page-desc">Open Data Transfer on your connected PS5, browse its game save folders, and pull encrypted copies straight to your PC.</p>
-            <div class="inf-console-hero-actions">
-              <button id="downloadBtn" class="btn-primary inf-cta-btn" type="button">
-                Browse Console Saves
-                <small>Opens Data Transfer on your PS5</small>
-              </button>
-              <button id="finishBtn" class="btn-finish inf-finish-btn" hidden type="button">Finish and reboot console</button>
-            </div>
+            <p class="inf-cmd-sub">Trigger Data Transfer on your linked PS5, select game folders, and pull encrypted copies into your Save Library.</p>
           </div>
-        </div>
+          <div class="inf-cmd-actions">
+            <button id="finishBtn" class="btn-finish inf-finish-btn" hidden type="button">Finish and reboot console</button>
+            <button id="downloadBtn" class="btn-primary inf-cta-btn" type="button">
+              Browse Console Saves
+              <small>Opens Data Transfer on your PS5</small>
+            </button>
+          </div>
+        </header>
 
-        <div class="inf-protocol-strip">
-          <div class="inf-protocol-step">
-            <span class="inf-step-rune">01</span>
-            <div>
-              <strong>Link PS5 Target</strong>
-              <p>Ensure your console is selected and paired under My Console on the same home network.</p>
+        <div class="inf-cockpit-grid">
+          <div class="inf-cockpit-main">
+            <div class="card inf-standby-card inf-pull-standby">
+              <div class="inf-dock-title">CONSOLE SAVE FEED</div>
+              <h3>Ready to browse PS5 saves</h3>
+              <p class="card-hint">Click <strong>Browse Console Saves</strong> in the top-right (or the launch dock) to open Data Transfer on your linked PS5. When prompted, press the PS5 power button briefly until it beeps once.</p>
             </div>
-          </div>
-          <div class="inf-protocol-step">
-            <span class="inf-step-rune">02</span>
-            <div>
-              <strong>Trigger Data Transfer</strong>
-              <p>Click Browse Console Saves and tap the PS5 power button briefly when prompted.</p>
-            </div>
-          </div>
-          <div class="inf-protocol-step">
-            <span class="inf-step-rune">03</span>
-            <div>
-              <strong>Extract to Library</strong>
-              <p>Select one or more game folders to pull them into your local Save Library for decryption.</p>
-            </div>
-          </div>
-        </div>
 
-        <section id="saveBrowser" class="card inf-xfer-card" hidden>
-          <div class="inf-card-head">
-            <div>
-              <h3>Console Saves</h3>
-              <p class="hint">Showing the connected PS5's game folders. Save filenames are read during download; ⓘ means a local copy exists.</p>
+            <section id="saveBrowser" class="card inf-xfer-card" hidden>
+              <div class="inf-card-head">
+                <div>
+                  <h3>Console Saves</h3>
+                  <p class="hint">Showing the connected PS5's game folders. Save filenames are read during download; ⓘ means a local copy exists.</p>
+                </div>
+                <label class="save-search inf-search-field">Search saves
+                  <input id="saveSearch" type="search" placeholder="Title, title ID, user, or entry ID" spellcheck="false">
+                </label>
+              </div>
+              <div id="cmpRemoteTree" class="cmp-only"></div>
+              <div class="table-wrap classic-remote-table inf-data-table">
+                <table>
+                  <thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead>
+                  <tbody id="entries"><tr><td colspan="5" class="empty">Browse a console to list its saves.</td></tr></tbody>
+                </table>
+              </div>
+              <details id="otherBlock" class="other-drawer inf-other-drawer" hidden>
+                <summary>Other content (experimental)</summary>
+                <details id="appBlock" class="other-category" hidden>
+                  <summary>Applications</summary>
+                  <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="appEntries"></tbody></table></div>
+                </details>
+                <details id="profileBlock" class="other-category" hidden>
+                  <summary>Profiles</summary>
+                  <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="profileEntries"></tbody></table></div>
+                </details>
+                <details id="mediaBlock" class="other-category" hidden>
+                  <summary>Media</summary>
+                  <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="mediaEntries"></tbody></table></div>
+                </details>
+                <details id="miscBlock" class="other-category" hidden>
+                  <summary>Miscellaneous</summary>
+                  <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="otherEntries"></tbody></table></div>
+                </details>
+              </details>
+            </section>
+          </div>
+
+          <aside class="inf-cockpit-rail inf-sticky-rail">
+            <div class="card inf-dock-card">
+              <div class="inf-dock-title">EXTRACTION QUEUE</div>
+              <div class="inf-dock-stat-row">
+                <span id="entryCount" class="inf-count-pill">No items selected</span>
+                <label class="checkbox"><input id="selectAllEntries" type="checkbox" disabled> Select all</label>
+              </div>
+              <button id="downloadSelectedBtn" class="btn-primary inf-dock-primary" type="button" disabled>Download selected</button>
+              <p class="card-hint">Downloaded saves open automatically in Save Library when the pull finishes.</p>
             </div>
-            <label class="save-search inf-search-field">Search saves
-              <input id="saveSearch" type="search" placeholder="Title, title ID, user, or entry ID" spellcheck="false">
-            </label>
-          </div>
-          <div class="browser-actions inf-browser-bar">
-            <label class="checkbox"><input id="selectAllEntries" type="checkbox" disabled> Select all</label>
-            <span id="entryCount" class="inf-count-pill">No items selected</span>
-            <button id="downloadSelectedBtn" class="btn-primary" type="button" disabled>Download selected</button>
-          </div>
-          <div id="cmpRemoteTree" class="cmp-only"></div>
-          <div class="table-wrap classic-remote-table inf-data-table">
-            <table>
-              <thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead>
-              <tbody id="entries"><tr><td colspan="5" class="empty">Browse a console to list its saves.</td></tr></tbody>
-            </table>
-          </div>
-          <details id="otherBlock" class="other-drawer inf-other-drawer" hidden>
-            <summary>Other content (experimental)</summary>
-            <details id="appBlock" class="other-category" hidden>
-              <summary>Applications</summary>
-              <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="appEntries"></tbody></table></div>
-            </details>
-            <details id="profileBlock" class="other-category" hidden>
-              <summary>Profiles</summary>
-              <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="profileEntries"></tbody></table></div>
-            </details>
-            <details id="mediaBlock" class="other-category" hidden>
-              <summary>Media</summary>
-              <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="mediaEntries"></tbody></table></div>
-            </details>
-            <details id="miscBlock" class="other-category" hidden>
-              <summary>Miscellaneous</summary>
-              <div class="table-wrap"><table><thead><tr><th></th><th>Title</th><th>User</th><th>Size (MiB)</th><th>Action</th></tr></thead><tbody id="otherEntries"></tbody></table></div>
-            </details>
-          </details>
-        </section>
+
+            <div class="card inf-dock-card">
+              <div class="inf-dock-title">EXTRACTION PROTOCOL</div>
+              <ol class="inf-mini-steps">
+                <li><strong>Link PS5 Target</strong><span>Confirm your console is paired under My Console on the same home router.</span></li>
+                <li><strong>Trigger Data Transfer</strong><span>Click Browse Console Saves and tap the PS5 power button once when prompted.</span></li>
+                <li><strong>Pull to Save Library</strong><span>Select the game folders you want and hit Download selected.</span></li>
+              </ol>
+            </div>
+          </aside>
+        </div>
       </section>
 
       <!-- ═══ Upload ═══ -->
-      <section id="uploadPage" class="page inf-xfer-page" hidden>
-        <div class="inf-xfer-hero inf-hero-return">
-          <div class="inf-xfer-seal" aria-hidden="true"></div>
-          <div class="inf-xfer-art inf-art-return" aria-hidden="true"></div>
-          <div class="inf-xfer-hero-body">
-            <div class="inf-console-kicker">PS5 TRANSFER · INJECTION</div>
+      <section id="uploadPage" class="page inf-xfer-page inf-deck-page" hidden>
+        <header class="inf-cmd-head">
+          <div class="inf-cmd-copy">
+            <div class="inf-console-kicker">STAGE 04 · INJECTION</div>
             <h2>Return Saves</h2>
-            <p class="page-desc">Stage encrypted or resigned saves, choose the receiving PS5 user profile, and inject them back onto your console.</p>
-            <div class="inf-console-hero-actions">
-              <button id="uploadBtn" class="btn-primary inf-cta-btn" type="button">
-                Prepare Upload
-                <small>Load PS5 users &amp; stage saves to send</small>
-              </button>
-            </div>
+            <p class="inf-cmd-sub">Choose the receiving PS5 user profile, stage encrypted or resigned saves, and inject them back onto your console.</p>
           </div>
-        </div>
+          <div class="inf-cmd-actions">
+            <button id="uploadBtn" class="btn-primary inf-cta-btn" type="button">
+              Prepare Upload
+              <small>Load PS5 users &amp; stage saves to send</small>
+            </button>
+          </div>
+        </header>
 
-        <div class="inf-protocol-strip">
-          <div class="inf-protocol-step">
-            <span class="inf-step-rune">01</span>
-            <div>
-              <strong>Keep a Clean Backup</strong>
-              <p>Always archive your original console save in the Save Vault before returning an edited copy.</p>
-            </div>
-          </div>
-          <div class="inf-protocol-step">
-            <span class="inf-step-rune">02</span>
-            <div>
-              <strong>Match Target Account</strong>
-              <p>External saves must be resigned to the destination user's 16-char Account ID in Save Library.</p>
-            </div>
-          </div>
-          <div class="inf-protocol-step">
-            <span class="inf-step-rune">03</span>
-            <div>
-              <strong>Clear Existing Slot</strong>
-              <p>PS5 Data Transfer skips existing saves — delete the old save on console before injecting.</p>
-            </div>
-          </div>
-        </div>
-
-        <section id="uploadDestination" class="card upload-dest inf-xfer-card" hidden>
-          <div class="inf-card-head">
-            <div>
-              <h3>Upload Destination &amp; Staging</h3>
-              <p class="hint">Choose the receiving PS5 profile, pick staged saves, or drop external save archives.</p>
-            </div>
-            <button id="confirmUploadBtn" class="btn-primary upload-confirm" hidden type="button">Upload to PS5</button>
-          </div>
-          <div class="inf-upload-grid">
-            <div class="inf-upload-col">
-              <label id="userSelectLabel" hidden>Upload to user
-                <span class="upload-user-row">
-                  <select id="userSelect"></select>
-                  <button id="refreshUploadUsersBtn" type="button" class="btn-secondary upload-users-refresh" title="Read the user list on the PS5 again (restart needed)">Refresh users</button>
-                </span>
-              </label>
-              <p id="cmpUploadSummary" class="cmp-only card-hint">No entries selected.</p>
-              <div id="cmpUploadTree" class="cmp-only"></div>
-              <label id="uploadSaveSelectLabel" hidden>Select saves to upload (Ctrl/Cmd-click for multiple)
-                <select id="uploadSaveSelect" multiple size="5"></select>
-              </label>
+        <div class="inf-cockpit-grid">
+          <div class="inf-cockpit-main">
+            <div class="card inf-standby-card inf-return-standby">
+              <div class="inf-dock-title">STAGING BAY</div>
+              <h3>Ready to stage saves for PS5</h3>
+              <p class="card-hint">Click <strong>Prepare Upload</strong> to load the receiving user profiles from your PS5 and select local saves from your library, or drop an external save file, folder, or ZIP anywhere on this page.</p>
             </div>
 
-            <div id="externalUploadControls" class="upload-external inf-external-vault" hidden>
-              <div class="inf-dock-title">External Save Injection</div>
-              <div class="upload-external-btns">
-                <button id="addExternalSaveBtn" type="button">Add external save…</button>
-                <button id="addExternalFolderBtn" type="button">Add save folder…</button>
-                <button id="addExternalZipBtn" type="button">Add save ZIP…</button>
-                <button id="exportZipBtn" type="button">Export selected as ZIP…</button>
+            <section id="uploadDestination" class="card upload-dest inf-xfer-card" hidden>
+              <div class="inf-card-head">
+                <div>
+                  <h3>Destination Profile &amp; Staged Saves</h3>
+                  <p class="hint">Pick the receiving PS5 profile and choose one or more local saves to return.</p>
+                </div>
               </div>
-              <label>Game title ID (for external save)
-                <input id="externalTitleId" placeholder="PPSA12345 / CUSA12345" spellcheck="false" maxlength="9" autocomplete="off" aria-describedby="externalTitleHint">
-              </label>
-              <p id="externalTitleHint" class="card-hint external-title-hint" role="status" aria-live="polite"></p>
-              <p class="card-hint external-resign-hint">The save must be resigned for the destination user's Account ID (Library → Resign). Otherwise the PS5 keeps it but the game does not show it, and the next uploads of it are skipped.</p>
-              <p class="upload-drop-note">Drop a save file, save folder, or save ZIP anywhere on this page.</p>
-            </div>
+              <div class="inf-upload-col">
+                <label id="userSelectLabel" hidden>Upload to user
+                  <span class="upload-user-row">
+                    <select id="userSelect"></select>
+                    <button id="refreshUploadUsersBtn" type="button" class="btn-secondary upload-users-refresh" title="Read the user list on the PS5 again (restart needed)">Refresh users</button>
+                  </span>
+                </label>
+                <p id="cmpUploadSummary" class="cmp-only card-hint">No entries selected.</p>
+                <div id="cmpUploadTree" class="cmp-only"></div>
+                <label id="uploadSaveSelectLabel" hidden>Select saves to upload (Ctrl/Cmd-click for multiple)
+                  <select id="uploadSaveSelect" multiple size="8"></select>
+                </label>
+              </div>
+            </section>
           </div>
-        </section>
+
+          <aside class="inf-cockpit-rail inf-sticky-rail">
+            <div class="card inf-dock-card">
+              <div class="inf-dock-title">INJECTION LAUNCH</div>
+              <button id="confirmUploadBtn" class="btn-primary upload-confirm inf-dock-primary" hidden type="button">Upload to PS5</button>
+              <p class="card-hint inf-confirm-hint">Prepare an upload to unlock the launch trigger and external archive tools.</p>
+
+              <div id="externalUploadControls" class="upload-external inf-external-vault" hidden>
+                <div class="inf-dock-title">EXTERNAL SAVE INJECTION</div>
+                <div class="upload-external-btns">
+                  <button id="addExternalSaveBtn" type="button">Add external save…</button>
+                  <button id="addExternalFolderBtn" type="button">Add save folder…</button>
+                  <button id="addExternalZipBtn" type="button">Add save ZIP…</button>
+                  <button id="exportZipBtn" type="button">Export selected as ZIP…</button>
+                </div>
+                <label>Game title ID (for external save)
+                  <input id="externalTitleId" placeholder="PPSA12345 / CUSA12345" spellcheck="false" maxlength="9" autocomplete="off" aria-describedby="externalTitleHint">
+                </label>
+                <p id="externalTitleHint" class="card-hint external-title-hint" role="status" aria-live="polite"></p>
+                <p class="card-hint external-resign-hint">External saves must be resigned for the destination user's Account ID (Save Library → Resign).</p>
+                <p class="upload-drop-note">Drop a save file, save folder, or ZIP anywhere on this page.</p>
+              </div>
+            </div>
+
+            <div class="card inf-dock-card">
+              <div class="inf-dock-title">PRE-RETURN CHECKLIST</div>
+              <ol class="inf-mini-steps">
+                <li><strong>Keep a Clean Backup</strong><span>Archive your original console save in Save Vault before injecting edits.</span></li>
+                <li><strong>Match Target Account</strong><span>Resign external saves to the destination user's 16-char Account ID.</span></li>
+                <li><strong>Clear Existing Slot</strong><span>PS5 Data Transfer skips existing saves — delete the old slot on PS5 first.</span></li>
+              </ol>
+            </div>
+          </aside>
+        </div>
       </section>
 
       <!-- ═══ Library ═══ -->
-      <section id="libraryPage" class="page inf-xfer-page" hidden>
+      <section id="libraryPage" class="page inf-xfer-page inf-deck-page inf-library-page" hidden>
 
         <section id="localDownloadSession" class="local-download-session inf-session-banner" hidden aria-label="Download session">
           <p id="localDownloadSessionStatus" role="status"></p>
           <button id="localFinishDownloadBtn" class="secondary" type="button">Finish download session</button>
         </section>
 
-        <div class="inf-xfer-hero inf-hero-library">
-          <div class="inf-xfer-seal" aria-hidden="true"></div>
-          <div class="inf-xfer-art inf-art-library" aria-hidden="true"></div>
-          <div class="inf-xfer-hero-body">
-            <div class="inf-console-kicker">PS5 TRANSFER · SAVE CRYPT</div>
+        <header class="inf-cmd-head inf-library-head">
+          <div class="inf-cmd-copy">
+            <div class="inf-console-kicker">STAGE 03 · SAVE CRYPT</div>
             <h2>Save Library</h2>
-            <p class="page-desc">Browse local PS5 &amp; PS4 saves by account, decrypt into the workspace, resign or re-region, and re-encrypt for console return.</p>
-            <div class="wizard-steps inf-wizard-steps">
+            <p class="inf-cmd-sub">Select any local PS5 or PS4 save on the left to inspect, decrypt, resign, or open in GTA VI Studio.</p>
+          </div>
+          <div class="inf-cmd-actions inf-library-toolbar">
+            <label class="inf-inline-select">Account
+              <select id="localUserSelect"><option value="">All users</option></select>
+            </label>
+            <div class="button-row inf-library-btns">
+              <button id="chooseSaveStorageBtn" class="secondary" type="button">Storage…</button>
+              <button id="openLocalFolderBtn" class="secondary" type="button">LocalFolder</button>
+              <button id="refreshMySavesBtn" class="secondary" type="button">Refresh</button>
+            </div>
+            <div class="wizard-steps inf-wizard-steps" aria-hidden="true" hidden>
               <button class="wizard-step active" data-step="0" type="button"><span class="step-num">1</span> Browse</button>
               <span class="step-arrow"></span>
               <button class="wizard-step" data-step="1" type="button" disabled><span class="step-num">2</span> Select</button>
@@ -371,44 +397,17 @@
               <button class="wizard-step" data-step="2" type="button" disabled><span class="step-num">3</span> Edit</button>
             </div>
           </div>
-        </div>
+        </header>
 
-        <div class="wizard-viewport">
-          <!-- Step 0: Browse -->
-          <div class="wizard-panel active" data-wizard="0">
-            <section class="card inf-xfer-card">
-              <div class="inf-library-top">
-                <div class="profile-selectors">
-                  <label>Account / Profile
-                    <select id="localUserSelect"><option value="">All users</option></select>
-                  </label>
-                </div>
-                <div class="button-row inf-library-btns">
-                  <button id="chooseSaveStorageBtn" class="secondary" type="button">Save storage…</button>
-                  <button id="openLocalFolderBtn" class="secondary" type="button">Open LocalFolder</button>
-                  <button id="refreshMySavesBtn" class="secondary" type="button">Refresh</button>
-                </div>
+        <div class="wizard-viewport inf-library-split">
+          <!-- Left Column: Always-visible Save Ledger -->
+          <div class="wizard-panel active inf-library-ledger" data-wizard="0">
+            <section class="card inf-xfer-card inf-ledger-card">
+              <div class="inf-ledger-head">
+                <div class="inf-dock-title">SAVE LEDGER</div>
+                <p id="saveStoragePath" class="hint inf-storage-path"></p>
               </div>
-              <p id="saveStoragePath" class="hint inf-storage-path"></p>
-
-              <div class="local-save-actions inf-drop-altars">
-                <div id="decryptExternalDropZone" class="decrypt-drop-zone inf-drop-altar" title="Choose a save, or drop one encrypted save ZIP here.">
-                  <div class="inf-altar-copy">
-                    <span class="inf-dock-title">Decrypt Archive</span>
-                    <span id="decryptExternalDropHint" class="hint">Drop an encrypted save ZIP here or browse files</span>
-                  </div>
-                  <button id="decryptExternalBtn" class="secondary" type="button" aria-describedby="decryptExternalDropHint">Decrypt another save…</button>
-                </div>
-                <div id="encryptExternalDropZone" class="decrypt-drop-zone inf-drop-altar" title="Drop a decrypted folder or ZIP, or click to choose a ZIP.">
-                  <div class="inf-altar-copy">
-                    <span class="inf-dock-title">Encrypt Workspace</span>
-                    <span id="encryptExternalDropHint" class="hint">Drop a decrypted folder or ZIP here to re-seal</span>
-                  </div>
-                  <button id="encryptExternalBtn" class="secondary" type="button" aria-describedby="encryptExternalDropHint">Encrypt Your Save</button>
-                </div>
-              </div>
-
-              <label class="save-search inf-search-field"><span>Search saves</span>
+              <label class="save-search inf-search-field inf-ledger-search"><span>Search saves</span>
                 <span id="mySavesSearchCount" class="hint" aria-live="polite" hidden></span>
                 <input id="mySavesSearch" type="search" placeholder="Title, title ID, filename, user, or entry ID" spellcheck="false">
               </label>
@@ -417,90 +416,124 @@
             </section>
           </div>
 
-          <!-- Step 1: Selected save -->
-          <div class="wizard-panel" data-wizard="1" hidden>
-            <section id="selectedSavePanel" class="card inf-xfer-card" hidden>
-              <div class="inf-card-head">
-                <div>
-                  <div class="inf-dock-title">Selected Save</div>
-                  <h2 id="selectedSaveName" class="inf-selected-title">Save</h2>
-                  <p id="selectedSaveDetails" class="page-desc hint"></p>
-                </div>
-              </div>
-              <div class="save-actions inf-save-actions">
-                <button id="mySaveDecryptBtn" class="btn-primary" type="button">Decrypt &amp; edit <small>Make changes to this save</small></button>
-                <button id="mySaveResignBtn" class="secondary" type="button">Resign</button><button id="uploadSaveBtn" class="secondary" type="button">Upload to PS5</button>
-                <div class="dropdown" id="saveExportMenu">
-                  <button id="saveMoreBtn" class="secondary" type="button" aria-haspopup="true" aria-expanded="false">More ▾</button>
-                  <div id="saveMoreOptions" class="dropdown-content" hidden>
-                    <button id="decryptExportBtn" type="button">Decrypt and export</button>
-                    <button id="mySaveExportBtn" type="button">Export</button>
-                    <button id="mySaveImportBtn" type="button">Replace</button>
-                    
-                    <button id="resignReRegionBtn" type="button">ReRegion…</button>
+          <!-- Right Column: Sticky Inspector, Workspace & Compact Crypto Altar -->
+          <div class="inf-library-inspector inf-sticky-rail">
+            <div class="card inf-inspector-empty">
+              <div class="inf-dock-title">SAVE INSPECTOR</div>
+              <h3>Select a save from the ledger</h3>
+              <p class="card-hint">Click any game save on the left to inspect its Account ID, decrypt its files into the workspace, resign to another PSN account, or push straight back to your PS5.</p>
+            </div>
+
+            <!-- Step 1: Selected save inspector -->
+            <div class="wizard-panel inf-inspector-panel" data-wizard="1" hidden>
+              <section id="selectedSavePanel" class="card inf-xfer-card" hidden>
+                <div class="inf-card-head">
+                  <div>
+                    <div class="inf-dock-title">SELECTED SAVE</div>
+                    <h2 id="selectedSaveName" class="inf-selected-title">Save</h2>
+                    <p id="selectedSaveDetails" class="page-desc hint"></p>
                   </div>
                 </div>
-              </div>
-            </section>
-            <button class="wizard-back inf-back-btn" data-go="0" type="button">← Back to saves</button>
-          </div>
-
-          <!-- Step 2: Editor workspace -->
-          <div class="wizard-panel" data-wizard="2" hidden>
-            <section id="workspacePanel" class="card workspace-card inf-xfer-card">
-              <div class="workspace-header">
-                <div class="workspace-heading"><h2>Edit your save</h2></div>
-                <div class="workspace-toolbar">
-                  <button type="button" id="infCollect">Copy to vault</button><button id="encryptSaveBtn" class="btn-primary" type="button">Save &amp; encrypt</button>
-                  <button id="uploadEncryptedBtn" type="button">Upload to PS5</button>
-                  <div class="dropdown" id="workspaceMoreMenu">
-                    <button id="workspaceMoreBtn" type="button" aria-haspopup="true" aria-expanded="false">More ▾</button>
-                    <div id="workspaceMoreOptions" class="dropdown-content" hidden>
-                      <button id="reRegionBtn" type="button">ReRegion…</button>
-                      <button id="exportDecryptedBtn" type="button">Export decrypted ZIP</button>
-                      <button id="addFilesBtn" type="button">Add files…</button>
-                      <button id="closeWorkspaceBtn" type="button">Close files</button>
+                <div class="save-actions inf-save-actions">
+                  <button id="mySaveDecryptBtn" class="btn-primary" type="button">Decrypt &amp; edit <small>Make changes to this save</small></button>
+                  <button id="mySaveResignBtn" class="secondary" type="button">Resign</button><button id="uploadSaveBtn" class="secondary" type="button">Upload to PS5</button>
+                  <div class="dropdown" id="saveExportMenu">
+                    <button id="saveMoreBtn" class="secondary" type="button" aria-haspopup="true" aria-expanded="false">More ▾</button>
+                    <div id="saveMoreOptions" class="dropdown-content" hidden>
+                      <button id="decryptExportBtn" type="button">Decrypt and export</button>
+                      <button id="mySaveExportBtn" type="button">Export</button>
+                      <button id="mySaveImportBtn" type="button">Replace</button>
+                      <button id="resignReRegionBtn" type="button">ReRegion…</button>
                     </div>
                   </div>
                 </div>
-                <p id="workspaceSummary" class="workspace-summary hint"><span id="workspaceCounts"></span><span aria-hidden="true">·</span><span id="workspaceAccountSlot"><span id="workspaceCurrentAccount" class="workspace-current-account">Current Account: <span id="workspaceAccountId">Not available</span><span id="workspaceBatchAccountId" title="Each save keeps its own Account ID when Use current ID is checked." hidden>Multiple accounts</span></span></span><span aria-hidden="true">·</span><span id="workspaceGameId"></span><span aria-hidden="true">·</span><span id="workspaceGameName"></span></p>
-                <p id="workspaceBatchWarning" class="hint" hidden></p>
-                <div id="workspaceAccountControls" class="workspace-account-controls">
-                  <label class="workspace-use-current checkbox"><input id="useCurrentAccountId" type="checkbox" checked> Use current ID</label>
-                  <div class="workspace-target-group">
-                    <label class="workspace-target-account">Target account
-                      <select id="targetAccountSelect" aria-label="Target account for encrypt and resign" disabled>
-                        <option value="">Choose account…</option>
-                      </select>
-                    </label>
-                    <button id="addCurrentAccountBtn" type="button" hidden>Add Account…</button>
+              </section>
+              <button class="wizard-back inf-back-btn" data-go="0" type="button" hidden>← Back to saves</button>
+            </div>
+
+            <!-- Step 2: Decrypted workspace -->
+            <div class="wizard-panel inf-workspace-panel" data-wizard="2" hidden>
+              <section id="workspacePanel" class="card workspace-card inf-xfer-card">
+                <div class="workspace-header">
+                  <div class="workspace-heading">
+                    <div class="inf-dock-title">DECRYPTED WORKSPACE</div>
+                    <h2>Edit your save</h2>
                   </div>
-                  <span id="workspaceTargetTitle" class="workspace-region-status hint" hidden></span>
+                  <div class="workspace-toolbar">
+                    <button type="button" id="infCollect">Copy to vault</button><button id="encryptSaveBtn" class="btn-primary" type="button">Save &amp; encrypt</button>
+                    <button id="uploadEncryptedBtn" type="button">Upload to PS5</button>
+                    <div class="dropdown" id="workspaceMoreMenu">
+                      <button id="workspaceMoreBtn" type="button" aria-haspopup="true" aria-expanded="false">More ▾</button>
+                      <div id="workspaceMoreOptions" class="dropdown-content" hidden>
+                        <button id="reRegionBtn" type="button">ReRegion…</button>
+                        <button id="exportDecryptedBtn" type="button">Export decrypted ZIP</button>
+                        <button id="addFilesBtn" type="button">Add files…</button>
+                        <button id="closeWorkspaceBtn" type="button">Close files</button>
+                      </div>
+                    </div>
+                  </div>
+                  <p id="workspaceSummary" class="workspace-summary hint"><span id="workspaceCounts"></span><span aria-hidden="true">·</span><span id="workspaceAccountSlot"><span id="workspaceCurrentAccount" class="workspace-current-account">Current Account: <span id="workspaceAccountId">Not available</span><span id="workspaceBatchAccountId" title="Each save keeps its own Account ID when Use current ID is checked." hidden>Multiple accounts</span></span></span><span aria-hidden="true">·</span><span id="workspaceGameId"></span><span aria-hidden="true">·</span><span id="workspaceGameName"></span></p>
+                  <p id="workspaceBatchWarning" class="hint" hidden></p>
+                  <div id="workspaceAccountControls" class="workspace-account-controls">
+                    <label class="workspace-use-current checkbox"><input id="useCurrentAccountId" type="checkbox" checked> Use current ID</label>
+                    <div class="workspace-target-group">
+                      <label class="workspace-target-account">Target account
+                        <select id="targetAccountSelect" aria-label="Target account for encrypt and resign" disabled>
+                          <option value="">Choose account…</option>
+                        </select>
+                      </label>
+                      <button id="addCurrentAccountBtn" type="button" hidden>Add Account…</button>
+                    </div>
+                    <span id="workspaceTargetTitle" class="workspace-region-status hint" hidden></span>
+                  </div>
                 </div>
-              </div>
-              <div id="encryptPanel" class="operation-form" hidden>
-                <label>Account ID for the encrypted save
-                  <input id="encryptAccountId" maxlength="16" spellcheck="false" placeholder="16 hexadecimal characters">
-                </label>
-                <button id="confirmEncryptBtn" class="btn-primary" type="button">Encrypt now</button>
-              </div>
-              <div class="workspace-grid">
-                <div class="table-wrap workspace-files inf-data-table">
-                  <table class="workspace-tree-table" role="treegrid" aria-label="Decrypted save files">
-                    <thead><tr><th>File</th><th>Size</th></tr></thead>
-                    <tbody id="workspaceFiles" role="rowgroup"></tbody>
-                  </table>
+                <div id="encryptPanel" class="operation-form" hidden>
+                  <label>Account ID for the encrypted save
+                    <input id="encryptAccountId" maxlength="16" spellcheck="false" placeholder="16 hexadecimal characters">
+                  </label>
+                  <button id="confirmEncryptBtn" class="btn-primary" type="button">Encrypt now</button>
                 </div>
+                <div class="workspace-grid">
+                  <div class="table-wrap workspace-files inf-data-table">
+                    <table class="workspace-tree-table" role="treegrid" aria-label="Decrypted save files">
+                      <thead><tr><th>File</th><th>Size</th></tr></thead>
+                      <tbody id="workspaceFiles" role="rowgroup"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+              <button class="wizard-back inf-back-btn" data-go="1" type="button">← Back to selected save</button>
+            </div>
 
+            <!-- Compact Collapsible Drop-to-Decrypt / Drop-to-Encrypt Altar -->
+            <details class="card inf-altar-drawer" open>
+              <summary class="inf-altar-summary">
+                <span><strong>External Archive Altar</strong> <small>Drop encrypted ZIP or decrypted folder</small></span>
+                <span class="inf-codex-chevron" aria-hidden="true">▾</span>
+              </summary>
+              <div class="local-save-actions inf-drop-altars">
+                <div id="decryptExternalDropZone" class="decrypt-drop-zone inf-drop-altar" title="Choose a save, or drop one encrypted save ZIP here.">
+                  <div class="inf-altar-copy">
+                    <span class="inf-dock-title">Decrypt Archive</span>
+                    <span id="decryptExternalDropHint" class="hint">Drop an encrypted ZIP or browse</span>
+                  </div>
+                  <button id="decryptExternalBtn" class="secondary" type="button" aria-describedby="decryptExternalDropHint">Decrypt save…</button>
+                </div>
+                <div id="encryptExternalDropZone" class="decrypt-drop-zone inf-drop-altar" title="Drop a decrypted folder or ZIP, or click to choose a ZIP.">
+                  <div class="inf-altar-copy">
+                    <span class="inf-dock-title">Encrypt Workspace</span>
+                    <span id="encryptExternalDropHint" class="hint">Drop a decrypted folder or ZIP</span>
+                  </div>
+                  <button id="encryptExternalBtn" class="secondary" type="button" aria-describedby="encryptExternalDropHint">Encrypt save</button>
+                </div>
               </div>
-            </section>
-            <button class="wizard-back inf-back-btn" data-go="1" type="button">← Back to save</button>
+            </details>
+
+            <div class="inf-library-footer">
+              <section class="card status-panel inf-status-strip"><p id="mySavesStatus" aria-live="polite">Select a save to get started.</p></section>
+              <details class="card log-panel inf-log-drawer" data-i18n-skip><summary>Save activity</summary><pre id="mySavesLog" aria-live="polite"></pre></details>
+            </div>
           </div>
-        </div>
-
-        <div class="inf-library-footer">
-          <section class="card status-panel inf-status-strip"><p id="mySavesStatus" aria-live="polite">Select a save to get started.</p></section>
-          <details class="card log-panel inf-log-drawer" data-i18n-skip><summary>Save activity</summary><pre id="mySavesLog" aria-live="polite"></pre></details>
         </div>
       </section>
 
@@ -515,149 +548,164 @@
       </section>
 
       <!-- ═══ Settings ═══ -->
-      <section id="settingsPage" class="page inf-xfer-page inf-settings-page" hidden>
-        <div class="inf-xfer-hero inf-hero-settings">
-          <div class="inf-xfer-seal" aria-hidden="true"></div>
-          <div class="inf-xfer-art inf-art-return" aria-hidden="true"></div>
-          <div class="inf-xfer-hero-body">
+      <section id="settingsPage" class="page inf-xfer-page inf-deck-page inf-settings-page" hidden>
+        <header class="inf-cmd-head inf-settings-head">
+          <div class="inf-cmd-copy">
             <div class="inf-console-kicker">PREFERENCES · CONFIGURATION</div>
             <h2>Settings</h2>
-            <p class="page-desc">Configure Studio visuals, local save storage, GarlicSaves authorization, proxy routing, and saved PlayStation accounts.</p>
-            <div class="inf-console-hero-actions">
-              <button id="settingsSave" class="btn-primary inf-save-btn" type="button">Save settings</button>
-              <p id="settingsStatus" class="inf-console-status settings-hint">Settings are stored in config.ini.</p>
-            </div>
+            <p class="inf-cmd-sub">Configure Studio visuals, save storage, saved PlayStation accounts, GarlicSaves authorization, and network ports.</p>
           </div>
-        </div>
+          <div class="inf-cmd-actions">
+            <p id="settingsStatus" class="inf-console-status settings-hint">Settings are stored in config.ini.</p>
+            <button id="settingsSave" class="btn-primary inf-save-btn" type="button">Save settings</button>
+          </div>
+        </header>
 
-        <div class="inf-settings-grid">
-          <div class="inf-settings-col">
-            <div class="card inf-xfer-card">
-              <div class="inf-dock-title">STUDIO &amp; INTERFACE</div>
-              <h3>Studio visuals</h3>
-              <label class="checkbox"><input type="checkbox" id="infExternalArt"> Extra catalog artwork</label>
-              <p class="card-hint">Load optional thumbnails from GTA VI Explorer and InfamousGTA6 Editor. This takes effect the next time you open Studio. Live 3D models are available independently.</p>
-              <div class="inf-dock-divider"></div>
-              <label>Language
-                <select id="uiLanguage"><option value="auto">Automatic (system language)</option></select>
-              </label>
-              <p class="card-hint">Saving a different language reloads this window when it is safe to do so.</p>
-            </div>
+        <div class="inf-settings-shell">
+          <nav class="inf-settings-nav" aria-label="Settings categories">
+            <button type="button" class="inf-stab active" data-stab="general"><strong>General &amp; Visuals</strong><span>Studio artwork &amp; language</span></button>
+            <button type="button" class="inf-stab" data-stab="storage"><strong>Storage &amp; Accounts</strong><span>Save folder &amp; PSN IDs</span></button>
+            <button type="button" class="inf-stab" data-stab="oracle"><strong>GarlicSaves &amp; Queue</strong><span>Authorization &amp; priority</span></button>
+            <button type="button" class="inf-stab" data-stab="advanced"><strong>Network &amp; Advanced</strong><span>Proxy &amp; transfer ports</span></button>
+          </nav>
 
-            <div class="card inf-xfer-card">
-              <div class="inf-dock-title">LOCAL STORAGE</div>
-              <h3>Save storage</h3>
-              <label>Save storage folder
-                <span class="file-row"><input id="saveStorageRoot" readonly spellcheck="false"><button id="chooseSaveStorageSettingsBtn" type="button">Choose folder…</button></span>
-              </label>
-              <p class="hint">This folder contains Saves, Saves\LocalFolder and Transfer-Metadata. Changing it does not move existing files.</p>
-              <input id="output" type="hidden">
-              <input id="metadata" type="hidden">
-              <input id="assets" type="hidden">
-            </div>
-
-            <div class="card inf-xfer-card">
-              <div class="inf-dock-title">ROUTING</div>
-              <h3>Network proxy</h3>
-              <label>Proxy address
-                <input id="proxyUrl" type="text" placeholder="http://127.0.0.1:7890" spellcheck="false" autocomplete="off" aria-describedby="proxyHint">
-              </label>
-              <p id="proxyHint" class="proxy-hint">Optional HTTP, HTTPS or SOCKS5 proxy for authorization, online save tools and update checks. Leave blank to connect directly. Console transfers use the local network.</p>
-              <div class="settings-actions">
-                <button id="proxyTestBtn" type="button">Test proxy</button>
-                <p id="proxyTestStatus" class="card-hint" role="status" aria-live="polite">Test the entered address before saving settings.</p>
-              </div>
-            </div>
-
-            <details id="accountListDetails" class="card account-list-card inf-xfer-card inf-details-card">
-              <summary class="card-toggle">Saved accounts</summary>
-              <div class="account-list-content">
-                <p class="card-hint">The selected target account applies to Encrypt and Resign. Use current ID keeps the save's current account. Names save automatically as you type.</p>
-                <label class="saved-account-display">Show saved accounts as
-                  <select id="savedAccountDisplay">
-                    <option value="name">Display name</option>
-                    <option value="id">Account ID</option>
-                  </select>
+          <div class="inf-settings-panels">
+            <!-- Category: General & Visuals -->
+            <div class="inf-spanel active" data-spanel="general">
+              <div class="card inf-xfer-card">
+                <div class="inf-dock-title">STUDIO &amp; INTERFACE</div>
+                <h3>Studio visuals</h3>
+                <label class="checkbox"><input type="checkbox" id="infExternalArt"> Extra catalog artwork</label>
+                <p class="card-hint">Load optional thumbnails from GTA VI Explorer and InfamousGTA6 Editor. This takes effect the next time you open Studio. Live 3D models are available independently.</p>
+                <div class="inf-dock-divider"></div>
+                <label>Language
+                  <select id="uiLanguage"><option value="auto">Automatic (system language)</option></select>
                 </label>
+                <p class="card-hint">Saving a different language reloads this window when it is safe to do so.</p>
+              </div>
+            </div>
+
+            <!-- Category: Storage & Accounts -->
+            <div class="inf-spanel" data-spanel="storage" hidden>
+              <div class="card inf-xfer-card">
+                <div class="inf-dock-title">LOCAL STORAGE</div>
+                <h3>Save storage</h3>
+                <label>Save storage folder
+                  <span class="file-row"><input id="saveStorageRoot" readonly spellcheck="false"><button id="chooseSaveStorageSettingsBtn" type="button">Choose folder…</button></span>
+                </label>
+                <p class="hint">This folder contains Saves, Saves\LocalFolder and Transfer-Metadata. Changing it does not move existing files.</p>
+                <input id="output" type="hidden">
+                <input id="metadata" type="hidden">
+                <input id="assets" type="hidden">
+              </div>
+
+              <details id="accountListDetails" class="card account-list-card inf-xfer-card inf-details-card" open>
+                <summary class="card-toggle">Saved accounts</summary>
+                <div class="account-list-content">
+                  <p class="card-hint">The selected target account applies to Encrypt and Resign. Use current ID keeps the save's current account. Names save automatically as you type.</p>
+                  <label class="saved-account-display">Show saved accounts as
+                    <select id="savedAccountDisplay">
+                      <option value="name">Display name</option>
+                      <option value="id">Account ID</option>
+                    </select>
+                  </label>
+                  <div class="settings-actions">
+                    <button id="addAccountIdBtn" type="button">Add an Account ID…</button>
+                  </div>
+                  <div class="table-wrap saved-account-table inf-data-table" role="region" aria-label="Saved account list" tabindex="0">
+                    <table aria-label="Saved accounts">
+                      <thead><tr><th scope="col">Account ID</th><th scope="col">Name</th><th scope="col">Remove</th></tr></thead>
+                      <tbody id="savedAccountRows"></tbody>
+                    </table>
+                  </div>
+                  <p id="savedAccountEmpty" class="hint">No saved accounts yet. Use Add an Account ID, or Add current ID in the save editor.</p>
+                  <p id="savedAccountStatus" class="hint" role="status" aria-live="polite"></p>
+                </div>
+              </details>
+            </div>
+
+            <!-- Category: GarlicSaves & Queue -->
+            <div class="inf-spanel" data-spanel="oracle" hidden>
+              <div class="card inf-xfer-card">
+                <div class="inf-dock-title">REMOTE KEY ORACLE</div>
+                <h3>GarlicSaves authorization</h3>
+                <label class="jb-firmware-setting">Maximum JB firmware
+                  <input id="jbFirmwareLimit" value="13.60" inputmode="decimal" spellcheck="false" placeholder="13.60" aria-describedby="jbFirmwareHint">
+                </label>
+                <p id="jbFirmwareHint" class="card-hint">PS5 firmware at or below this version can be selected as JB. Update this limit when a newer firmware is supported.</p>
+                <label class="checkbox"><input id="useRemoteOracle" type="checkbox" checked> Use remote oracle (no jailbroken console needed)</label>
+                <p class="card-hint">Volunteer-run workers derive your save encryption keys. Authorize each installation with your own GarlicSaves account.</p>
+                <p class="card-hint">Remote processing sends the selected save to GarlicSaves for decryption, encryption or resigning. Use only saves and accounts you control.</p>
+                <div class="settings-grid">
+                  <label>Server URL<input id="serverUrl" value="https://garlicsaves.com" spellcheck="false"></label>
+                  <label>Server key<input id="workerKey" type="password" placeholder="Authorize this installation or enter your own key" spellcheck="false"></label>
+                  <label>Local oracle IP (when remote is off)<input id="oracleHost" value="192.168.0.125" spellcheck="false"></label>
+                </div>
+                <p id="localOracleHint" class="card-hint local-oracle-hint" hidden>Keys now come from GarlicWorker on your jailbroken PS5 at the local oracle IP (port 9022). Without one, or if pairing stops with "closed the connection without keys", turn Use remote oracle back on.</p>
+                <input id="installationId" type="hidden">
+                <input id="authorizedUser" type="hidden">
                 <div class="settings-actions">
-                  <button id="addAccountIdBtn" type="button">Add an Account ID…</button>
+                  <button id="authorizeDeviceBtn" class="btn-primary" type="button">Authorize this installation</button>
+                  <p id="deviceAuthStatus" class="card-hint" role="status" aria-live="polite">Authorization opens GarlicSaves in your browser.</p>
                 </div>
-                <div class="table-wrap saved-account-table inf-data-table" role="region" aria-label="Saved account list" tabindex="0">
-                  <table aria-label="Saved accounts">
-                    <thead><tr><th scope="col">Account ID</th><th scope="col">Name</th><th scope="col">Remove</th></tr></thead>
-                    <tbody id="savedAccountRows"></tbody>
-                  </table>
+                <div id="deviceAuthFallback" class="device-auth-fallback" hidden>
+                  <p>If your browser doesn't open, copy this into the browser to authorize:</p>
+                  <div class="device-auth-copy-row">
+                    <input id="deviceAuthUrl" type="text" readonly spellcheck="false" aria-label="GarlicSaves authorization URL">
+                    <button id="deviceAuthCopyBtn" type="button">Copy link</button>
+                  </div>
+                  <p class="device-auth-code">Authorization code: <code id="deviceAuthCode"></code></p>
                 </div>
-                <p id="savedAccountEmpty" class="hint">No saved accounts yet. Use Add an Account ID, or Add current ID in the save editor.</p>
-                <p id="savedAccountStatus" class="hint" role="status" aria-live="polite"></p>
               </div>
-            </details>
-          </div>
 
-          <div class="inf-settings-col">
-            <div class="card inf-xfer-card">
-              <div class="inf-dock-title">REMOTE KEY ORACLE</div>
-              <h3>GarlicSaves authorization</h3>
-              <label class="jb-firmware-setting">Maximum JB firmware
-                <input id="jbFirmwareLimit" value="13.60" inputmode="decimal" spellcheck="false" placeholder="13.60" aria-describedby="jbFirmwareHint">
-              </label>
-              <p id="jbFirmwareHint" class="card-hint">PS5 firmware at or below this version can be selected as JB. Update this limit when a newer firmware is supported.</p>
-              <label class="checkbox"><input id="useRemoteOracle" type="checkbox" checked> Use remote oracle (no jailbroken console needed)</label>
-              <p class="card-hint">Volunteer-run workers derive your save encryption keys. Authorize each installation with your own GarlicSaves account.</p>
-              <p class="card-hint">Remote processing sends the selected save to GarlicSaves for decryption, encryption or resigning. Use only saves and accounts you control.</p>
-              <div class="settings-grid">
-                <label>Server URL<input id="serverUrl" value="https://garlicsaves.com" spellcheck="false"></label>
-                <label>Server key<input id="workerKey" type="password" placeholder="Authorize this installation or enter your own key" spellcheck="false"></label>
-                <label>Local oracle IP (when remote is off)<input id="oracleHost" value="192.168.0.125" spellcheck="false"></label>
-              </div>
-              <p id="localOracleHint" class="card-hint local-oracle-hint" hidden>Keys now come from GarlicWorker on your jailbroken PS5 at the local oracle IP (port 9022). Without one, or if pairing stops with "closed the connection without keys", turn Use remote oracle back on.</p>
-              <input id="installationId" type="hidden">
-              <input id="authorizedUser" type="hidden">
-              <div class="settings-actions">
-                <button id="authorizeDeviceBtn" class="btn-primary" type="button">Authorize this installation</button>
-                <p id="deviceAuthStatus" class="card-hint" role="status" aria-live="polite">Authorization opens GarlicSaves in your browser.</p>
-              </div>
-              <div id="deviceAuthFallback" class="device-auth-fallback" hidden>
-                <p>If your browser doesn't open, copy this into the browser to authorize:</p>
-                <div class="device-auth-copy-row">
-                  <input id="deviceAuthUrl" type="text" readonly spellcheck="false" aria-label="GarlicSaves authorization URL">
-                  <button id="deviceAuthCopyBtn" type="button">Copy link</button>
+              <div id="priorityCard" class="card priority-card inf-xfer-card">
+                <div class="inf-dock-title">QUEUE ACCELERATION</div>
+                <h3>GarlicSaves Priority Queue</h3>
+                <p class="card-hint">Priority jobs on GarlicSaves start before the free queue. See whether your account has it and until when, then get, renew, manage or cancel it without leaving the app.</p>
+                <div id="priorityBody" class="priority-body" aria-live="polite"></div>
+                <div class="settings-actions priority-actions">
+                  <button id="priorityGetBtn" class="btn-primary" type="button">Get priority</button>
+                  <button id="priorityManageBtn" type="button" hidden>Manage or cancel</button>
+                  <button id="priorityRefreshBtn" type="button">Refresh status</button>
                 </div>
-                <p class="device-auth-code">Authorization code: <code id="deviceAuthCode"></code></p>
+                <p id="priorityStatus" class="card-hint" role="status" aria-live="polite"></p>
               </div>
             </div>
 
-            <div id="priorityCard" class="card priority-card inf-xfer-card">
-              <div class="inf-dock-title">QUEUE ACCELERATION</div>
-              <h3>GarlicSaves Priority Queue</h3>
-              <p class="card-hint">Priority jobs on GarlicSaves start before the free queue. See whether your account has it and until when, then get, renew, manage or cancel it without leaving the app.</p>
-              <div id="priorityBody" class="priority-body" aria-live="polite"></div>
-              <div class="settings-actions priority-actions">
-                <button id="priorityGetBtn" class="btn-primary" type="button">Get priority</button>
-                <button id="priorityManageBtn" type="button" hidden>Manage or cancel</button>
-                <button id="priorityRefreshBtn" type="button">Refresh status</button>
+            <!-- Category: Network & Advanced -->
+            <div class="inf-spanel" data-spanel="advanced" hidden>
+              <div class="card inf-xfer-card">
+                <div class="inf-dock-title">ROUTING</div>
+                <h3>Network proxy</h3>
+                <label>Proxy address
+                  <input id="proxyUrl" type="text" placeholder="http://127.0.0.1:7890" spellcheck="false" autocomplete="off" aria-describedby="proxyHint">
+                </label>
+                <p id="proxyHint" class="proxy-hint">Optional HTTP, HTTPS or SOCKS5 proxy for authorization, online save tools and update checks. Leave blank to connect directly. Console transfers use the local network.</p>
+                <div class="settings-actions">
+                  <button id="proxyTestBtn" type="button">Test proxy</button>
+                  <p id="proxyTestStatus" class="card-hint" role="status" aria-live="polite">Test the entered address before saving settings.</p>
+                </div>
               </div>
-              <p id="priorityStatus" class="card-hint" role="status" aria-live="polite"></p>
-            </div>
 
-            <details class="card inf-xfer-card inf-details-card">
-              <summary class="card-toggle">Advanced connection settings</summary>
-              <div class="settings-grid adv-grid">
-                <label>Upload display name<input id="uploadDisplayName" value="GarlicTransfer" maxlength="32" spellcheck="false"></label>
-                <label>PC IPv6 interface<input id="interface" value="" placeholder="Automatic" spellcheck="false"></label>
-                <label>Client hardware ID (0 = auto)<input id="hardware" value="0" inputmode="numeric"></label>
-                <label>Source command port<input id="sourcePort" value="1004" inputmode="numeric"></label>
-                <label>Source data port<input id="dataPort" value="1005" inputmode="numeric"></label>
-                <label>Discovery UDP port<input id="discoveryPort" value="1006" inputmode="numeric"></label>
+              <details class="card inf-xfer-card inf-details-card" open>
+                <summary class="card-toggle">Advanced connection settings</summary>
+                <div class="settings-grid adv-grid">
+                  <label>Upload display name<input id="uploadDisplayName" value="GarlicTransfer" maxlength="32" spellcheck="false"></label>
+                  <label>PC IPv6 interface<input id="interface" value="" placeholder="Automatic" spellcheck="false"></label>
+                  <label>Client hardware ID (0 = auto)<input id="hardware" value="0" inputmode="numeric"></label>
+                  <label>Source command port<input id="sourcePort" value="1004" inputmode="numeric"></label>
+                  <label>Source data port<input id="dataPort" value="1005" inputmode="numeric"></label>
+                  <label>Discovery UDP port<input id="discoveryPort" value="1006" inputmode="numeric"></label>
+                </div>
+              </details>
+
+              <div id="supportCard" class="card support-card inf-xfer-card">
+                <div class="inf-dock-title">COMMUNITY</div>
+                <h3>Support the project</h3>
+                <p class="card-hint">GarlicTransfer is free. If it helps you, you can support its developers and the GarlicSaves hosting.</p>
+                <div id="supportLinks" class="support-links"></div>
+                <p id="supportStatus" class="card-hint" role="status" aria-live="polite"></p>
               </div>
-            </details>
-
-            <div id="supportCard" class="card support-card inf-xfer-card">
-              <div class="inf-dock-title">COMMUNITY</div>
-              <h3>Support the project</h3>
-              <p class="card-hint">GarlicTransfer is free. If it helps you, you can support its developers and the GarlicSaves hosting.</p>
-              <div id="supportLinks" class="support-links"></div>
-              <p id="supportStatus" class="card-hint" role="status" aria-live="polite"></p>
             </div>
           </div>
         </div>
@@ -669,20 +717,18 @@
         </div>
       </section>
 
-      <section id="historyPage" class="page inf-xfer-page" hidden>
-        <div class="inf-xfer-hero inf-hero-history">
-          <div class="inf-xfer-seal" aria-hidden="true"></div>
-          <div class="inf-xfer-art inf-art-history" aria-hidden="true"></div>
-          <div class="inf-xfer-hero-body">
+      <section id="historyPage" class="page inf-xfer-page inf-deck-page" hidden>
+        <header class="inf-cmd-head">
+          <div class="inf-cmd-copy">
             <div class="inf-console-kicker">PS5 TRANSFER · CHRONICLE</div>
             <h2>Activity</h2>
-            <p class="page-desc">Every console pull and return recorded locally on this PC, newest first.</p>
-            <div class="inf-console-hero-actions">
-              <p id="historySummary" class="inf-console-status" aria-live="polite">Local transfer chronicle</p>
-              <button id="historyClearBtn" class="inf-ghost-danger" type="button">Clear history</button>
-            </div>
+            <p class="inf-cmd-sub">Every console pull and return recorded locally on this PC, newest first.</p>
           </div>
-        </div>
+          <div class="inf-cmd-actions">
+            <p id="historySummary" class="inf-console-status" aria-live="polite">Local transfer chronicle</p>
+            <button id="historyClearBtn" class="inf-ghost-danger" type="button">Clear history</button>
+          </div>
+        </header>
 
         <div id="historyStats" class="history-stats inf-history-stats" hidden>
           <div class="history-stat inf-stat-card"><span id="historyStatTransfers" class="history-stat-value">0</span><span class="history-stat-label">Transfers</span></div>
@@ -710,101 +756,105 @@
         </div>
       </section>
 
-      <section id="helpPage" class="page help-page inf-xfer-page inf-help-page" hidden>
-        <div class="inf-xfer-hero inf-hero-help">
-          <div class="inf-xfer-seal" aria-hidden="true"></div>
-          <div class="inf-xfer-art inf-art-library" aria-hidden="true"></div>
-          <div class="inf-xfer-hero-body">
+      <section id="helpPage" class="page help-page inf-xfer-page inf-deck-page inf-help-page" hidden>
+        <header class="inf-cmd-head inf-help-head">
+          <div class="inf-cmd-copy">
             <div class="inf-console-kicker">PREFERENCES · DIAGNOSTICS &amp; CODEX</div>
             <h2>Help &amp; Support</h2>
-            <p class="page-desc">Diagnose local PS5 network links, decode console error codes, or search answers across the transfer codex.</p>
-            <div class="help-search inf-help-search">
-              <input id="helpSearch" type="search" placeholder="Search the codex (e.g. pairing, firewall, NW-102264-3, resign)…" aria-label="Search the help" spellcheck="false" autocomplete="off">
-              <p id="helpNoResult" class="hint" role="status" hidden>No answer matches your search. Try other words, or report the problem below.</p>
+            <p class="inf-cmd-sub">Fix Windows PS5 firewall &amp; IPv6 links, decode PS5 screen codes, or search the transfer codex.</p>
+          </div>
+          <div class="help-search inf-help-search">
+            <input id="helpSearch" type="search" placeholder="Search codex (pairing, firewall, NW-102264-3, resign)…" aria-label="Search the help" spellcheck="false" autocomplete="off">
+            <p id="helpNoResult" class="hint" role="status" hidden>No answer matches your search. Try other words, or report the problem below.</p>
+          </div>
+        </header>
+
+        <div class="inf-help-workbench">
+          <!-- Left Column: One-Click Windows Fixer + Live Network Check -->
+          <div class="inf-help-col">
+            <div id="ps5FixerCard" class="card inf-xfer-card inf-fixer-card">
+              <div class="inf-fixer-head">
+                <div>
+                  <div class="inf-dock-title">WINDOWS ONE-CLICK HELPER · .BAT SCRIPT</div>
+                  <h3>PS5 Network &amp; Firewall Fixer</h3>
+                  <p class="card-hint">Elevates once via UAC, checks your real home adapter, configures Private-only firewall rules, verifies IPv6, and tests PC ↔ PS5 visibility.</p>
+                </div>
+                <div class="inf-fixer-actions">
+                  <button id="runPs5FixerBtn" class="btn-primary" type="button">Run Network Fixer (.bat)</button>
+                  <button id="savePs5FixerBtn" class="btn-secondary" type="button">Save .bat file</button>
+                </div>
+              </div>
+              <ul class="inf-fixer-steps">
+                <li><strong>Admin UAC</strong><span>Requests one Windows permission prompt and relaunches itself as Administrator.</span></li>
+                <li><strong>Right Adapter &amp; VPN Check</strong><span>Picks your active internet adapter and warns if it looks like a VPN or virtual adapter.</span></li>
+                <li><strong>Safe Private Profile</strong><span>Asks before switching Public Wi-Fi to Private and leaves work domains untouched.</span></li>
+                <li><strong>Scoped Firewall Rules</strong><span>Allows TCP 1004–1005, UDP 1006, UDP 9302 PS5 replies, app .exe &amp; Python on Private LocalSubnet only.</span></li>
+                <li><strong>IPv6 Auto-Check</strong><span>Turns on IPv6 if disabled on that adapter, or continues safely over IPv4.</span></li>
+                <li><strong>PC ↔ PS5 Visibility</strong><span>Sends a UDP 9302 discovery probe, checks subnet match, and pings your PS5.</span></li>
+              </ul>
+              <p id="ps5FixerStatus" class="card-hint" role="status" aria-live="polite"></p>
+            </div>
+
+            <div id="networkCheckCard" class="card network-check inf-xfer-card">
+              <div class="inf-dock-title">LIVE NETWORK DIAGNOSTIC</div>
+              <h3>The PS5 is not found?</h3>
+              <p class="card-hint">Checks this PC's network adapter and, if you give its address, the PS5. Nothing is changed until you click Repair.</p>
+              <div class="network-check-row">
+                <label>PS5 IP address (optional)<input id="networkCheckPs5" inputmode="decimal" placeholder="192.168.1.20" spellcheck="false" autocomplete="off"></label>
+                <button id="networkCheckBtn" class="btn-primary" type="button">Check my network</button>
+              </div>
+              <ul id="networkCheckResults" class="network-check-results" aria-live="polite"></ul>
+              <div class="settings-actions">
+                <button id="networkRepairBtn" type="button" hidden>Repair the network (administrator)</button>
+                <button id="networkCopyBtn" type="button" hidden>Copy the result</button>
+              </div>
+              <p id="networkCheckStatus" class="card-hint" role="status" aria-live="polite"></p>
+              <details class="network-steps">
+                <summary>Steps to do by hand</summary>
+                <ol>
+                  <li>Connect the PC and the PS5 to the same home router: no guest Wi-Fi, no VPN, no phone hotspot. A cable for the PS5 is best.</li>
+                  <li>Find the PS5's IP: PS5 Settings → Network → View Connection Status. Type it above and check again.</li>
+                  <li>Windows: when Windows asks about python.exe or GarlicTransfer, click Allow. If you clicked Cancel once, use Repair the network.</li>
+                  <li>Windows: Settings → Network &amp; internet → your network → Private network.</li>
+                  <li>macOS: System Settings → Privacy &amp; Security → Local Network → turn GarlicTransfer on.</li>
+                  <li>Linux: open TCP 1004-1005 and UDP 1006 in ufw or firewalld.</li>
+                  <li>Still nothing: restart the router and the PS5, then click “Find PlayStations” again.</li>
+                </ol>
+              </details>
             </div>
           </div>
-        </div>
 
-        <div class="inf-help-tools">
-          <div id="networkCheckCard" class="card network-check inf-xfer-card">
-            <div class="inf-dock-title">NETWORK DIAGNOSTIC</div>
-            <h3>The PS5 is not found?</h3>
-            <p class="card-hint">This checks the network of this PC and, if you give its address, the PS5. Nothing is changed until you click Repair.</p>
-            <div class="network-check-row">
-              <label>PS5 IP address (optional)<input id="networkCheckPs5" inputmode="decimal" placeholder="192.168.1.20" spellcheck="false" autocomplete="off"></label>
-              <button id="networkCheckBtn" class="btn-primary" type="button">Check my network</button>
+          <!-- Right Column: Error Decoder + Verified Offline Error Codex -->
+          <div class="inf-help-col">
+            <div id="ps5CodeCard" class="card inf-xfer-card">
+              <div class="inf-dock-title">ERROR DECODER</div>
+              <h3>A code on the PS5 screen?</h3>
+              <p class="card-hint">Enter a PS5 code (e.g. CE-120064-3, NW-102248-7, CE-100028-1) or Data Transfer result (0x11, 0x17) for its verified offline fix.</p>
+              <div class="network-check-row">
+                <label>PS5 error code<input id="ps5CodeInput" data-i18n-skip placeholder="NW-102264-3 / CE-120064-3" spellcheck="false" autocomplete="off"></label>
+                <button id="ps5CodeBtn" class="btn-primary" type="button">Explain</button>
+              </div>
+              <p id="ps5CodeStatus" class="card-hint" role="status" aria-live="polite"></p>
             </div>
-            <ul id="networkCheckResults" class="network-check-results" aria-live="polite"></ul>
-            <div class="settings-actions">
-              <button id="networkRepairBtn" type="button" hidden>Repair the network (administrator)</button>
-              <button id="networkCopyBtn" type="button" hidden>Copy the result</button>
-            </div>
-            <p id="networkCheckStatus" class="card-hint" role="status" aria-live="polite"></p>
-            <details class="network-steps">
-              <summary>Steps to do by hand</summary>
-              <ol>
-                <li>Connect the PC and the PS5 to the same home router: no guest Wi-Fi, no VPN, no phone hotspot. A cable for the PS5 is best.</li>
-                <li>Find the PS5's IP: PS5 Settings → Network → View Connection Status. Type it above and check again.</li>
-                <li>Windows: when Windows asks about python.exe or GarlicTransfer, click Allow. If you clicked Cancel once, use Repair the network.</li>
-                <li>Windows: Settings → Network &amp; internet → your network → Private network.</li>
-                <li>macOS: System Settings → Privacy &amp; Security → Local Network → turn GarlicTransfer on.</li>
-                <li>Linux: open TCP 1004-1005 and UDP 1006 in ufw or firewalld.</li>
-                <li>Still nothing: restart the router and the PS5, then click “Find PlayStations” again.</li>
-              </ol>
+
+            <details id="errorCodexSection" class="card inf-codex-section inf-codex-drawer" open>
+              <summary id="errorCodexHeading" class="inf-codex-summary">
+                <span class="inf-codex-summary-left">
+                  <span class="inf-dock-title">OFFLINE REFERENCE</span>
+                  <strong>Verified Offline Error Codex</strong>
+                </span>
+                <span class="inf-codex-summary-right">
+                  <span class="inf-count-pill">20 verified codes</span>
+                  <span class="inf-codex-chevron" aria-hidden="true">▾</span>
+                </span>
+              </summary>
+              <div class="inf-codex-body">
+                <p class="card-hint inf-codex-intro">20 verified PS5 &amp; PS4 Data Transfer, Save Storage, Cloud, and GTA VI return error codes — click any card for step-by-step fixes.</p>
+                <div id="errorCodexGrid" class="inf-codex-grid"></div>
+              </div>
             </details>
           </div>
-
-          <div id="ps5CodeCard" class="card inf-xfer-card">
-            <div class="inf-dock-title">ERROR DECODER</div>
-            <h3>A code on the PS5 screen?</h3>
-            <p class="card-hint">Type a PS5 code (e.g. CE-120064-3, NW-102248-7, CE-100028-1) or Data Transfer result (0x11, 0x17) to open its verified offline fix, or look up unlisted codes on GarlicSaves.</p>
-            <div class="network-check-row">
-              <label>PS5 error code<input id="ps5CodeInput" data-i18n-skip placeholder="NW-102264-3 / CE-120064-3" spellcheck="false" autocomplete="off"></label>
-              <button id="ps5CodeBtn" class="btn-primary" type="button">Explain</button>
-            </div>
-            <p id="ps5CodeStatus" class="card-hint" role="status" aria-live="polite"></p>
-          </div>
         </div>
-
-        <div id="ps5FixerCard" class="card inf-xfer-card inf-fixer-card">
-          <div class="inf-fixer-head">
-            <div>
-              <div class="inf-dock-title">WINDOWS ONE-CLICK HELPER · .BAT SCRIPT</div>
-              <h3>PS5 Network &amp; Firewall Fixer</h3>
-              <p class="card-hint">Runs a standalone Windows batch script that elevates once via UAC, checks your real home adapter, safely configures scoped Private-only firewall rules, verifies IPv6, and tests PC ↔ PS5 visibility.</p>
-            </div>
-            <div class="inf-fixer-actions">
-              <button id="runPs5FixerBtn" class="btn-primary" type="button">Run Network Fixer (.bat)</button>
-              <button id="savePs5FixerBtn" class="btn-secondary" type="button">Save .bat file</button>
-            </div>
-          </div>
-          <ul class="inf-fixer-steps">
-            <li><strong>Admin UAC</strong><span>Requests one Windows permission prompt and relaunches itself as Administrator.</span></li>
-            <li><strong>Right Adapter &amp; VPN Check</strong><span>Picks your active internet adapter and warns if it looks like a VPN or virtual adapter.</span></li>
-            <li><strong>Safe Private Profile</strong><span>Asks before switching Public Wi-Fi to Private (protects café/school Wi-Fi) and leaves work domains untouched.</span></li>
-            <li><strong>Scoped Firewall Rules</strong><span>Allows TCP 1004–1005, UDP 1006, UDP 9302 PS5 replies, app .exe &amp; Python on Private LocalSubnet only, and warns on third-party firewalls.</span></li>
-            <li><strong>IPv6 Auto-Check</strong><span>Turns on IPv6 if disabled on that adapter, or continues safely over IPv4.</span></li>
-            <li><strong>PC ↔ PS5 Visibility</strong><span>Sends a UDP 9302 discovery probe, checks subnet match, and pings your PS5.</span></li>
-          </ul>
-          <p id="ps5FixerStatus" class="card-hint" role="status" aria-live="polite"></p>
-        </div>
-
-        <details id="errorCodexSection" class="card inf-codex-section inf-codex-drawer">
-          <summary id="errorCodexHeading" class="inf-codex-summary">
-            <span class="inf-codex-summary-left">
-              <span class="inf-dock-title">OFFLINE REFERENCE</span>
-              <strong>Verified Offline Error Codex</strong>
-            </span>
-            <span class="inf-codex-summary-right">
-              <span class="inf-count-pill">20 verified codes</span>
-              <span class="inf-codex-chevron" aria-hidden="true">▾</span>
-            </span>
-          </summary>
-          <div class="inf-codex-body">
-            <p class="card-hint inf-codex-intro">20 verified PS5 &amp; PS4 Data Transfer, Save Storage, Cloud, and GTA VI return error codes sourced from PlayStation Support, InfamousGTA6 Editor, InfamousGTA6 Editor, and GarlicTransfer — click any card for step-by-step fixes.</p>
-            <div id="errorCodexGrid" class="inf-codex-grid"></div>
-          </div>
-        </details>
 
         <h3 class="help-group">Getting started</h3>
         <details class="card faq" open>

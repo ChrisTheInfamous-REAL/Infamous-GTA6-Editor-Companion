@@ -466,7 +466,7 @@ body .log-dock .log-copy:hover{border-color:var(--accent);color:#fff}
 #helpPage .inf-codex-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:15px 16px;border-radius:12px;text-align:left;cursor:pointer;background:radial-gradient(ellipse at 100% 0%,rgba(255,72,20,.08),transparent 65%),linear-gradient(155deg,#161113,#100c0d);border:1px solid var(--line);transition:border-color .18s,transform .18s,box-shadow .2s}
 #helpPage .inf-codex-card:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 10px 24px rgba(0,0,0,.45),0 0 18px rgba(255,64,18,.12)}
 .inf-codex-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.inf-codex-code{font:700 13.5px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--light);padding:4px 8px;border-radius:6px;background:rgb(var(--glow)/.14);border:1px solid rgb(var(--glow)/.32)}
+.inf-codex-code{font:700 12.5px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--light);padding:4px 8px;border-radius:6px;background:rgb(var(--glow)/.14);border:1px solid rgb(var(--glow)/.32);white-space:nowrap;flex-shrink:0}
 .inf-codex-cat{font:700 10px/1 Manrope;letter-spacing:.1em;text-transform:uppercase;color:#a59595}
 #helpPage .inf-codex-card strong{font:750 13.5px/1.35 Manrope;color:#fff5ef}
 .inf-codex-desc{font-size:12px;line-height:1.5;color:#b8aaaa;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -503,10 +503,223 @@ dialog.ps5-error-dialog .ps5-error-steps li::marker{color:var(--accent);font-wei
 .inf-fixer-steps strong{font:750 12.5px/1.25 Manrope;color:#fff4ec}
 .inf-fixer-steps span{font-size:11.5px;line-height:1.48;color:#b8a8a6}
 #ps5FixerStatus{margin:6px 0 0;color:var(--light);font-weight:650}
+@keyframes infFixerPulse{
+ 0%,100%{box-shadow:0 0 0 0 rgba(255,68,20,0);border-color:rgb(var(--glow)/.34)}
+ 35%,65%{box-shadow:0 0 0 3px rgba(255,82,28,.45),0 0 34px rgba(255,52,16,.4);border-color:var(--accent)}
+}
+#ps5FixerCard.inf-fixer-pulse{animation:infFixerPulse 1.15s ease-in-out 2}
 
 @media(max-width:1080px){
  .inf-settings-grid,.inf-help-tools,.inf-codex-grid,.inf-fixer-steps{grid-template-columns:1fr}
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   InfamousGTA6 Editor — Hellforge Command Deck Layout Overhaul
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Persistent 4-Stage PS5 Pipeline Header */
+.inf-pipeline{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+ padding:9px var(--gutter);
+ background:linear-gradient(90deg,#140c0e,#0e0a0b 55%,#140d0f);
+ border-bottom:1px solid rgb(var(--glow)/.24);
+ box-shadow:0 6px 20px rgba(0,0,0,.35);
+ flex:none;z-index:2;
+}
+.inf-pipeline[hidden]{display:none!important}
+.inf-pipe-steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.inf-pipe-step{
+ display:inline-flex;align-items:center;gap:8px;
+ padding:6px 12px;border-radius:8px;cursor:pointer;
+ background:#151012;border:1px solid var(--line);
+ color:#bfb1af;font:650 12px/1 Manrope;
+ transition:border-color .18s,background .18s,color .18s,box-shadow .2s;
+}
+.inf-pipe-step:hover{border-color:rgb(var(--glow)/.45);color:#fff5ef;background:#1d1315}
+.inf-pipe-num{
+ display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 5px;border-radius:5px;
+ font:700 10.5px/1 Forge;letter-spacing:.08em;
+ background:#1e1618;border:1px solid #3c2e2f;color:#b8a8a6;
+}
+.inf-pipe-step.active{
+ color:#fff8f4;font-weight:780;
+ background:linear-gradient(125deg,rgba(255,82,24,.26),rgba(170,24,12,.22));
+ border-color:rgb(var(--glow)/.52);
+ box-shadow:0 0 18px rgba(255,64,18,.18);
+}
+.inf-pipe-step.active .inf-pipe-num{background:var(--primary);border-color:var(--accent);color:#fff}
+.inf-pipe-step.done{color:#b7e7c9;border-color:rgba(68,180,115,.35);background:rgba(24,58,38,.28)}
+.inf-pipe-step.done .inf-pipe-num{background:#236c45;border-color:#38a169;color:#e6ffef}
+.inf-pipe-sep{color:#6a5758;font:700 14px/1 Manrope;user-select:none}
+.inf-pipe-meta{display:flex;align-items:center;gap:10px;margin-left:auto}
+.inf-pipe-target{
+ display:inline-flex;align-items:center;gap:7px;
+ padding:5px 11px;border-radius:999px;
+ background:#140f11;border:1px solid var(--line);
+ font:650 11.5px/1.2 Manrope;color:#c7b8b6;
+}
+.inf-pipe-target i{width:7px;height:7px;border-radius:50%;background:#d97742;box-shadow:0 0 8px rgba(255,112,56,.45)}
+.inf-pipe-target.is-linked{border-color:rgba(68,195,125,.42);color:#c6f6d5;background:rgba(16,44,28,.55)}
+.inf-pipe-target.is-linked i{background:#48bb78;box-shadow:0 0 9px rgba(72,187,120,.65)}
+.inf-pipe-fixer{
+ padding:6px 11px;border-radius:7px;cursor:pointer;
+ background:rgba(200,45,16,.14);border:1px solid rgb(var(--glow)/.34);
+ color:var(--light);font:700 11.5px/1 Manrope;
+ transition:background .18s,border-color .18s,color .18s;
+}
+.inf-pipe-fixer:hover{background:rgba(220,52,18,.26);border-color:var(--accent);color:#fff}
+
+/* Compact Command Header (replaces giant repetitive page banners) */
+.inf-deck-page{max-width:1520px;margin:0 auto;padding-bottom:24px}
+.inf-cmd-head{
+ display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+ padding:16px 20px;margin-bottom:16px;border-radius:14px;
+ background:radial-gradient(ellipse at 92% 0%,rgb(var(--glow)/.18),transparent 54%),linear-gradient(155deg,#171012,#0f0b0c);
+ border:1px solid rgb(var(--glow)/.24);
+ border-left:3px solid var(--accent);
+ box-shadow:0 10px 26px rgba(0,0,0,.35);
+}
+.inf-hub-cmd-head{margin-top:0}
+.inf-cmd-copy{min-width:0;flex:1 1 340px}
+.inf-cmd-copy .inf-console-kicker{margin-bottom:4px;font-size:10.5px;letter-spacing:.2em}
+.inf-cmd-copy h2,#infhub .inf-cmd-copy h2{
+ margin:0;font:800 clamp(22px,2.2vw,28px)/1.12 Manrope;letter-spacing:-.03em;color:#fff7f2;
+ background:none;color:#fff7f2;filter:none;
+}
+.inf-cmd-sub{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#bfb1af;max-width:70ch}
+.inf-cmd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0}
+.inf-cmd-actions .inf-cta-btn{padding:9px 18px;font-size:13px}
+.inf-cmd-actions .inf-cta-btn small{font-size:11px}
+
+/* Sticky Right Rails & Asymmetric Command Cockpits */
+.inf-sticky-rail{position:sticky;top:12px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.inf-cockpit-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,0.95fr);gap:16px;align-items:start}
+.inf-cockpit-main{min-width:0;display:flex;flex-direction:column;gap:14px}
+.inf-cockpit-rail{min-width:0}
+.inf-dock-card{margin:0;padding:18px 20px;border-radius:14px;background:linear-gradient(155deg,#171214,#100d0e);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.inf-dock-stat-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.inf-dock-primary{width:100%;justify-content:center;height:42px;border-radius:9px;font-size:13.5px;font-weight:760}
+.inf-standby-card{
+ margin:0;padding:28px 24px;border-radius:14px;
+ background:radial-gradient(ellipse at 10% 0%,rgb(var(--glow)/.1),transparent 60%),linear-gradient(155deg,#151012,#0e0b0c);
+ border:1px dashed rgb(var(--glow)/.28);
+}
+.inf-standby-card h3{margin:4px 0 8px;font:800 17px/1.25 Manrope;color:#fff6f1}
+.inf-standby-card .card-hint{margin:0;font-size:13px;line-height:1.55;max-width:60ch}
+#downloadPage:has(#saveBrowser:not([hidden])) .inf-pull-standby{display:none}
+#uploadPage:has(#uploadDestination:not([hidden])) .inf-return-standby{display:none}
+#uploadPage:has(#confirmUploadBtn:not([hidden])) .inf-confirm-hint{display:none}
+.inf-mini-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;counter-reset:infstep}
+.inf-mini-steps li{
+ counter-increment:infstep;display:flex;flex-direction:column;gap:2px;
+ padding:9px 11px 9px 38px;position:relative;border-radius:9px;
+ background:#110d0f;border:1px solid var(--line);
+}
+.inf-mini-steps li::before{
+ content:"0" counter(infstep);position:absolute;left:10px;top:10px;
+ font:700 11px/1 Forge;letter-spacing:.06em;color:var(--accent);
+}
+.inf-mini-steps strong{font:750 12.5px/1.25 Manrope;color:#fff4ee}
+.inf-mini-steps span{font-size:11.5px;line-height:1.45;color:#b4a6a6}
+.inf-fixer-nudge{margin:0;padding:15px 18px;border-radius:14px;background:radial-gradient(ellipse at 100% 0%,rgba(220,42,14,.14),transparent 62%),linear-gradient(155deg,#171012,#100c0d);border:1px solid rgb(var(--glow)/.28)}
+.inf-fixer-nudge .card-hint{margin:0 0 10px;font-size:12px}
+.inf-nudge-btn{width:100%;height:36px;border-radius:8px;font-size:12px;font-weight:700;background:#1f1416;border:1px solid rgb(var(--glow)/.34);color:var(--light);cursor:pointer}
+.inf-nudge-btn:hover{background:rgb(var(--glow)/.2);border-color:var(--accent);color:#fff}
+
+/* Two-Column Save Library Split Vault Workspace */
+.inf-library-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.inf-inline-select{display:inline-flex;align-items:center;gap:8px;margin:0;font:700 11.5px/1 Manrope;color:#c2b4b2}
+.inf-inline-select select{background:#0b090a;border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:#fff6f0;font-size:12.5px;min-width:150px}
+#libraryPage .inf-library-split{
+ display:grid;grid-template-columns:minmax(320px,0.92fr) minmax(0,1.38fr);
+ gap:16px;align-items:start;
+}
+/* Keep Save Ledger (wizard 0) always visible on the left even when Step 1/2 is active */
+#libraryPage .inf-library-ledger[data-wizard="0"]{display:block!important;opacity:1!important}
+#libraryPage .inf-library-ledger[hidden]{display:block!important}
+.inf-ledger-card{margin:0;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.inf-ledger-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.inf-ledger-head .inf-dock-title{margin:0}
+.inf-ledger-head .inf-storage-path{margin:0;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inf-ledger-search{min-width:0;flex:0 0 auto;width:100%}
+#libraryPage .inf-library-tree{margin-top:4px;max-height:58vh;overflow:auto;min-height:240px;display:block}
+#libraryPage .inf-library-tree:empty::before{content:"No local saves found yet. Pull saves from your PS5 or click Storage… above.";display:block;padding:34px 16px;text-align:center;color:#9b8e8e;font-size:12.5px}
+.inf-library-inspector{min-width:0}
+.inf-inspector-empty{
+ margin:0;padding:24px 22px;border-radius:14px;
+ background:radial-gradient(ellipse at 0% 0%,rgb(var(--glow)/.1),transparent 60%),linear-gradient(155deg,#151012,#0e0b0c);
+ border:1px dashed rgb(var(--glow)/.28);
+}
+.inf-inspector-empty h3{margin:4px 0 8px;font:800 17px/1.25 Manrope;color:#fff6f1}
+.inf-inspector-empty .card-hint{margin:0;font-size:12.5px;line-height:1.55}
+.inf-library-inspector:has(.inf-inspector-panel.active, .inf-workspace-panel.active) .inf-inspector-empty{display:none}
+#libraryPage .inf-inspector-panel .inf-xfer-card,
+#libraryPage .inf-workspace-panel .inf-xfer-card{margin:0}
+#libraryPage .inf-altar-drawer{margin:0;padding:0;border-radius:13px;background:linear-gradient(155deg,#161113,#100c0d);border:1px solid var(--line);overflow:hidden}
+#libraryPage .inf-altar-summary{
+ list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:12px 16px;user-select:none;
+}
+#libraryPage .inf-altar-summary::-webkit-details-marker{display:none}
+#libraryPage .inf-altar-summary strong{font:750 13px/1.2 Manrope;color:#fff5ef}
+#libraryPage .inf-altar-summary small{margin-left:8px;font:500 11.5px/1.2 Manrope;color:#a89b9b}
+#libraryPage .inf-altar-drawer[open] .inf-codex-chevron{transform:rotate(180deg)}
+#libraryPage .inf-altar-drawer .inf-drop-altars{padding:0 14px 14px;margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#libraryPage .inf-altar-drawer .inf-drop-altar{padding:11px 13px!important}
+#libraryPage .inf-library-footer{margin-top:0;gap:8px}
+
+/* Categorized Settings Shell */
+.inf-settings-head{position:sticky;top:0;z-index:3;backdrop-filter:blur(10px)}
+.inf-settings-shell{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
+.inf-settings-nav{
+ position:sticky;top:106px;display:flex;flex-direction:column;gap:6px;
+ padding:10px;border-radius:14px;
+ background:linear-gradient(155deg,#151012,#0f0c0d);border:1px solid var(--line);
+}
+.inf-stab{
+ display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+ padding:11px 13px;border-radius:10px;text-align:left;cursor:pointer;
+ background:transparent;border:1px solid transparent;color:#bfb2b0;
+ transition:background .18s,border-color .18s,color .18s;
+}
+.inf-stab strong{font:750 13px/1.25 Manrope;color:#ece0dc}
+.inf-stab span{font:500 11.5px/1.3 Manrope;color:#9b8e8e}
+.inf-stab:hover{background:#ffffff07;border-color:var(--line)}
+.inf-stab.active{
+ background:linear-gradient(90deg,rgb(var(--glow)/.2),rgb(var(--glow)/.05));
+ border-color:rgb(var(--glow)/.38);box-shadow:inset 3px 0 0 var(--accent);
+}
+.inf-stab.active strong{color:#fff7f2}
+.inf-stab.active span{color:var(--light)}
+.inf-settings-panels{min-width:0}
+.inf-spanel{display:flex;flex-direction:column;gap:16px}
+.inf-spanel[hidden]{display:none!important}
+.inf-spanel .inf-xfer-card{margin:0}
+.inf-spanel :is(input:not([type=checkbox]),select,textarea){background:#0b090a;border:1px solid var(--line);border-radius:9px;color:#fff5ef}
+.inf-spanel button:not(.btn-primary){background:#1d1517;border:1px solid var(--line);border-radius:8px;color:#f3e5e0;font-weight:650}
+.inf-spanel button:not(.btn-primary):hover:not(:disabled){border-color:var(--accent);background:rgb(var(--glow)/.14);color:#fff}
+
+/* Two-Column Help & Support Diagnostic Workbench */
+.inf-help-head .inf-help-search{flex:0 1 380px;min-width:240px}
+.inf-help-workbench{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:18px;align-items:start;margin-bottom:20px}
+.inf-help-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.inf-help-col .inf-xfer-card,.inf-help-col .inf-codex-section{margin:0}
+.inf-help-col .inf-fixer-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.inf-help-col .inf-codex-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:460px;overflow:auto;padding-right:4px}
+
+/* Tighter Shared Status Bar & Footer Log Drawer */
+body .status-bar{padding:6px var(--gutter);min-height:38px}
+body .status-bar #status{font-size:12.5px}
+body .log-dock:not(.expanded){min-height:34px}
+
+@media(max-width:1120px){
+ .inf-cockpit-grid,#libraryPage .inf-library-split,.inf-settings-shell,.inf-help-workbench{grid-template-columns:1fr}
+ .inf-sticky-rail,.inf-settings-nav{position:static}
+ .inf-settings-nav{flex-direction:row;flex-wrap:wrap}
+ .inf-stab{flex:1 1 170px}
+ #libraryPage .inf-altar-drawer .inf-drop-altars,.inf-help-col .inf-fixer-steps,.inf-help-col .inf-codex-grid{grid-template-columns:1fr}
+}
+
 
 
 

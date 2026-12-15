@@ -1549,6 +1549,24 @@ byId('logCopyBtn').addEventListener('click', async () => {
   setTimeout(() => { button.textContent = uiText('Copy'); }, 1500);
 });
 
+function goTransferStep(page, focusElId = null) {
+  const navBtn = document.querySelector(`#infside [data-go="${page}"]`)
+    || document.querySelector(`.nav-item[data-page="${page}"]`);
+  if (navBtn) navBtn.click();
+  else cmpLayout.setPage(page);
+  if (focusElId) {
+    setTimeout(() => {
+      const target = document.getElementById(focusElId);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.remove('inf-fixer-pulse');
+      void target.offsetWidth;
+      target.classList.add('inf-fixer-pulse');
+      setTimeout(() => target.classList.remove('inf-fixer-pulse'), 2400);
+    }, 120);
+  }
+}
+
 controls.discoverBtn.addEventListener('click', async () => {
   if (consoleSelectionLocked() || discoveryPending) return;
   const request = ++consoleScanVersion;
@@ -1562,9 +1580,17 @@ controls.discoverBtn.addEventListener('click', async () => {
     const notice = showLocatedConsoles(consoles);
     consoleLocatorStatus((consoles.length
       ? uiText`Found ${consoles.length} console(s). Choose JB for a helper or OFW for transfers.`
-      : uiText('No consoles found. Check the network and firewall.')) + (notice ? ` ${notice}` : ''));
+      : uiText('No consoles found. Redirecting to the PS5 Network & Firewall Fixer…')) + (notice ? ` ${notice}` : ''));
+    if (!consoles.length) {
+      status(uiText('No PS5 found on the network — run the PS5 Network & Firewall Fixer below.'));
+      goTransferStep('help', 'ps5FixerCard');
+    }
   } catch (error) {
-    if (request === consoleScanVersion && !consoleSelectionLocked()) consoleLocatorStatus(uiText`Discovery failed: ${error.message}`);
+    if (request === consoleScanVersion && !consoleSelectionLocked()) {
+      consoleLocatorStatus(uiText`Discovery failed: ${error.message}`);
+      status(uiText('PS5 discovery failed — run the PS5 Network & Firewall Fixer below.'));
+      goTransferStep('help', 'ps5FixerCard');
+    }
   } finally {
     discoveryPending = false;
     controls.discoverBtn.disabled = accountClosing || Boolean(activeTransfer) || browseSessionActive;
@@ -1589,14 +1615,24 @@ controls.manualConnectBtn.addEventListener('click', async () => {
     if (request !== consoleScanVersion || consoleSelectionLocked()) return;
     const selected = consoles.find(console => console.host === host && console.type === 'PS5');
     if (!selected) {
-      consoleLocatorStatus(uiText`No PS5 responded at ${host}. Check the address and network.`);
+      consoleLocatorStatus(uiText`No PS5 responded at ${host}. Redirecting to the PS5 Network & Firewall Fixer…`);
+      const helpIp = byId('helpNetworkHost');
+      if (helpIp && !helpIp.value) helpIp.value = host;
+      status(uiText`No PS5 responded at ${host} — run the PS5 Network & Firewall Fixer below.`);
+      goTransferStep('help', 'ps5FixerCard');
       return;
     }
     showLocatedConsoles(consoles);
     selectTransferConsole(selected);
     consoleLocatorStatus(uiText`Using ${selected.name || 'PS5'} at ${host} (${formatFirmware(selected.firmware)}).`);
   } catch (error) {
-    if (request === consoleScanVersion && !consoleSelectionLocked()) consoleLocatorStatus(uiText`Could not use ${host}: ${error.message}`);
+    if (request === consoleScanVersion && !consoleSelectionLocked()) {
+      consoleLocatorStatus(uiText`Could not use ${host}: ${error.message}`);
+      const helpIp = byId('helpNetworkHost');
+      if (helpIp && !helpIp.value) helpIp.value = host;
+      status(uiText`Could not reach PS5 at ${host} — run the PS5 Network & Firewall Fixer below.`);
+      goTransferStep('help', 'ps5FixerCard');
+    }
   } finally {
     manualConnectionPending = false;
     controls.manualConnectBtn.disabled = accountClosing || Boolean(activeTransfer) || browseSessionActive;
@@ -2154,6 +2190,7 @@ window.saveTransfer.onEvent((event) => {
     busy(false);
     void refreshLocatorPairing();
     status(transferStatus(event));
+    setTimeout(() => goTransferStep('download'), 350);
   }
   if (event.type === 'powerRequired') showPowerModal();
   if (event.type === 'status') {
@@ -2257,6 +2294,8 @@ window.saveTransfer.onEvent((event) => {
     status(transferStatus(event));
     busy(false);
     controls.powerBtn.hidden = true;
+    if (mode === 'download') setTimeout(() => goTransferStep('library'), 450);
+    else if (mode === 'upload') setTimeout(() => goTransferStep('history'), 450);
   }
   if (event.type === 'error') {
     endFileProgress('Failed');

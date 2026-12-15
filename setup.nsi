@@ -29,6 +29,10 @@ VIAddVersionKey "ProductVersion" "1.0.0"
 !insertmacro MUI_LANGUAGE "English"
 Section "Desktop editor" SEC_MAIN
  SetShellVarContext current
+ nsExec::ExecToStack 'taskkill /F /IM "InfamousGTA6 Editor.exe" /T'
+ Pop $0
+ Pop $1
+ Sleep 800
  SetOutPath "$INSTDIR"
  File /r "build\win\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -43,6 +47,10 @@ Section "Desktop editor" SEC_MAIN
 SectionEnd
 Section "Uninstall"
  SetShellVarContext current
+ nsExec::ExecToStack 'taskkill /F /IM "InfamousGTA6 Editor.exe" /T'
+ Pop $0
+ Pop $1
+ Sleep 800
  !include "build\uninstall.nsh"
  Delete "$DESKTOP\InfamousGTA6 Editor.lnk"
  Delete "$SMPROGRAMS\InfamousGTA6 Editor.lnk"

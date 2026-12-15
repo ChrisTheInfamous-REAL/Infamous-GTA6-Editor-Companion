@@ -115,7 +115,7 @@ function render(){
     }
     content+=`${heading('All backups')}<div class="if-list">${rows.length?rows.map(item).join(''):drop()}</div>`;
   }else if(k==='cryptoTools'){
-    content=`<div class="inf-xfer-hero inf-hero-tools"><div class="inf-xfer-seal" aria-hidden="true"></div><div class="inf-xfer-art inf-art-tools" aria-hidden="true"></div><div class="inf-xfer-hero-body"><div class="inf-console-kicker">PS5 TRANSFER · CRYPTOGRAPHY</div><h2>Save Tools</h2><p class="page-desc">Decrypt, re-seal, and resign your PlayStation saves using authorized GarlicSaves keys.</p><div class="inf-console-hero-actions">${btn('auth',$('installationId').value?'Manage connection':'Connect GarlicSaves','fingerprint','hot')}</div></div></div>
+    content=`<header class="inf-cmd-head inf-hub-cmd-head"><div class="inf-cmd-copy"><div class="inf-console-kicker">PS5 TRANSFER · CRYPTOGRAPHY</div><h2>Save Tools</h2><p class="inf-cmd-sub">Decrypt, re-seal, and resign PlayStation saves using authorized GarlicSaves keys.</p></div><div class="inf-cmd-actions">${btn('auth',$('installationId').value?'Manage connection':'Connect GarlicSaves','fingerprint','hot')}</div></header>
     <div class="if-op-grid inf-tools-grid">${[['decrypt','lock-open','Decrypt','Open an encrypted save in the file editor.'],['encrypt','lock-keyhole','Encrypt','Prepare a complete decrypted folder or ZIP.'],['resign','fingerprint','Resign','Select a library save and choose the receiving account.']].map(([a,i,t,p])=>`<button type="button" class="if-op" data-do="${a}">${ic(i)}<strong>${t}</strong><span>${p}</span>${ic('arrow-up-right')}</button>`).join('')}</div>
     <div class="if-panel inf-ritual-panel"><div class="inf-dock-title">RITUAL SAFEGUARDS</div><h2>Before you return a save</h2><ol><li>Keep an independent backup of the original console save.</li><li>Authorize this installation through GarlicSaves in your browser. Remote jobs send selected save data to its workers.</li><li>For a decrypted save, keep the whole folder including metadata. Replace the edited file in a new revision.</li><li>Check the target title and account before you confirm a return. A console transfer can overwrite data.</li></ol><div class="if-buttons">${btn('vault','Open vault','archive')}${btn('library','Save library','library-big')}</div></div>`;
   }
@@ -150,14 +150,57 @@ function motion(){
   doc.body.classList.toggle('if-still',paused);
   const b=bar.querySelector('[data-do="motion"]');b.innerHTML=ic(paused?'play':'pause');b.title=paused?'Play motion':'Pause motion';b.setAttribute('aria-label',b.title);
 }
+const PIPE_STAGES=['console','download','library','upload'];
+function syncPipeline(k=active){
+  const pipe=$('infPipelineBar');
+  if(!pipe)return;
+  const idx=PIPE_STAGES.indexOf(k);
+  const onHub=!!doc.body.dataset.hub;
+  pipe.hidden=onHub||idx<0;
+  if(!pipe.hidden){
+    pipe.querySelectorAll('.inf-pipe-step').forEach(b=>{
+      const s=PIPE_STAGES.indexOf(b.dataset.pipe);
+      b.classList.toggle('active',s===idx);
+      b.classList.toggle('done',s>=0&&s<idx);
+      if(s===idx)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+    });
+  }
+  const host=$('transferConsoleHost')?.value?.trim()||'';
+  const sideName=$('sidebarConsoleName')?.textContent?.trim()||'';
+  const linked=!!host;
+  const pill=$('infPipeTarget'),txt=$('infPipeTargetText');
+  if(pill&&txt){
+    pill.classList.toggle('is-linked',linked);
+    txt.textContent=linked?(sideName&&sideName!=='Not connected'?`${sideName} · ${host}`:host):'No PS5 linked';
+  }
+}
+function setSettingsTab(tab){
+  const page=$('settingsPage');
+  if(!page)return;
+  const key=['general','storage','oracle','advanced'].includes(tab)?tab:'general';
+  page.querySelectorAll('.inf-stab').forEach(b=>b.classList.toggle('active',b.dataset.stab===key));
+  page.querySelectorAll('.inf-spanel').forEach(p=>{const on=p.dataset.spanel===key;p.classList.toggle('active',on);p.hidden=!on});
+  try{localStorage.setItem('infSettingsTab',key)}catch{}
+}
+function openFixer(){
+  go('help');
+  requestAnimationFrame(()=>{
+    const card=$('ps5FixerCard');
+    if(!card)return;
+    card.scrollIntoView({behavior:'smooth',block:'center'});
+    card.classList.remove('inf-fixer-pulse');
+    void card.offsetWidth;
+    card.classList.add('inf-fixer-pulse');
+  });
+}
 function open(k){
-  location(k);doc.body.dataset.hub=k;signed();render();hub.scrollTop=0;
+  location(k);doc.body.dataset.hub=k;signed();render();syncPipeline(k);hub.scrollTop=0;
 }
 function leave(k){
   cancelAnimationFrame(frame);
-  delete doc.body.dataset.hub;doc.body.classList.remove('if-five');location(k);signed();
+  delete doc.body.dataset.hub;doc.body.classList.remove('if-five');location(k);signed();syncPipeline(k);
 }
-window.infNav={leave};
+window.infNav={leave,syncPipeline,setSettingsTab,openFixer};
 function go(k){
   if(['home','vi','v','vault','cryptoTools'].includes(k)){open(k);return}
   if(['download','console','upload','library','settings','help','history'].includes(k)){
@@ -184,7 +227,7 @@ function search(){
   update();query.addEventListener('input',update);query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();$('if-results').querySelector('button')?.click()}});query.focus();
 }
 function auth(){
-  if($('installationId').value){go('settings');$('authorizeDeviceBtn').scrollIntoView({block:'center'});return}
+  if($('installationId').value){go('settings');setSettingsTab('oracle');$('authorizeDeviceBtn').scrollIntoView({block:'center'});return}
   modal('Connect GarlicSaves',`<p>Approve this installation in your browser. The app stores its device credential using Windows encryption. Your password stays with GarlicSaves.</p><p>Remote decryption, encryption and resigning send the selected save to GarlicSaves workers. You can use the vault and edit local GTA VI slots offline.</p><div class="if-buttons">${btn('authorize','Continue in browser','fingerprint','hot')}${btn('close','Cancel')}</div>`);
 }
 function bytesPanel(d,n,offset){
@@ -229,7 +272,7 @@ function run(k){
   if(k==='credits')return api.credits();
   if(k==='notices')return api.notices();
   if(k==='auth')return auth();
-  if(k==='authorize'){go('settings');$('authorizeDeviceBtn').scrollIntoView({block:'center'});$('authorizeDeviceBtn').click();return}
+  if(k==='authorize'){go('settings');setSettingsTab('oracle');$('authorizeDeviceBtn').scrollIntoView({block:'center'});$('authorizeDeviceBtn').click();return}
   if(k==='motion'){paused=!paused;localStorage.setItem('infMotion',paused?'off':'on');motion();if(!paused&&$('if-fire'))fire($('if-fire'));return}
   if(k==='files'||k==='folder')return task('Importing',async()=>view(await api.choose(k==='folder')));
   if(k==='dismiss'){detail=null;return render()}
@@ -297,10 +340,22 @@ $('infCollect').onclick=()=>{
   if(editorDirty)return say('Apply the pending file edits first.');
   return task('Copying workspace',async()=>view(await api.archiveWorkspace(decryptedWorkspace)));
 };
+doc.addEventListener('click',e=>{
+  const pipeBtn=e.target.closest('.inf-pipe-step[data-pipe]');
+  if(pipeBtn){go(pipeBtn.dataset.pipe);return}
+  if(e.target.closest('[data-pipe-fixer]')){openFixer();return}
+  const stab=e.target.closest('.inf-stab[data-stab]');
+  if(stab){setSettingsTab(stab.dataset.stab);return}
+});
+setSettingsTab(localStorage.getItem('infSettingsTab')||'general');
 api.revision(d=>{view(d);say('GTA VI revision saved to your vault.')});
 motion();
-if(new URLSearchParams(window.location.search).get('page')==='settings')leave('settings');else open('home');
+const startPage=new URLSearchParams(window.location.search).get('page');
+if(['console','download','upload','library','settings','help','history'].includes(startPage))go(startPage);
+else if(['home','vi','v','vault','cryptoTools'].includes(startPage))open(startPage);
+else open('home');
 api.list().then(r=>{rows=r;render()}).catch(err=>say(err.message,true));
-setInterval(signed,2000);
+setInterval(()=>{signed();syncPipeline()},2000);
 new MutationObserver(signed).observe($('deviceAuthStatus'),{childList:true,subtree:true});
+if($('sidebarConsoleName'))new MutationObserver(()=>syncPipeline()).observe($('sidebarConsoleName'),{childList:true,subtree:true,characterData:true});
 })();
