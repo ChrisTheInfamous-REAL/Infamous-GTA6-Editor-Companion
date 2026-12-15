@@ -593,9 +593,54 @@ dialog.ps5-error-dialog .ps5-error-steps li::marker{color:var(--accent);font-wei
 
 /* Sticky Right Rails & Asymmetric Command Cockpits */
 .inf-sticky-rail{position:sticky;top:12px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.inf-cockpit-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,0.95fr);gap:16px;align-items:start}
+#consolePage .inf-console-grid{grid-template-columns:minmax(540px,1.85fr) minmax(300px,0.95fr);gap:16px}
+#consolePage .console-locator-table thead th,
+#consolePage .console-locator-table tbody td{white-space:nowrap}
+#consolePage .console-locator-table tbody td:first-child{white-space:normal;min-width:130px;overflow-wrap:break-word;word-break:normal}
+.inf-cockpit-grid{display:grid;grid-template-columns:minmax(520px,1.75fr) minmax(300px,0.9fr);gap:16px;align-items:start}
 .inf-cockpit-main{min-width:0;display:flex;flex-direction:column;gap:14px}
 .inf-cockpit-rail{min-width:0}
+.inf-pipe-step,.inf-pipe-target,.inf-pipe-fixer{white-space:nowrap}
+
+/* Pull Saves & Return Saves anti-squish table, select, and button rules */
+#downloadPage .classic-remote-table table{min-width:520px}
+#downloadPage .classic-remote-table th,
+#downloadPage .classic-remote-table td:first-child,
+#downloadPage .classic-remote-table td:nth-child(4),
+#downloadPage .classic-remote-table td:last-child{white-space:nowrap;width:1%}
+#downloadPage .classic-remote-table td:nth-child(2){min-width:200px;overflow-wrap:break-word;word-break:normal;white-space:normal}
+#downloadPage .classic-remote-table td:nth-child(3){min-width:110px;white-space:nowrap}
+#downloadPage .classic-remote-table button{white-space:nowrap}
+
+#uploadPage .upload-user-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#uploadPage .upload-user-row select{flex:1 1 220px;min-width:0}
+#uploadPage #refreshUploadUsersBtn{white-space:nowrap;flex-shrink:0}
+#uploadPage #uploadSaveSelect{width:100%;min-height:220px;padding:8px;font-size:13px;line-height:1.55}
+#uploadPage .inf-external-vault .upload-external-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#uploadPage .inf-external-vault .upload-external-btns button{white-space:nowrap;text-align:center;justify-content:center}
+
+/* Save Library Selected Inspector & Decrypted Workspace anti-squish */
+#libraryPage .inf-save-actions button,
+#libraryPage .workspace-toolbar button{white-space:nowrap}
+#libraryPage .workspace-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#libraryPage .workspace-files table{width:100%;table-layout:auto}
+#libraryPage .workspace-files td:first-child{overflow-wrap:break-word;word-break:break-word}
+#libraryPage .workspace-files td:last-child,
+#libraryPage .workspace-files th:last-child{white-space:nowrap;width:1%;text-align:right}
+
+/* Shared readable tree rows across ALL PS5 Transfer tabs (Library, Pull, Return) */
+.inf-xfer-page .cmp-tree .cmp-tree-content{padding:6px;min-width:0;width:100%;box-sizing:border-box}
+.inf-xfer-page .cmp-tree .cmp-branch>.cmp-branch{margin-left:12px}
+.inf-xfer-page .cmp-tree summary.cmp-tree-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-height:36px;padding:6px 10px;border-radius:8px}
+.inf-xfer-page .cmp-tree summary.cmp-tree-row .cmp-tree-label{flex:1 1 160px;min-width:0;font-weight:700;font-size:13px;color:#fff5ef;overflow-wrap:break-word;word-break:normal}
+.inf-xfer-page .cmp-tree .cmp-file,
+.inf-xfer-page .cmp-tree .cmp-file-placeholder{margin:6px 0 6px 14px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);border-left:2px solid rgb(var(--glow)/.42);background:#120d0f;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:0;box-sizing:border-box}
+.inf-xfer-page .cmp-tree .cmp-file-open{flex:1 0 100%;width:100%;min-width:0;padding:0;margin:0;font:700 13px/1.35 Manrope;color:#ff9468;overflow-wrap:break-word;word-break:break-word;white-space:normal;text-align:left}
+.inf-xfer-page .cmp-tree .cmp-tree-action{margin-left:auto;padding:5px 11px;border-radius:7px;flex-shrink:0;white-space:nowrap;font-size:12px;font-weight:650;background:#1e1618;border:1px solid var(--line);color:#f3e5e0}
+
+/* Activity timeline readability */
+#historyPage .inf-history-list .history-item{overflow-wrap:break-word;word-break:normal}
+#historyPage .inf-history-list .history-time{white-space:nowrap;flex-shrink:0}
 .inf-dock-card{margin:0;padding:18px 20px;border-radius:14px;background:linear-gradient(155deg,#171214,#100d0e);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
 .inf-dock-stat-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .inf-dock-primary{width:100%;justify-content:center;height:42px;border-radius:9px;font-size:13.5px;font-weight:760}
@@ -631,7 +676,7 @@ dialog.ps5-error-dialog .ps5-error-steps li::marker{color:var(--accent);font-wei
 .inf-inline-select{display:inline-flex;align-items:center;gap:8px;margin:0;font:700 11.5px/1 Manrope;color:#c2b4b2}
 .inf-inline-select select{background:#0b090a;border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:#fff6f0;font-size:12.5px;min-width:150px}
 #libraryPage .inf-library-split{
- display:grid;grid-template-columns:minmax(320px,0.92fr) minmax(0,1.38fr);
+ display:grid;grid-template-columns:minmax(420px,1.15fr) minmax(360px,1fr);
  gap:16px;align-items:start;
 }
 /* Keep Save Ledger (wizard 0) always visible on the left even when Step 1/2 is active */
@@ -642,8 +687,49 @@ dialog.ps5-error-dialog .ps5-error-steps li::marker{color:var(--accent);font-wei
 .inf-ledger-head .inf-dock-title{margin:0}
 .inf-ledger-head .inf-storage-path{margin:0;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inf-ledger-search{min-width:0;flex:0 0 auto;width:100%}
-#libraryPage .inf-library-tree{margin-top:4px;max-height:58vh;overflow:auto;min-height:240px;display:block}
+#libraryPage .inf-library-tree{margin-top:4px;max-height:60vh;overflow-y:auto;overflow-x:hidden;min-height:240px;display:block;padding:4px}
 #libraryPage .inf-library-tree:empty::before{content:"No local saves found yet. Pull saves from your PS5 or click Storage… above.";display:block;padding:34px 16px;text-align:center;color:#9b8e8e;font-size:12.5px}
+
+/* Readable Save Ledger Tree Rows (prevents narrow-column squishing & clipped Actions buttons) */
+#libraryPage .inf-library-tree .cmp-tree-content{padding:6px;min-width:0;width:100%;box-sizing:border-box}
+#libraryPage .inf-library-tree .cmp-branch{margin:2px 0}
+#libraryPage .inf-library-tree .cmp-branch>.cmp-branch{margin-left:12px}
+#libraryPage .inf-library-tree summary.cmp-tree-row{
+ display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;
+ min-height:36px;padding:6px 10px;border-radius:8px;
+}
+#libraryPage .inf-library-tree summary.cmp-tree-row .cmp-tree-label{
+ flex:1 1 160px;min-width:0;font-weight:700;font-size:13px;color:#fff5ef;
+ overflow-wrap:break-word;word-break:normal;
+}
+#libraryPage .inf-library-tree .cmp-file,
+#libraryPage .inf-library-tree .cmp-file-placeholder{
+ margin:6px 0 6px 14px;padding:9px 11px;border-radius:9px;
+ border:1px solid var(--line);border-left:2px solid rgb(var(--glow)/.42);
+ background:#120d0f;
+ display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;
+ min-height:0;box-sizing:border-box;
+}
+#libraryPage .inf-library-tree .cmp-file:hover{background:#191214;border-color:rgb(var(--glow)/.4)}
+#libraryPage .inf-library-tree .cmp-file.cmp-file-selected{
+ background:linear-gradient(90deg,rgb(var(--glow)/.18),rgb(var(--glow)/.05));
+ border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent);
+}
+#libraryPage .inf-library-tree .cmp-file-open{
+ flex:1 0 100%;width:100%;min-width:0;padding:0;margin:0;
+ font:700 13px/1.35 Manrope;color:#ff9468;
+ overflow-wrap:break-word;word-break:break-word;white-space:normal;text-align:left;
+}
+#libraryPage .inf-library-tree .cmp-file-open:hover{color:#ffd2bc;text-decoration:underline;text-underline-offset:3px}
+#libraryPage .inf-library-tree .cmp-file-date{font-size:11.5px;color:#b4a5a4;white-space:nowrap}
+#libraryPage .inf-library-tree .cmp-tree-meta{font-size:11.5px;color:#a89a9a;white-space:nowrap}
+#libraryPage .inf-library-tree .cmp-tree-action{
+ margin-left:auto;padding:5px 11px;border-radius:7px;flex-shrink:0;white-space:nowrap;
+ font-size:12px;font-weight:650;background:#1e1618;border:1px solid var(--line);color:#f3e5e0;
+}
+#libraryPage .inf-library-tree .cmp-tree-action:hover:not(:disabled){
+ border-color:var(--accent);background:rgb(var(--glow)/.18);color:#fff;
+}
 .inf-library-inspector{min-width:0}
 .inf-inspector-empty{
  margin:0;padding:24px 22px;border-radius:14px;
@@ -664,7 +750,7 @@ dialog.ps5-error-dialog .ps5-error-steps li::marker{color:var(--accent);font-wei
 #libraryPage .inf-altar-summary strong{font:750 13px/1.2 Manrope;color:#fff5ef}
 #libraryPage .inf-altar-summary small{margin-left:8px;font:500 11.5px/1.2 Manrope;color:#a89b9b}
 #libraryPage .inf-altar-drawer[open] .inf-codex-chevron{transform:rotate(180deg)}
-#libraryPage .inf-altar-drawer .inf-drop-altars{padding:0 14px 14px;margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#libraryPage .inf-altar-drawer .inf-drop-altars{padding:0 14px 14px;margin:0;grid-template-columns:1fr;gap:10px}
 #libraryPage .inf-altar-drawer .inf-drop-altar{padding:11px 13px!important}
 #libraryPage .inf-library-footer{margin-top:0;gap:8px}
 
@@ -712,12 +798,12 @@ body .status-bar{padding:6px var(--gutter);min-height:38px}
 body .status-bar #status{font-size:12.5px}
 body .log-dock:not(.expanded){min-height:34px}
 
-@media(max-width:1120px){
- .inf-cockpit-grid,#libraryPage .inf-library-split,.inf-settings-shell,.inf-help-workbench{grid-template-columns:1fr}
+@media(max-width:1220px){
+ #consolePage .inf-console-grid,.inf-cockpit-grid,#libraryPage .inf-library-split,.inf-settings-shell,.inf-help-workbench{grid-template-columns:1fr}
  .inf-sticky-rail,.inf-settings-nav{position:static}
  .inf-settings-nav{flex-direction:row;flex-wrap:wrap}
  .inf-stab{flex:1 1 170px}
- #libraryPage .inf-altar-drawer .inf-drop-altars,.inf-help-col .inf-fixer-steps,.inf-help-col .inf-codex-grid{grid-template-columns:1fr}
+ #libraryPage .inf-altar-drawer .inf-drop-altars,.inf-help-col .inf-fixer-steps,.inf-help-col .inf-codex-grid,#uploadPage .inf-external-vault .upload-external-btns{grid-template-columns:1fr}
 }
 
 
