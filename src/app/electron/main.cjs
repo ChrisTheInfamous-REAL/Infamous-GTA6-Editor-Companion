@@ -297,8 +297,8 @@ function requireStableNetwork() {
 
 // Function = Main Window Guard for Windows network & firewall IPC
 function requireNetworkWindow(event) {
-  if (!mainWindow || mainWindow.isDestroyed()) throw new Error('Application window is not ready.');
-  if (event?.sender && event.sender !== mainWindow.webContents) throw new Error('Unauthorized network action.');
+  if (!window || window.isDestroyed()) throw new Error('Application window is not ready.');
+  if (event?.sender && event.sender !== window.webContents) throw new Error('Unauthorized network action.');
 }
 
 function startDownload(options) {
@@ -1277,7 +1277,7 @@ ipcMain.handle('windows:save-ps5-network-fixer', async event => {
   requireNetworkWindow(event);
   const batPath = path.join(__dirname, 'infamous', 'Infamous-PS5-Network-Fixer.bat');
   if (!fs.existsSync(batPath)) throw new Error('Network fixer script is missing from this installation.');
-  const target = await dialog.showSaveDialog(mainWindow, {
+  const target = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender) || window, {
     title: 'Save Infamous PS5 Network & Firewall Fixer',
     defaultPath: path.join(app.getPath('downloads'), 'Infamous-PS5-Network-Fixer.bat'),
     filters: [{ name: 'Windows Batch File', extensions: ['bat'] }],
