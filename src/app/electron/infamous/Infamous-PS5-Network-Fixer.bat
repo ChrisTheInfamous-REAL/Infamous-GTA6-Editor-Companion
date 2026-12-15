@@ -21,7 +21,12 @@ set "INF_BAT_DIR=%~dp0"
 net session >nul 2>&1
 if %errorlevel% neq 0 (
     echo Requesting Windows Administrator permission...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$q={param($s) '\"' + ($s -replace '\"','\"\"') + '\"'}; $argsStr=(@((& $q $env:INF_PS5_IP),(& $q $env:INF_APP_EXE),(& $q $env:INF_PY_EXE)) -join ' '); Start-Process -FilePath $env:INF_SELF -ArgumentList $argsStr -Verb RunAs"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath $env:INF_SELF -Verb RunAs"
+    if %errorlevel% neq 0 (
+        echo.
+        echo Could not elevate to Administrator. Right-click this .bat file and choose "Run as administrator".
+        pause
+    )
     exit /b %errorlevel%
 )
 
