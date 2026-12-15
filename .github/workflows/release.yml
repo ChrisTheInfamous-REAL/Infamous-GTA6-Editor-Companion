@@ -50,7 +50,7 @@ jobs:
           python stage.py
           makensis setup.nsi
 
-      - name: Package Portable ZIP and Source ZIP
+      - name: Package Portable ZIP
         run: |
           mkdir -p dist-assets
           cp release/InfamousGTA6-Editor-Setup-x64.exe dist-assets/InfamousGTA6-Editor-Setup-x64.exe
@@ -65,28 +65,10 @@ jobs:
                   if f.is_file():
                       zf.write(f, (Path("InfamousGTA6 Editor") / f.relative_to(root)).as_posix())
           print("Built", out_p, f"({out_p.stat().st_size / (1024*1024):.1f} MB)")
-
-          src_root = Path(".")
-          out_s = Path("dist-assets/InfamousGTA6-Editor-Source.zip")
-          SKIP_TOP = {"build", "release", "dist-assets", ".git"}
-          SKIP_DEPS = {"win32", "wheels", "node_modules"}
-          with zipfile.ZipFile(out_s, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-              for f in sorted(src_root.rglob("*")):
-                  if not f.is_file():
-                      continue
-                  rel = f.relative_to(src_root)
-                  if rel.parts[0] in SKIP_TOP:
-                      continue
-                  if rel.parts[0] == "deps" and len(rel.parts) > 1 and (rel.parts[1] in SKIP_DEPS or f.suffix == ".zip"):
-                      continue
-                  if "__pycache__" in rel.parts or f.suffix in (".pyc", ".log"):
-                      continue
-                  zf.write(f, (Path("InfamousGTA6-Editor-Source") / rel).as_posix())
-          print("Built", out_s, f"({out_s.stat().st_size / (1024*1024):.1f} MB)")
           PY
           ls -lh dist-assets/
 
-      - name: Upload all 3 release files to GitHub Release
+      - name: Upload Windows x64 binaries to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ inputs.tag }}
@@ -101,13 +83,11 @@ jobs:
             gh release upload "$TAG" \
               dist-assets/InfamousGTA6-Editor-Setup-x64.exe \
               dist-assets/InfamousGTA6-Editor-Portable-x64.zip \
-              dist-assets/InfamousGTA6-Editor-Source.zip \
               --clobber
           else
             gh release create "$TAG" \
               dist-assets/InfamousGTA6-Editor-Setup-x64.exe \
               dist-assets/InfamousGTA6-Editor-Portable-x64.zip \
-              dist-assets/InfamousGTA6-Editor-Source.zip \
               --title "InfamousGTA6 Editor $TAG" \
               --generate-notes
           fi
