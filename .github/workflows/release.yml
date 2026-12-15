@@ -1,0 +1,113 @@
+name: Build & Publish Windows x64 Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and attach assets to (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install NSIS (makensis)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+
+      - name: Download & verify Windows x64 runtimes
+        run: |
+          mkdir -p deps/wheels release
+          curl -fL https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o deps/electron-v45.7.0-win32-x64.zip
+          curl -fL https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip -o deps/python.zip
+          python -m pip download -d deps/wheels --platform win_amd64 --python-version 3.13 --implementation cp --abi cp313 --only-binary=:all: cryptography==44.0.3 psutil==7.2.2 cffi==2.1.1 pycparser==3.12
+          sha256sum -c dependencies.sha256
+
+      - name: Install staging Node dependencies & build Setup EXE
+        run: |
+          npm ci --prefix deps --ignore-scripts --no-fund --no-audit
+          python stage.py
+          makensis setup.nsi
+
+      - name: Package Portable ZIP and Source ZIP
+        run: |
+          mkdir -p dist-assets
+          cp release/InfamousGTA6-Editor-Setup-x64.exe dist-assets/InfamousGTA6-Editor-Setup-x64.exe
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          root = Path("build/win")
+          out_p = Path("dist-assets/InfamousGTA6-Editor-Portable-x64.zip")
+          with zipfile.ZipFile(out_p, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for f in sorted(root.rglob("*")):
+                  if f.is_file():
+                      zf.write(f, (Path("InfamousGTA6 Editor") / f.relative_to(root)).as_posix())
+          print("Built", out_p, f"({out_p.stat().st_size / (1024*1024):.1f} MB)")
+
+          src_root = Path(".")
+          out_s = Path("dist-assets/InfamousGTA6-Editor-Source.zip")
+          SKIP_TOP = {"build", "release", "dist-assets", ".git"}
+          SKIP_DEPS = {"win32", "wheels", "node_modules"}
+          with zipfile.ZipFile(out_s, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for f in sorted(src_root.rglob("*")):
+                  if not f.is_file():
+                      continue
+                  rel = f.relative_to(src_root)
+                  if rel.parts[0] in SKIP_TOP:
+                      continue
+                  if rel.parts[0] == "deps" and len(rel.parts) > 1 and (rel.parts[1] in SKIP_DEPS or f.suffix == ".zip"):
+                      continue
+                  if "__pycache__" in rel.parts or f.suffix in (".pyc", ".log"):
+                      continue
+                  zf.write(f, (Path("InfamousGTA6-Editor-Source") / rel).as_posix())
+          print("Built", out_s, f"({out_s.stat().st_size / (1024*1024):.1f} MB)")
+          PY
+          ls -lh dist-assets/
+
+      - name: Upload all 3 release files to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "Publishing release assets for tag: $TAG"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist-assets/InfamousGTA6-Editor-Setup-x64.exe \
+              dist-assets/InfamousGTA6-Editor-Portable-x64.zip \
+              dist-assets/InfamousGTA6-Editor-Source.zip \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist-assets/InfamousGTA6-Editor-Setup-x64.exe \
+              dist-assets/InfamousGTA6-Editor-Portable-x64.zip \
+              dist-assets/InfamousGTA6-Editor-Source.zip \
+              --title "InfamousGTA6 Editor $TAG" \
+              --generate-notes
+          fi

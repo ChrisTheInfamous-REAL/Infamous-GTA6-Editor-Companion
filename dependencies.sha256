@@ -1,0 +1,6 @@
+911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82  deps/electron-v45.7.0-win32-x64.zip
+76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0  deps/python.zip
+1aa5645c30469b09530c4ebca77ebf8f17618293c58f8549cb1a543a50236e7d  deps/wheels/cffi-2.1.1-cp313-cp313-win_amd64.whl
+5d186f32e52e66994dce4f766884bcb9c68b8da62d61d9d215bfe5fb56d21334  deps/wheels/cryptography-44.0.3-cp39-abi3-win_amd64.whl
+eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988  deps/wheels/psutil-7.2.2-cp37-abi3-win_amd64.whl
+a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e  deps/wheels/pycparser-3.12-py3-none-any.whl

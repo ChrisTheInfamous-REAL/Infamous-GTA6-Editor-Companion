@@ -1,0 +1,552 @@
+/* InfamousGTA6 Editor • Hellforge Grimoire (Demonic One-of-a-Kind Studio Architecture) */
+@font-face{font-family:Black;src:url(fonts/black.woff2);font-weight:400;font-display:swap}
+@font-face{font-family:Forge;src:url(fonts/head.woff2);font-weight:700;font-display:swap}
+
+/* ── Global Demonic Token Override (zero Vice Custom cyan/pink/blue bleed) ── */
+html:root,html body{
+  --sg-night-950:#070506;
+  --sg-night-900:#0c080a;
+  --sg-night-850:#140e10;
+  --sg-night-800:#1c1315;
+  --sg-night-750:#24181a;
+  --sg-night-700:#3c2523;
+  --sg-vice-magenta:#ff511c;
+  --sg-flamingo:#ff9b6a;
+  --sg-coral:#d92c12;
+  --sg-lagoon:#ff7838;
+  --sg-orchid:#ffb074;
+  --sg-haze:#d2c3be;
+  --sg-smoke:#a69693;
+  --sg-shell:#fff5ec;
+  --sg-sunset-ink:#140603;
+  --sg-tangerine:#ff8846;
+  --sg-sun-gold:#ffc878;
+  --inf-void:#070506;
+  --inf-obsidian:#110c0e;
+  --inf-iron:#1a1214;
+  --inf-line:rgba(255,155,110,.14);
+  --inf-line-hot:rgba(255,86,28,.44);
+  --inf-ember:#ff551e;
+  --inf-crimson:#c82210;
+  --inf-gold:#ffbe70;
+  --inf-bone:#fff5ed;
+  --inf-ash:#b5a5a2;
+  color-scheme:dark;
+}
+
+*{scrollbar-width:thin;scrollbar-color:#4d2a25 transparent}
+body{
+  background:
+    radial-gradient(ellipse 68% 36% at 18% -6%,rgba(190,34,14,.24),transparent 62%),
+    radial-gradient(ellipse 50% 40% at 88% 8%,rgba(120,16,12,.16),transparent 60%),
+    #070506!important;
+  background-attachment:fixed!important;
+  color:var(--inf-bone)!important;
+}
+
+/* ── Top Workspace Bar & Masthead — Unified Forged Obsidian Chrome ── */
+#inf-tools{
+  position:sticky;top:0;z-index:30;
+  display:flex;gap:14px;align-items:center;
+  padding:8px clamp(18px,2.4vw,36px);
+  background:rgba(10,7,8,.94);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(255,95,40,.22);
+  font:600 13px "Onest SG",system-ui,sans-serif;
+  min-height:48px;
+}
+#inf-tools button{
+  border:1px solid rgba(255,120,70,.3);
+  background:linear-gradient(180deg,#241516,#160e10);
+  color:#ffc2a4;cursor:pointer;border-radius:8px;padding:6px 13px;
+  font-weight:700;transition:border-color .18s,background .18s,transform .18s;
+}
+#inf-tools button:hover{border-color:var(--inf-ember);background:#331817;color:#fff;transform:translateY(-1px)}
+#inf-tools #inf-copy{
+  background:linear-gradient(125deg,#ff5e22,#c9230e 85%);
+  color:#fff;border-color:#ff7e42;
+  box-shadow:0 4px 18px rgba(235,48,14,.32);white-space:nowrap;
+}
+#inf-caption{font-size:12px;color:#d6b2a2;margin-left:auto}
+body.if-local #inf-caption{max-width:50%}
+
+body #mast{
+  min-height:0!important;padding-block:0!important;
+  background:
+    radial-gradient(ellipse at 10% 50%,rgba(195,40,14,.24),transparent 54%),
+    linear-gradient(100deg,#180d0e,#0e090a 56%,#0a0708)!important;
+  border-bottom:1px solid rgba(255,90,34,.24)!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.45)!important;
+}
+#mast:after{background:linear-gradient(90deg,transparent,rgba(255,84,26,.65),transparent)!important;height:1px;inset:auto 0 0}
+#mast .mast-art,#mast .brand-sub,#mast .sun,#update-pill,
+body.if-local #mast #route,body.if-local #mast .status,body.if-local #mast #recent-pill,
+#support-pill,.vc-foot-grid,.vc-foot-bottom,.inf-legal,.vc-foot-act[data-view="credits"]{display:none!important}
+#mast .mast-row{
+  max-width:1660px;margin:0 auto!important;
+  padding:10px clamp(18px,2.4vw,36px)!important;
+  min-height:66px!important;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+#mast .brand{padding:0;flex-shrink:0}
+#mast .inferno-brand{
+  font:400 34px/1 Black;color:#fff4e8;
+  display:flex;align-items:center;gap:8px;
+  text-shadow:0 3px 0 #55120a;
+}
+#mast .inferno-brand img{
+  width:52px;height:52px;object-fit:cover;mix-blend-mode:screen;
+  mask-image:radial-gradient(ellipse,black 48%,transparent 72%);
+  filter:drop-shadow(0 0 12px rgba(255,66,18,.35));
+}
+#mast .inferno-brand span{
+  font:700 17px/1 Forge;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--inf-ember);margin-left:4px;white-space:nowrap;
+}
+#mast .mast-side{flex:1 1 auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#mast .mast-side :is(.mast-pill,.find-pill,.vc-plat-switch,.lang){
+  border:1px solid rgba(255,140,95,.22)!important;
+  color:#f5dfd5!important;
+  background:linear-gradient(180deg,#1c1315,#120d0e)!important;
+  box-shadow:none!important;font-size:12px!important;border-radius:9px!important;
+}
+#mast .mast-pill:hover,#mast .find-pill:hover{border-color:var(--inf-ember)!important;background:#271516!important;color:#fff!important}
+#mast .mast-side .mast-pill svg,#mast .lang svg{color:var(--inf-ember)!important}
+#mast .mast-side .lang{max-width:none}
+
+/* ── Main Container Reset ── */
+#main{
+  max-width:1660px!important;
+  margin:0 auto!important;
+  padding:22px clamp(18px,2.4vw,36px) 64px!important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ARCHITECTURE 1: SAVE HUB — LEFT GRIMOIRE MONOLITH + RIGHT BENTO FORGE
+   ═══════════════════════════════════════════════════════════════════════ */
+#main:has(> .vc-save-hero){
+  display:grid!important;
+  grid-template-columns:348px minmax(0,1fr)!important;
+  gap:24px!important;
+  align-items:start!important;
+}
+#main:has(> .vc-save-hero) > .vc-save-hero{
+  grid-column:1!important;
+  grid-row:1 / span 8!important;
+  position:sticky!important;
+  top:64px!important;
+  margin:0!important;
+  padding:24px 22px 22px!important;
+  border-radius:18px!important;
+  isolation:isolate;overflow:hidden!important;
+  background:
+    radial-gradient(ellipse 110% 55% at 50% 0%,rgba(220,42,14,.32),transparent 62%),
+    linear-gradient(180deg,#180e10 0%,#0f0a0b 55%,#0b0809 100%)!important;
+  border:1px solid rgba(255,86,28,.34)!important;
+  box-shadow:0 22px 50px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,175,120,.16)!important;
+  display:flex!important;flex-direction:column!important;gap:18px!important;
+}
+/* Flaming demonic skull watermark rising inside the left Save Relic monolith */
+#main:has(> .vc-save-hero) > .vc-save-hero::before{
+  content:""!important;
+  position:absolute!important;inset:-18px -18px auto -18px!important;height:250px!important;
+  background:url(art/inferno.png) 108% 12% / 220px auto no-repeat!important;
+  mix-blend-mode:screen!important;opacity:.48!important;pointer-events:none!important;z-index:-1!important;
+  mask-image:linear-gradient(180deg,black 35%,transparent 100%)!important;
+}
+#main:has(> .vc-save-hero) > .vc-save-hero::after{
+  content:""!important;position:absolute!important;inset:0!important;border-radius:inherit!important;
+  pointer-events:none!important;border:1px solid rgba(255,112,60,.1)!important;
+}
+#main > .vc-save-hero .vc-hero-top{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;
+}
+#main > .vc-save-hero .sh-meta{
+  display:flex!important;flex-wrap:wrap!important;gap:7px!important;align-items:center!important;
+}
+#main > .vc-save-hero .vc-dest-pill,
+#main > .vc-save-hero .vc-hero-chip{
+  background:rgba(255,82,24,.12)!important;
+  border:1px solid rgba(255,104,48,.34)!important;
+  color:#ffc5a8!important;
+  font-size:11px!important;font-weight:700!important;border-radius:999px!important;
+}
+#main > .vc-save-hero .vc-hero-title{order:-1;margin:0!important}
+#main > .vc-save-hero .vc-hero-title h1{
+  margin:0!important;
+  font:400 clamp(38px,3.2vw,48px)/1 Black!important;
+  letter-spacing:.01em!important;
+  background:linear-gradient(170deg,#fffdf6 20%,#ffe4cc 58%,#de9c78 95%)!important;
+  -webkit-background-clip:text!important;background-clip:text!important;
+  -webkit-text-fill-color:transparent!important;color:transparent!important;
+  filter:drop-shadow(0 3px 0 #5b1109) drop-shadow(0 6px 18px rgba(255,58,14,.25))!important;
+}
+
+/* Stacked Demonic KPI Monoliths inside Left Rail (zero cyan/blue lines!) */
+#main > .vc-save-hero .vc-kpi-row{
+  display:grid!important;grid-template-columns:1fr!important;gap:10px!important;margin:0!important;
+}
+#main > .vc-save-hero .vc-kpi{
+  position:relative!important;overflow:hidden!important;
+  padding:14px 16px!important;border-radius:12px!important;
+  background:linear-gradient(145deg,#181012,#100b0c)!important;
+  border:1px solid rgba(255,112,60,.22)!important;
+  border-top:1px solid rgba(255,112,60,.36)!important;
+  box-shadow:inset 0 1px 0 rgba(255,160,110,.08)!important;
+}
+#main > .vc-save-hero .vc-kpi::before{
+  background:linear-gradient(90deg,var(--inf-ember),var(--inf-crimson),transparent)!important;
+  height:2px!important;opacity:.9!important;
+}
+#main > .vc-save-hero .vc-kpi-lbl{
+  font:700 10.5px/1.1 Forge!important;letter-spacing:.18em!important;
+  text-transform:uppercase!important;color:#c29c90!important;
+}
+#main > .vc-save-hero .vc-kpi-val{
+  font:700 28px/1.1 Forge!important;color:#fff6ef!important;
+  text-shadow:0 0 18px rgba(255,74,20,.22)!important;margin:4px 0!important;
+}
+#main > .vc-save-hero .vc-kpi-sub,
+#main > .vc-save-hero .vc-kpi small{color:#c5b0aa!important;font-size:11.5px!important}
+
+/* Vertical Forged Action Stack inside Left Rail */
+#main > .vc-save-hero .vc-hero-acts{
+  display:grid!important;grid-template-columns:1fr!important;gap:8px!important;
+  width:100%!important;margin:4px 0 0!important;padding-top:14px!important;
+  border-top:1px solid var(--inf-line)!important;
+}
+#main > .vc-save-hero .vc-hero-acts .btn{
+  width:100%!important;justify-content:center!important;height:40px!important;
+  border-radius:10px!important;font-weight:750!important;font-size:12.5px!important;
+  background:linear-gradient(180deg,#231517,#160e10)!important;
+  border:1px solid rgba(255,112,60,.32)!important;color:#ffd5be!important;
+}
+#main > .vc-save-hero .vc-hero-acts .btn:first-child{
+  background:linear-gradient(125deg,#ff5e22,#c9230e 85%)!important;
+  border-color:#ff7e42!important;color:#fff!important;
+  box-shadow:0 6px 22px rgba(235,48,14,.32)!important;
+}
+#main > .vc-save-hero .vc-hero-acts .btn:hover:not(:disabled){
+  border-color:var(--inf-ember)!important;transform:translateY(-1px)!important;
+}
+
+/* Right Column Children of Hub */
+#main:has(> .vc-save-hero) > :not(.vc-save-hero){
+  grid-column:2!important;min-width:0!important;margin-top:0!important;
+}
+
+/* ── Asymmetric Demonic Bento Grid (Edit Your Save) ── */
+#main .vc-sec-head{
+  display:flex!important;align-items:baseline!important;justify-content:space-between!important;
+  gap:14px!important;margin:0 0 16px!important;
+  padding-bottom:10px!important;border-bottom:1px solid var(--inf-line)!important;
+}
+#main .vc-sec-head .hub-h,#main .vc-sec-head h2{
+  margin:0!important;font:400 clamp(32px,3vw,42px)/1 Black!important;letter-spacing:0!important;
+  background:linear-gradient(170deg,#fffaf0 20%,#ffdcc0 70%,#d69874 100%)!important;
+  -webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;
+  filter:drop-shadow(0 2px 0 #58120a)!important;
+}
+#main .vc-sec-sub{font:600 12px/1.3 "Onest SG",sans-serif!important;color:var(--inf-ash)!important}
+
+#main .hub-grid{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  gap:14px!important;margin:0 0 18px!important;padding:0!important;
+}
+#main .hub-grid > li{grid-column:span 2!important;display:flex!important}
+/* Flagship Top Row: Money + Wardrobe span 3 columns each for dramatic Bento asymmetry */
+#main .hub-grid > li:nth-child(1),
+#main .hub-grid > li:nth-child(2){grid-column:span 3!important}
+
+#main .hub-grid .task{
+  position:relative!important;overflow:hidden!important;width:100%!important;
+  display:grid!important;grid-template-columns:46px minmax(0,1fr) 20px!important;
+  gap:6px 14px!important;align-items:start!important;
+  padding:18px 18px 16px!important;border-radius:14px!important;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(255,66,18,.12),transparent 58%),
+    linear-gradient(155deg,#181012,#100b0c)!important;
+  border:1px solid var(--inf-line)!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.35)!important;
+  transition:transform .2s,border-color .2s,box-shadow .22s!important;
+}
+#main .hub-grid > li:nth-child(1) .task,
+#main .hub-grid > li:nth-child(2) .task{
+  padding:22px 22px 20px!important;
+  background:
+    radial-gradient(ellipse at 92% 10%,rgba(255,74,20,.22),transparent 58%),
+    linear-gradient(145deg,#1e1112,#110b0c)!important;
+  border-color:rgba(255,96,40,.28)!important;
+}
+#main .hub-grid .task::before{
+  content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,var(--inf-ember),var(--inf-crimson));opacity:.45;transition:opacity .2s;
+}
+#main .hub-grid .task:hover{
+  transform:translateY(-3px)!important;
+  border-color:var(--inf-ember)!important;
+  box-shadow:0 14px 32px rgba(0,0,0,.52),0 0 22px rgba(255,64,18,.16)!important;
+}
+#main .hub-grid .task:hover::before{opacity:1}
+#main .task-ic{
+  grid-row:1 / span 3!important;
+  width:46px!important;height:46px!important;border-radius:11px!important;
+  display:grid!important;place-items:center!important;
+  color:#ff894c!important;
+  background:radial-gradient(circle at 30% 20%,rgba(255,78,24,.24),rgba(90,14,10,.32))!important;
+  border:1px solid rgba(255,98,42,.34)!important;
+  box-shadow:0 0 16px rgba(255,60,14,.14)!important;
+}
+#main .task:hover .task-ic{border-color:var(--inf-ember)!important;color:#fff!important}
+#main .task .task-t{font:800 15.5px/1.25 "Onest SG",sans-serif!important;color:#fff6ef!important;letter-spacing:-.01em!important}
+#main .task .task-d{color:#baa9a6!important;font-size:12.5px!important;line-height:1.48!important}
+#main .task .task-go{color:#9a7b75!important}
+#main .task:hover .task-go{color:var(--inf-ember)!important;transform:translateX(2px)}
+
+/* ── More Tools Obsidian Strip (Zero Blue!) ── */
+#main .vc-more-tools{
+  display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:12px!important;
+  padding:14px 18px!important;border-radius:13px!important;
+  background:linear-gradient(155deg,#150e10,#0e090b)!important;
+  border:1px solid var(--inf-line)!important;
+  margin-bottom:22px!important;
+}
+#main .vc-more-tools .more-tools-h{
+  margin:0!important;font:700 11px/1 Forge!important;letter-spacing:.2em!important;
+  text-transform:uppercase!important;color:var(--inf-ember)!important;
+}
+#main .vc-more-tools .chip-btn{
+  background:#1d1315!important;border:1px solid rgba(255,120,70,.24)!important;
+  color:#f4ddd3!important;border-radius:9px!important;padding:7px 13px!important;
+  font-weight:700!important;font-size:12.5px!important;
+}
+#main .vc-more-tools .chip-btn svg{color:var(--inf-ember)!important}
+#main .vc-more-tools .chip-btn:hover{
+  background:rgba(255,74,20,.18)!important;border-color:var(--inf-ember)!important;color:#fff!important;
+}
+
+/* ── Quick Boosts -> Ritual Presets Forge ── */
+#vc-quick-studio.vc-studio-wrap{
+  padding:20px 22px!important;border-radius:16px!important;margin-bottom:22px!important;
+  background:
+    radial-gradient(ellipse at 0% 0%,rgba(200,34,14,.16),transparent 58%),
+    linear-gradient(155deg,#160f11,#0e0a0b)!important;
+  border:1px solid rgba(255,95,40,.24)!important;
+}
+#vc-quick-studio .vc-easy-guide{
+  background:#0d090a!important;border:1px solid var(--inf-line)!important;border-radius:11px!important;
+}
+#vc-quick-studio .vc-easy-guide li.is-now .vc-eg-n{
+  background:linear-gradient(135deg,#ff5e22,#c9230e)!important;color:#fff!important;border-color:#ff7c40!important;
+}
+#vc-quick-studio .vc-qs-h{color:#fff5ec!important;font:800 18px/1.2 "Onest SG",sans-serif!important}
+#vc-quick-studio .vc-qs-h svg{color:var(--inf-ember)!important}
+#vc-quick-studio .vc-qs-pill{
+  background:rgba(255,82,24,.14)!important;border:1px solid rgba(255,104,48,.34)!important;color:#ffc4a4!important;
+}
+#vc-quick-studio .vc-boost-grid{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;
+}
+#vc-quick-studio .vc-boost{
+  background:linear-gradient(155deg,#191113,#110c0d)!important;
+  border:1px solid var(--inf-line)!important;border-radius:12px!important;
+}
+#vc-quick-studio .vc-boost--hero{
+  grid-column:1 / -1!important;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(255,78,20,.26),transparent 62%),
+    linear-gradient(145deg,#251212,#120b0c)!important;
+  border-color:rgba(255,98,40,.45)!important;
+}
+#vc-quick-studio .vc-boost-state{
+  white-space:nowrap!important;
+  background:rgba(255,86,28,.12)!important;border:1px solid rgba(255,104,48,.28)!important;color:#ffc4a6!important;
+}
+#vc-quick-studio .vc-boost.is-on{
+  border-color:#ff6a2b!important;box-shadow:0 0 20px rgba(255,68,20,.22)!important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ARCHITECTURE 2: INNER EDITOR TABS — LEFT VERTICAL COMMAND RAIL + STAGE
+   ═══════════════════════════════════════════════════════════════════════ */
+#main:has(> .edit-nav.vc-cmd-dock){
+  display:grid!important;
+  grid-template-columns:252px minmax(0,1fr)!important;
+  gap:22px!important;
+  align-items:start!important;
+}
+#main > .edit-nav.vc-cmd-dock{
+  grid-column:1!important;
+  position:sticky!important;top:64px!important;
+  max-height:calc(100vh - 82px)!important;overflow-y:auto!important;
+  margin:0!important;padding:16px 14px!important;border-radius:16px!important;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(195,34,14,.2),transparent 55%),
+    linear-gradient(180deg,#160e10,#0d090a)!important;
+  border:1px solid rgba(255,86,28,.28)!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.55)!important;
+  display:flex!important;flex-direction:column!important;gap:14px!important;
+}
+#main > .edit-nav.vc-cmd-dock .en-row{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:10px!important;padding-bottom:14px!important;border-bottom:1px solid var(--inf-line)!important;
+}
+#main > .edit-nav.vc-cmd-dock .vc-en-sep{display:none!important}
+#main > .edit-nav.vc-cmd-dock .en-back{
+  width:100%!important;justify-content:flex-start!important;
+  background:#1c1214!important;border:1px solid var(--inf-line)!important;color:#ffd0b8!important;
+}
+#main > .edit-nav.vc-cmd-dock .en-back:hover{border-color:var(--inf-ember)!important;color:#fff!important}
+#main > .edit-nav.vc-cmd-dock .en-save{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:4px!important;
+  flex:0 0 auto!important;min-height:0!important;
+}
+#main > .edit-nav.vc-cmd-dock .en-t{
+  margin:0!important;font:400 28px/1.05 Black!important;color:#fff5ec!important;
+  text-shadow:0 2px 0 #58120a!important;
+}
+#main > .edit-nav.vc-cmd-dock .vc-en-acts{
+  display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;
+  margin-inline-start:0!important;width:100%!important;
+}
+#main > .edit-nav.vc-cmd-dock .vc-en-acts .vc-en-find{grid-column:1 / -1!important}
+#main > .edit-nav.vc-cmd-dock .vc-en-acts .btn{
+  width:100%!important;justify-content:center!important;padding:6px 8px!important;font-size:11.5px!important;
+  background:#1d1315!important;border:1px solid rgba(255,112,60,.26)!important;color:#f5d5c6!important;
+}
+#main > .edit-nav.vc-cmd-dock .vc-en-acts .btn:hover{border-color:var(--inf-ember)!important;color:#fff!important}
+
+/* Vertical Navigation Stack inside Left Command Rail */
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills{
+  display:flex!important;flex-direction:column!important;gap:4px!important;
+  overflow:visible!important;padding:0!important;margin:0!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill{
+  width:100%!important;min-width:0!important;
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:flex-start!important;gap:11px!important;
+  padding:8px 11px!important;border-radius:10px!important;
+  background:transparent!important;border:1px solid transparent!important;
+  color:#c5b3b0!important;text-align:left!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill:hover{
+  background:rgba(255,84,26,.09)!important;color:#fff5ec!important;border-color:rgba(255,96,40,.22)!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill[aria-selected="true"]{
+  background:linear-gradient(90deg,rgba(255,78,20,.26),rgba(180,24,12,.1))!important;
+  border-color:rgba(255,98,42,.44)!important;
+  box-shadow:inset 3px 0 0 var(--inf-ember)!important;
+  color:#fff8f2!important;font-weight:750!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill .disc{
+  width:30px!important;height:30px!important;border-radius:8px!important;flex:none!important;
+  background:#1c1315!important;border:1px solid rgba(255,112,60,.22)!important;
+  display:grid!important;place-items:center!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill .disc .icon{
+  color:#ff894c!important;width:15px!important;height:15px!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill[aria-selected="true"] .disc{
+  background:linear-gradient(135deg,#ff5e22,#c9230e)!important;border-color:#ff884c!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill[aria-selected="true"] .disc .icon{
+  color:#fff!important;
+}
+#main > .edit-nav.vc-cmd-dock .sections.vc-nav-pills .round.vc-nav-pill .lbl{
+  font-size:13px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+
+#main:has(> .edit-nav.vc-cmd-dock) > :not(.edit-nav.vc-cmd-dock){
+  grid-column:2!important;min-width:0!important;
+}
+
+/* ── Global Inner Surfaces, Cards, Buttons & Pending Bar (Zero Navy Blue) ── */
+#main :is(
+  .title-card,.panel,.local-picker,.tab-panel,.vc-mcard,.vc-mkpi,.card,
+  .vc-mgroup,.vc-mgrp,.vc-money-group,.vc-money-sec,.vc-band,
+  .vc-studio-banner,.vc-ga-banner,.vc-ga-sum > *,.vc-ga-tab,.vc-ga-exp,.vc-ga-lead,
+  .vc-ghub-hero,.vc-ghub-pill,.ga3-card,.ga-card,
+  .wd3-hero,.wd3-head,.wd3-bar,.wd3-card,.wd3-view,
+  .mg3-hero,.mg3-card,.pp3-card,.callout,.vc-section-card,.vc-panel
+),body .pending{
+  background:linear-gradient(155deg,#171012,#100b0c)!important;
+  border-color:var(--inf-line)!important;border-radius:14px!important;
+}
+#panel .vc-studio-banner,
+#panel .vc-ga-banner,
+#panel .vc-ghub-hero{
+  background:
+    radial-gradient(ellipse at 92% 0%,rgba(220,42,14,.22),transparent 58%),
+    linear-gradient(145deg,#1d1112,#100b0c)!important;
+  border-color:rgba(255,96,40,.28)!important;
+}
+#panel .vc-ga-tab.is-on,
+#panel .vc-ga-tab:hover{
+  border-color:var(--inf-ember)!important;
+  background:linear-gradient(145deg,rgba(255,78,20,.2),#150d0f)!important;
+}
+#panel .vc-ga-tab .vc-ga-tab-ic{
+  background:rgba(255,78,20,.14)!important;
+  border-color:rgba(255,104,48,.3)!important;
+  color:#ff8a4c!important;
+}
+#panel .vc-ghub-eyebrow{color:var(--inf-ember)!important}
+#panel :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
+  background:#0a0708!important;border-color:rgba(255,120,70,.24)!important;color:#fff5ec!important;
+}
+#panel :is(button.btn:not(.primary):not(.hot),button.chip-btn,button.seg-btn){
+  background:#1d1315!important;border-color:rgba(255,112,60,.28)!important;color:#f5dcd0!important;
+}
+#panel :is(button.btn:not(.primary):not(.hot),button.chip-btn,button.seg-btn):hover:not(:disabled){
+  border-color:var(--inf-ember)!important;background:rgba(255,78,20,.18)!important;color:#fff!important;
+}
+#main .btn.primary,#main .btn.hot,.pending .btn.primary{
+  background:linear-gradient(125deg,#ff5e22,#c9230e 85%)!important;
+  color:#fff!important;border:1px solid #ff7d40!important;
+  box-shadow:0 5px 22px rgba(235,48,14,.32)!important;
+}
+#main .btn:not([disabled]):hover{transform:translateY(-1px)}
+#main .btn{transition:transform .18s,background .18s,border-color .18s}
+body .vc-foot{
+  background:#0a0708!important;border-top:1px solid var(--inf-line)!important;
+}
+body .vc-foot-bar{max-width:1660px;margin:0 auto}
+
+/* ── Empty Local Picker Welcome (when opened with no save) ── */
+.inf-welcome{
+  padding:32px 28px;border-radius:16px;margin-bottom:20px;
+  background:
+    radial-gradient(ellipse at 85% 50%,rgba(220,42,14,.28),transparent 58%),
+    linear-gradient(125deg,#24100e,#0f0a0b);
+  border:1px solid rgba(255,96,40,.34);
+}
+.inf-welcome h1{margin:0;font:400 52px/1.05 Black;color:#fff5ec;text-shadow:0 3px 0 #58120a}
+.inf-welcome p{margin-top:10px;color:#d6bfb7}
+body:has(.inf-welcome) #route,body:has(.inf-welcome) .send-have,
+body:has(.inf-welcome) #mast #status,body:has(.inf-welcome) #mast #platform-switch{display:none!important}
+body:has(.inf-welcome) #main .local-picker{display:flex;flex-direction:column;background:#140e10!important;border:1px solid rgba(255,96,40,.28)!important}
+body:has(.inf-welcome) .local-picker .file-pick[data-no-i18n]{order:10}
+body:has(.inf-welcome) .local-picker .file-pick{background-color:#1b1214!important;border-color:rgba(255,112,60,.28)}
+
+/* ── Responsive Collapse ── */
+@media(max-width:1160px){
+  #main:has(> .vc-save-hero),
+  #main:has(> .edit-nav.vc-cmd-dock){
+    grid-template-columns:1fr!important;
+  }
+  #main:has(> .vc-save-hero) > .vc-save-hero,
+  #main > .edit-nav.vc-cmd-dock{
+    position:static!important;grid-row:auto!important;max-height:none!important;
+  }
+  #main:has(> .vc-save-hero) > :not(.vc-save-hero),
+  #main:has(> .edit-nav.vc-cmd-dock) > :not(.edit-nav.vc-cmd-dock){
+    grid-column:1!important;
+  }
+  #main .hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #main .hub-grid > li,
+  #main .hub-grid > li:nth-child(1),
+  #main .hub-grid > li:nth-child(2){grid-column:span 1!important}
+  #mast .inferno-brand span{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}

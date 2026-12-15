@@ -1,0 +1,9 @@
+# Desktop build verification
+
+- Electron 45.7.0 loaded the packaged resources in a headless Linux desktop test at 1420 × 905 and the layout was also reviewed at 1000 × 680. Exercised navigation, search, a simulated native file picker, a file drop, a ZIP drop, a directory import, the slot inspector and a new GTA VI revision.
+- A GTA VI ZIP with a 1,879,664-byte JSAV and a companion file round-tripped byte for byte. After changing a single cash field by 11, the save parser reported the intended value. The other balances were unchanged. The companion file retained its original bytes and path. No test or owner saves are included.
+- The embedded Windows CPython runtime was smoke-tested under Wine with the packaged Windows wheels. The test imported the title catalog and transfer modules, opened a test ZIP and served a real local GTA VI slot. Requests without the session capability were rejected. This is separate from running the Windows graphical application or installer on a Windows PC.
+- Of 147 selected Vice Custom tests for the garage, 3D viewer, platforms and map, 121 passed and 26 were skipped by the upstream suite. All 73 selected GarlicTransfer tests for device authorization, account storage, input validation, download layout, search, local folders and the editor passed. The authorization test used mock responses. All 12 independent vault tests passed. The model catalog and one binary glTF vehicle asset were checked over HTTPS. Models are fetched on demand.
+- No live account, worker, PS5, console pairing, console return, Xbox session or native Windows desktop was used. Some online requests in the isolated Linux browser rejected the environment's TLS certificate. Production service availability, 3D rendering on the recipient's GPU, and game acceptance of edited saves remain unverified.
+- This release has no digital signature. Review and verify the files before use. Preserve an independent, restorable backup.
+
