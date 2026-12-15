@@ -519,8 +519,178 @@ def build_file(cars):
     return text
 
 
-def parse_file(text):
-    """A file's text (str or bytes) -> [car dict] (with 'label' and 'note' when it has them)."""
+def _resolve_xml_model(raw_model, words, model_override=None):
+    """Resolve an XML <Vehicle model="..."> attribute or explicit model_override to an 8-hex model hash in g.MODELS, or None."""
+    if model_override:
+        s = str(model_override).strip().lower()
+        if s.startswith('0x'):
+            s = s[2:]
+        if HEX8.fullmatch(s) and int(s, 16) in g.MODELS:
+            return s
+        raise _err('share_unknown_model', str(model_override))
+    s = (raw_model or '').strip()
+    if s:
+        sl = s.lower()
+        if sl.startswith('0x'):
+            hx = sl[2:]
+            if HEX8.fullmatch(hx) and int(hx, 16) in g.MODELS:
+                return hx
+            if len(hx) == 16 and re.fullmatch(r'[0-9a-f]{16}', hx):
+                for part in (hx[8:], hx[:8]):
+                    if int(part, 16) in g.MODELS:
+                        return part
+        else:
+            for mh, info in g.MODELS.items():
+                if (info.get('name') or '').lower() == sl or (info.get('label') or '').lower() == sl:
+                    return _h(mh)
+    # Infer from body-specific part hashes: accept either a single owner or a clear majority (e.g. 6 vs 1)
+    owners = _body_owners()
+    counts = {}
+    for w in words:
+        if w in owners:
+            for mh in owners[w]:
+                counts[mh] = counts.get(mh, 0) + 1
+    if len(counts) == 1:
+        return _h(next(iter(counts)))
+    if len(counts) > 1:
+        ranked = sorted(counts.items(), key=lambda kv: -kv[1])
+        top_mh, top_n = ranked[0]
+        sec_n = ranked[1][1]
+        if top_n >= 3 and top_n >= 2 * sec_n:
+            return _h(top_mh)
+    return None
+
+
+def _parse_xml_hex32(val, what='hash'):
+    hv = (val or '').strip()
+    if not hv:
+        return None
+    try:
+        w = int(hv, 16)
+    except ValueError as e:
+        raise _err('share_bad_file', 'bad %s: %s' % (what, hv[:24])) from e
+    return w & M32
+
+
+def _parse_xml_vehicle(node, model_override=None):
+    """Parse one <Vehicle> XML element -> car dict, or raise share_xml_needs_model."""
+    import garageplates as gpl
+    raw_model = (node.attrib.get('model') or '').strip()
+    vname = CTRL.sub('', (node.attrib.get('name') or '').strip())[:60]
+    author = CTRL.sub('', (node.attrib.get('author') or '').strip())[:32]
+    raw_preset = (node.attrib.get('preset') or '').strip()
+    raw_plate = (node.attrib.get('plate') or '').strip()
+
+    seen, words, rows = set(), [], []
+    never = g.PARTSWAP_NEVER | {0, M32, MARKER}
+
+    def collect(elem):
+        nonlocal raw_preset, raw_plate
+        for child in elem:
+            ct = child.tag.split('}')[-1].lower()
+            if ct == 'parts':
+                collect(child)
+            elif ct == 'rows':
+                collect(child)
+            elif ct == 'part':
+                w = _parse_xml_hex32(child.attrib.get('hash') or child.text, 'part hash')
+                if w is None or w in never or w in seen:
+                    continue
+                seen.add(w)
+                words.append(w)
+                if len(words) > MAX_WORDS:
+                    raise _err('share_too_big', 'parts')
+            elif ct in ('plate', 'licenseplate') and not raw_plate:
+                raw_plate = (child.attrib.get('text') or child.text or '').strip()
+            elif ct == 'preset' and not raw_preset:
+                raw_preset = (child.attrib.get('hash') or child.text or '').strip()
+            elif ct in ('row', 'mod'):
+                it = _parse_xml_hex32(child.attrib.get('item'), 'row item')
+                sl = _parse_xml_hex32(child.attrib.get('slot'), 'row slot')
+                if it is None or sl is None:
+                    continue
+                eq_s = (child.attrib.get('equipped') or '1').strip().lower()
+                eq = eq_s not in ('0', 'false', 'no')
+                try:
+                    qty = max(1, min(MAX_QTY, int(child.attrib.get('qty') or child.attrib.get('quantity') or '1')))
+                except ValueError:
+                    qty = 1
+                rows.append([_h(it), _h(sl), eq, qty])
+                if len(rows) > MAX_ROWS:
+                    raise _err('share_too_big', 'rows')
+
+    collect(node)
+    if not words:
+        raise _err('share_bad_file', 'no <Part> hashes')
+
+    mh_hex = _resolve_xml_model(raw_model, words, model_override=model_override)
+    if not mh_hex:
+        e = _err('share_xml_needs_model', raw_model or 'missing')
+        e.xml_info = {'name': vname, 'author': author, 'rawModel': raw_model, 'partCount': len(words)}
+        raise e
+
+    # Validate optional preset
+    preset_hex = '00000000'
+    if raw_preset:
+        pw = _parse_xml_hex32(raw_preset, 'preset')
+        if pw:
+            preset_hex = _h(pw)
+
+    # Validate optional plate (and drop plate_text words if a custom plate is provided so PS5 shows it)
+    plate_str = PLACEHOLDERS[1]
+    if raw_plate:
+        try:
+            pb = g.plate_bytes(raw_plate)
+            plate_str = pb.decode('ascii')
+            words = [w for w in words if w not in gpl.PLATE_TEXT_WORDS]
+        except fl.FeatureError:
+            plate_str = PLACEHOLDERS[1]
+
+    note_bits = []
+    if vname:
+        note_bits.append(vname)
+    if author:
+        note_bits.append('by ' + author)
+    note = ('XML: ' + ' '.join(note_bits))[:MAX_NAME] if note_bits else 'Imported from XML'
+
+    car = check_car({
+        'model': mh_hex,
+        'preset': preset_hex,
+        'name': ['00000000', '00000000'],
+        'plate': plate_str,
+        'words': [_h(w) for w in words],
+        'rows': rows,
+    }, 'share_bad_file')
+    if vname:
+        car['label'] = vname[:MAX_NAME]
+    car['note'] = note
+    return car
+
+
+def parse_xml(text, model_override=None):
+    """Parse a community <Vehicle ...> or <Vehicles><Vehicle .../></Vehicles> XML file -> [car dict]."""
+    import xml.etree.ElementTree as ET
+    if '<!DOCTYPE' in text.upper() or '<!ENTITY' in text.upper():
+        raise _err('share_bad_file', 'xml_entity')
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        raise _err('share_bad_file', 'bad XML: %s' % e) from e
+    tag = root.tag.split('}')[-1].lower()
+    if tag == 'vehicle':
+        return [_parse_xml_vehicle(root, model_override=model_override)]
+    if tag in ('vehicles', 'garage'):
+        nodes = [c for c in root if c.tag.split('}')[-1].lower() == 'vehicle']
+        if not nodes:
+            raise _err('share_bad_file', 'no <Vehicle> elements')
+        if len(nodes) > MAX_CARS:
+            raise _err('share_too_big')
+        return [_parse_xml_vehicle(n, model_override=model_override if len(nodes) == 1 else None) for n in nodes]
+    raise _err('share_bad_file', 'xml root must be <Vehicle> or <Vehicles>')
+
+
+def parse_file(text, model_override=None):
+    """A file's text (str or bytes) -> [car dict] (with 'label' and 'note' when it has them). Supports .sgvehicle.json and .xml."""
     if isinstance(text, (bytes, bytearray)):
         if len(text) > MAX_FILE:
             raise _err('share_too_big')
@@ -532,7 +702,9 @@ def parse_file(text):
         raise _err('share_bad_file')
     if len(text.encode('utf-8')) > MAX_FILE:
         raise _err('share_too_big')
-    text = text.lstrip('﻿')
+    text = text.lstrip('\ufeff')
+    if text.lstrip().startswith('<'):
+        return parse_xml(text, model_override=model_override)
     try:
         obj = json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
     except (ValueError, RecursionError) as e:
@@ -569,13 +741,13 @@ def parse_file(text):
 
 
 def read(body):
-    """{'code': text} or {'file': text} -> [car dict]."""
+    """{'code': text} or {'file': text, 'model'?: 8-hex} -> [car dict]."""
     if not isinstance(body, dict):
         raise _err('share_empty')
     if isinstance(body.get('code'), str):
         return [decode(body['code'])]
     if isinstance(body.get('file'), str):
-        return parse_file(body['file'])
+        return parse_file(body['file'], model_override=body.get('model'))
     raise _err('share_empty')
 
 

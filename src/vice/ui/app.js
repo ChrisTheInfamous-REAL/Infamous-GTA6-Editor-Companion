@@ -10712,7 +10712,7 @@
   const vshSays = code => vshErr[code] || ERR['save_' + code] || ERR[code] || 'Couldn’t read that car.';
   const VSH_WHY_SHORT = {share_not_parked: 'Not parked in a garage', read_only: 'Story car', vehicle_active: 'Being driven',
     share_no_record: 'No parts record yet', model_held_back: 'Held back', share_edition_car: 'Edition car', share_edition_spot: 'Edition car'};
-  function vshReset(file) { Object.assign(VSH, {file, text: '', err: null, detail: '', cars: null, pick: 0, target: '', chosen: false, plate: '', name: null, trial: null, checking: false, added: {}}); }
+  function vshReset(file) { Object.assign(VSH, {file, text: '', err: null, detail: '', cars: null, pick: 0, target: '', chosen: false, plate: '', name: null, trial: null, checking: false, added: {}, xmlText: '', xmlInfo: null, xmlModel: '', xmlQuery: ''}); }
   const vshDraft = file => { const g = gaDraft(file); g.shared ||= {}; return g.shared; };
   // a shared pick's way into the plan: the spot it takes, or the spot of the car it replaces
   const vshAt = (g, spot) => Object.values(g.shared || {}).find(x => x.spot === spot || x.replace === spot) || null;
@@ -10787,8 +10787,9 @@
     if ($('#vsh-code') && slotOf(S.slot)?.file === file) gaRender();
   }
   // a code or a file's text, read by the engine against this save
-  async function vshRead(file, kind, text) {
-    Object.assign(VSH, {err: null, detail: '', cars: null, pick: 0, target: '', plate: '', name: null, trial: null, checking: false, added: {}});
+  async function vshRead(file, kind, text, modelOverride) {
+    Object.assign(VSH, {err: null, detail: '', cars: null, pick: 0, target: '', plate: '', name: null, trial: null, checking: false, added: {}, xmlInfo: null});
+    if (!modelOverride) { VSH.xmlText = ''; VSH.xmlModel = ''; }
     if (kind === 'code' && window.VCShowcase?.isShortCode(text)) {
       const sc = window.VCShowcase.normalizeCode(text);
       if (sc.startsWith('VC-')) {
@@ -10807,9 +10808,17 @@
       text = lu.item.payload;
     }
     let r;
-    try { r = await api('/api/garage/import', kind === 'code' ? {file, code: text} : {file, text}); } catch (e) { r = {refused: e.code || 'request_failed'}; }
-    if (r.refused || !Array.isArray(r.cars) || !r.cars.length) { VSH.err = r.refused || 'share_bad_file'; VSH.detail = r.detail || ''; }
-    else { VSH.cars = r.cars; vshChoose(file, 0); }
+    const payload = kind === 'code' ? {file, code: text} : {file, text, ...(modelOverride ? {model: modelOverride} : {})};
+    try { r = await api('/api/garage/import', payload); } catch (e) { r = {refused: e.code || 'request_failed'}; }
+    if (r.xmlNeedsModel && r.xmlInfo) {
+      VSH.xmlText = text;
+      VSH.xmlInfo = r.xmlInfo;
+    } else if (r.refused || !Array.isArray(r.cars) || !r.cars.length) {
+      VSH.err = r.refused || 'share_bad_file'; VSH.detail = r.detail || '';
+    } else {
+      VSH.xmlText = ''; VSH.xmlInfo = null; VSH.xmlModel = '';
+      VSH.cars = r.cars; vshChoose(file, 0);
+    }
     gaRender();
     $('#vsh-msg')?.focus({preventScroll: true});
   }
@@ -10873,8 +10882,23 @@
         <textarea id="vsh-code" class="in" data-vsh="code" rows="3" placeholder="VV-XXXX-XXXX, VC-XXXX-XXXX, or SGV1-..." spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(VSH.text)}</textarea>
         <div class="row"><button type="button" class="btn small primary" data-act="vsh-read">${ic('search')}<span>Read the code</span></button>
           <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Browse Showcase</span></button>
-          <label class="btn small quiet file-btn">${ic('upload')}<span>Open vehicle file</span><input type="file" accept=".json,application/json" data-vsh="file" class="vh"></label>
-          ${VSH.cars || VSH.err ? '<button type="button" class="btn small quiet" data-act="vsh-clear">Clear</button>' : ''}</div></div>`;
+          <label class="btn small quiet file-btn">${ic('upload')}<span>Open vehicle file (.json / .xml)</span><input type="file" accept=".json,.xml,application/json,application/xml,text/xml" data-vsh="file" class="vh"></label>
+          ${VSH.cars || VSH.err || VSH.xmlInfo ? '<button type="button" class="btn small quiet" data-act="vsh-clear">Clear</button>' : ''}</div></div>`;
+    let xmlPick = '';
+    if (VSH.xmlInfo) {
+      const xi = VSH.xmlInfo;
+      const q = (VSH.xmlQuery || '').trim().toLowerCase();
+      const models = [...(G.catalogue || [])].filter(m => m.model && m.tag !== 'edition' && (!q || `${m.label || ''} ${m.name || ''} ${m.class || ''} ${m.model}`.toLowerCase().includes(q))).sort((a, b) => (a.label || a.name || '').localeCompare(b.label || b.name || ''));
+      const mOpts = models.map(m => `<option value="${esc(m.model)}" ${VSH.xmlModel === m.model ? 'selected' : ''} data-no-i18n>${esc(m.label || m.name)}${m.class ? ` (${m.class})` : ''}</option>`).join('');
+      const meta = [xi.name ? `"${xi.name}"` : 'Vehicle XML', xi.author ? `by ${xi.author}` : '', `${nf.format(xi.partCount || 0)} parts`].filter(Boolean).join(' · ');
+      xmlPick = `<div class="vsh-card" id="vsh-msg" tabindex="-1"><p class="w3e-fine" data-no-i18n>${esc(meta)}${xi.rawModel ? ` · XML model ID ${esc(xi.rawModel)}` : ''}</p>
+        <p>${esc(T('This XML uses an external model hash. Pick which vehicle model these parts belong to:'))}</p>
+        <div class="vsh-opts">
+          <label class="ga-sel"><span>Search model</span><input type="text" class="in" data-vsh="xml-query" value="${esc(VSH.xmlQuery || '')}" placeholder="Type model name (e.g. Thrax, Sandking)…" autocomplete="off" spellcheck="false"></label>
+          <label class="ga-sel"><span>Vehicle model (${models.length})</span><select data-vsh="xml-model"><option value="">${esc(T('Choose a vehicle model…'))}</option>${mOpts}</select></label>
+        </div>
+        <div class="row"><button type="button" class="btn small primary" data-act="vsh-xml-apply" ${VSH.xmlModel ? '' : 'disabled'}>${ic('check')}<span>Preview XML car</span></button></div></div>`;
+    }
     const err = VSH.err ? `<div class="w3e-note is-bad" id="vsh-msg" tabindex="-1" role="alert">${ic('sign-caution')}<div><p>${esc(vshSays(VSH.err))}</p>
         ${VSH.detail ? `<details class="w3e-why"><summary><span class="w3e-why-q">Details</span></summary><p data-no-i18n>${esc(`${VSH.err} ${VSH.detail}`)}</p></details>` : ''}</div></div>` : '';
     let prev = '';
@@ -10899,8 +10923,8 @@
         ${v.shareable && v.key ? vshMenu(v.key, label) : `<span class="w3e-fine vsh-why" title="${esc(T(vshSays(why)))}">${esc(T(VSH_WHY_SHORT[why] || 'Can’t be shared'))}</span>`}</li>`;
     }).join('');
     return `<div class="group vsh"><div class="section-head"><h3>Import a shared car</h3>${riskTag('share')}
-        <p>Paste a short Showcase code (<code>VV-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>SGV1-</code> code, or open a vehicle file (.sgvehicle.json). You see the car and what InfamousGTA6 Editor’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
-      ${input}${err}${prev}${pending}</div>
+        <p>Paste a short Showcase code (<code>VV-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>SGV1-</code> code, or open a vehicle file (<code>.sgvehicle.json</code> or <code>.xml</code>). You see the car and what InfamousGTA6 Editor’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
+      ${input}${xmlPick}${err}${prev}${pending}</div>
       <div class="group vsh"><div class="section-head"><h3>Share your cars</h3>${riskTag('share')}
         <p>A code holds a parked car’s model and configuration, every part (paint, rims, body kit, roof, lights…), its upgrades and mod rows, its plate and its name in the phone app. Never your save’s own identities, trackers or what is in the trunk.</p></div>
       ${ok.length > 1 ? `<div class="row"><button type="button" class="btn small" data-act="vsh-all">${ic('download')}<span>${esc(`Download all ${nf.format(ok.length)} as one file`)}</span></button></div>` : ''}
@@ -10946,6 +10970,7 @@
       return;
     }
     if (a === 'vsh-read') { VSH.text = $('#vsh-code')?.value || VSH.text; await vshRead(s.file, 'code', VSH.text); return; }
+    if (a === 'vsh-xml-apply') { if (VSH.xmlText && VSH.xmlModel) await vshRead(s.file, 'file', VSH.xmlText, VSH.xmlModel); return; }
     if (a === 'vsh-clear') { vshReset(s.file); gaRender(); $('#vsh-code')?.focus({preventScroll: true}); return; }
     if (a === 'vsh-undo') {
       delete g.shared?.[b.dataset.uid]; gaTidy(s.file); gaRender();
@@ -10981,6 +11006,8 @@
       await vshRead(s.file, 'file', text);
       return;
     }
+    if (k === 'xml-query') { VSH.xmlQuery = el.value; gaRender(); const inp = $('[data-vsh="xml-query"]'); if (inp) { inp.focus({preventScroll: true}); inp.setSelectionRange(inp.value.length, inp.value.length); } return; }
+    if (k === 'xml-model') { VSH.xmlModel = el.value; gaRender(); $(`[data-vsh="xml-model"]`)?.focus({preventScroll: true}); return; }
     if (k === 'pick') { vshChoose(s.file, Number(el.value) || 0); gaRender(); $(`[data-vsh="pick"][value="${VSH.pick}"]`)?.focus({preventScroll: true}); return; }
     if (k === 'target') { VSH.target = el.value; VSH.chosen = true; }
     else if (k === 'plate') VSH.plate = el.value.toUpperCase().replace(/\s+/g, ' ').trim();

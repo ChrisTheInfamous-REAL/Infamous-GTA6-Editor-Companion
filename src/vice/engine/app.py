@@ -6347,13 +6347,15 @@ class H(BaseHTTPRequestHandler):
                         cars = [body['car']]
                     else:
                         # "file" names the save here, as everywhere: a vehicle file's text comes as "text"
-                        cars = vehicleshare.read({'code': body['code']} if 'code' in body else {'file': body['text']} if 'text' in body else {})
+                        cars = vehicleshare.read({'code': body['code']} if 'code' in body else {'file': body['text'], 'model': body.get('model')} if 'text' in body else {})
                     target = body.get('target')
                     if target is not None and (not isinstance(target, dict) or len(cars) != 1):
                         raise _fl.FeatureError('bad_request')
                     return self._send(200, {'cars': [vehicleshare.preview(b, c, target, body.get('plate'), body.get('name'))
                                                      for c in cars], 'experimental': True, 'tested': vehicleshare.TESTED})
                 except _fl.FeatureError as e:
+                    if str(e) == 'share_xml_needs_model' and hasattr(e, 'xml_info'):
+                        return self._send(200, {'xmlNeedsModel': True, 'xmlInfo': e.xml_info})
                     return self._send(200, {'refused': str(e), 'detail': getattr(e, 'detail', None)})
             if path in ('/api/outfit-editor/check', '/api/outfit-editor/import'):   # nothing written
                 import outfiteditor
