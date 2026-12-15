@@ -1259,28 +1259,43 @@ ipcMain.handle('windows:ps5-network-fixer', async (event, ps5Ip = '') => {
   const batPath = path.join(__dirname, 'infamous', 'Infamous-PS5-Network-Fixer.bat');
   if (!fs.existsSync(batPath)) throw new Error('Network fixer script is missing from this installation.');
   const cleanIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(String(ps5Ip || '').trim()) ? String(ps5Ip).trim() : '';
-  const safeArg = s => String(s || '').replace(/"/g, '');
-  const appExe = safeArg(process.execPath || '');
-  const pyExe = safeArg(pythonBin() || '');
-  const psScript = [
-    "$q = { param($s) '\"' + ($s -replace '\"', '') + '\"' }",
-    "$argStr = (@((& $q $env:INF_IP), (& $q $env:INF_APP), (& $q $env:INF_PY)) -join ' ')",
-    "Start-Process -FilePath $env:INF_BAT -ArgumentList $argStr -Verb RunAs",
-  ].join('; ');
-  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', psScript], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-    env: {
-      ...process.env,
-      INF_BAT: batPath,
-      INF_IP: cleanIp,
-      INF_APP: appExe,
-      INF_PY: pyExe,
-    },
+  const cleanLine = s => String(s || '').replace(/[\r\n"%^&|<>]/g, '');
+  const appExe = cleanLine(process.execPath || '');
+  const pyExe = cleanLine(pythonBin() || '');
+
+  // Bake args directly into a temp .bat copy so Start-Process -Verb RunAs needs ZERO arguments or cmd quoting.
+  const rawBat = fs.readFileSync(batPath, 'utf8');
+  const injectedBat = rawBat
+    .replace('set "INF_PS5_IP=%~1"', `set "INF_PS5_IP=${cleanIp}"`)
+    .replace('set "INF_APP_EXE=%~2"', `set "INF_APP_EXE=${appExe}"`)
+    .replace('set "INF_PY_EXE=%~3"', `set "INF_PY_EXE=${pyExe}"`);
+  const runBat = path.join(app.getPath('temp'), 'Infamous-PS5-Network-Fixer-Run.bat');
+  fs.writeFileSync(runBat, injectedBat, 'utf8');
+
+  const psPath = runBat.replace(/'/g, "''");
+  await new Promise((resolve, reject) => {
+    const child = spawn('powershell.exe', [
+      '-NoProfile',
+      '-ExecutionPolicy', 'Bypass',
+      '-WindowStyle', 'Hidden',
+      '-Command', `Start-Process -FilePath '${psPath}' -Verb RunAs`,
+    ], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      windowsHide: true,
+    });
+    let stderr = '';
+    child.stderr.on('data', d => { stderr += d.toString(); });
+    child.on('error', err => reject(err));
+    child.on('close', code => {
+      if (code === 0) return resolve();
+      const msg = stderr.trim();
+      if (/canceled by the user|1223/i.test(msg)) {
+        return reject(new Error('Administrator permission was cancelled at the Windows UAC prompt.'));
+      }
+      reject(new Error(msg || `Could not open elevated console (exit code ${code}).`));
+    });
   });
-  child.unref();
-  send('log', { message: '[network] Launched Infamous-PS5-Network-Fixer.bat (Windows UAC prompt requested).' });
+  send('log', { message: '[network] Launched elevated Infamous-PS5-Network-Fixer.bat.' });
   return { launched: true };
 });
 ipcMain.handle('windows:save-ps5-network-fixer', async event => {
