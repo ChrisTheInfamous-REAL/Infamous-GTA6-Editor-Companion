@@ -1262,12 +1262,22 @@ ipcMain.handle('windows:ps5-network-fixer', async (event, ps5Ip = '') => {
   const safeArg = s => String(s || '').replace(/"/g, '');
   const appExe = safeArg(process.execPath || '');
   const pyExe = safeArg(pythonBin() || '');
-  const cmdLine = `start "" "${safeArg(batPath)}" "${cleanIp}" "${appExe}" "${pyExe}"`;
-  const child = spawn('cmd.exe', ['/d', '/c', cmdLine], {
+  const psScript = [
+    "$q = { param($s) '\"' + ($s -replace '\"', '') + '\"' }",
+    "$argStr = (@((& $q $env:INF_IP), (& $q $env:INF_APP), (& $q $env:INF_PY)) -join ' ')",
+    "Start-Process -FilePath $env:INF_BAT -ArgumentList $argStr -Verb RunAs",
+  ].join('; ');
+  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', psScript], {
     detached: true,
     stdio: 'ignore',
-    windowsHide: false,
-    windowsVerbatimArguments: true,
+    windowsHide: true,
+    env: {
+      ...process.env,
+      INF_BAT: batPath,
+      INF_IP: cleanIp,
+      INF_APP: appExe,
+      INF_PY: pyExe,
+    },
   });
   child.unref();
   send('log', { message: '[network] Launched Infamous-PS5-Network-Fixer.bat (Windows UAC prompt requested).' });
