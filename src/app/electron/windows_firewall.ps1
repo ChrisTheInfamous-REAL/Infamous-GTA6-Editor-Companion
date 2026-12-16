@@ -24,7 +24,7 @@ $firewallWorker = {
         $sha = [Security.Cryptography.SHA256]::Create()
         try {
             $pathBytes = [Text.Encoding]::UTF8.GetBytes($app.MainModule.FileName.ToUpperInvariant())
-            $group = 'InfamousGTA6 Editor.Helper.v1.' + [BitConverter]::ToString($sha.ComputeHash($pathBytes)).Replace('-', '')
+            $group = 'InfamousGTA6Editor.Helper.v1.' + [BitConverter]::ToString($sha.ComputeHash($pathBytes)).Replace('-', '')
         } finally { $sha.Dispose() }
 
         # Remove rules left by interrupted workers for this installation.

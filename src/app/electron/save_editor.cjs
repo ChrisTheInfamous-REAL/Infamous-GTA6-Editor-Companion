@@ -416,7 +416,7 @@ async function postMultipart({ serverUrl, workerKey, proxyUrl, operation, accoun
   checkCanceled(signal);
   const crypto = require('node:crypto');
   const { once } = require('node:events');
-  const boundary = `----InfamousGTA6 Editor${crypto.randomBytes(16).toString('hex')}`;
+  const boundary = `----InfamousGTA6Editor${crypto.randomBytes(16).toString('hex')}`;
   const url = new URL(`${apiOrigin(serverUrl)}/api/v1/jobs`);
   const fields = [['operation', operation]];
   if (operation === 'decrypt') fields.push(['include_sce_sys', 'true']);

@@ -142,7 +142,7 @@ $profiles = Get-NetConnectionProfile | ForEach-Object { [pscustomobject]@{ alias
 // Function = App Program
 // Rules for this app's python.exe: any InfamousGTA6 Editor folder (installed,
 // portable unpack folders, temporary folders the portable used before).
-const isAppPython = program => /garlic/i.test(program) && /python\.exe$/i.test(program);
+const isAppPython = program => /(?:infamous|garlic)/i.test(program) && /python\.exe$/i.test(program);
 
 // Function = Windows Checks
 function windowsChecks(data, { exists = fs.existsSync } = {}) {
