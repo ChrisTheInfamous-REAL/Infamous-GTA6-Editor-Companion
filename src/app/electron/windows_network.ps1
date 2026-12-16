@@ -50,10 +50,15 @@ try {
             Where-Object { ([ipaddress]$_.IPAddress).IsIPv6LinkLocal } |
             Select-Object -ExpandProperty IPAddress -First 1
     }
+    $desc = [string]$adapter.InterfaceDescription
+    $isVirtual = ($adapter.Name -match '(?i)wsl|vethernet|hyper-?v|vmware|vmnet|virtualbox|tailscale|wireguard|nordlynx|openvpn|vpn|zerotier|hamachi') -or
+        ($desc -match '(?i)hyper-?v|vmware|virtualbox|wsl|wireguard|tap-windows|wintun|vpn|tailscale|zerotier')
     [ordered]@{
         interfaceIndex = [uint32]$adapter.ifIndex
         interfaceGuid = ([guid]$adapter.InterfaceGuid).ToString()
         interfaceAlias = [string]$adapter.Name
+        adapterDescription = $desc
+        isVirtualAdapter = [bool]$isVirtual
         profile = $category
         profileName = [string]$profile.Name
         ipv6Enabled = [bool]$bindingEnabled

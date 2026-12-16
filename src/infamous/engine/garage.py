@@ -6147,7 +6147,7 @@ def _apply_protection(b, edits, bulletproof_all=False):
         if new_words != words:
             sets.append({'index': idx, 'words': new_words})
             flags = ', '.join(k for k in ('tires', 'glass', 'body') if want.get(k)) or 'cleared'
-            log.append(f'Protection {fl.hexid(key)}: {flags}')
+            log.append({'what': 'garage', 'step': 'protection', 'key': fl.hexid(key), 'flags': flags})
     if not sets:
         return b, []
     vt2, edited = _write_record_edits(vt, recs, [], [], sets=sets)
@@ -6159,7 +6159,7 @@ def _apply_protection(b, edits, bulletproof_all=False):
     if whole2[K_RECORDS] != expect or set(edited) != {x['index'] for x in sets}:
         raise fl.FeatureError('verify_failed')
     s.set_text(SEC_VEH, vt2)
-    return s.save(), log
+    return s.build(), log
 
 
 def _apply(b, req):

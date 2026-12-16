@@ -202,8 +202,15 @@ def run(root,req):
                 if idx is not None:
                     with target(root,d,idx).open('rb') as inp:shutil.copyfileobj(inp,out,BLOCK)
                 else:
+                    raw_files = [(f['path'], target(root,d,i).read_bytes()) for i,f in enumerate(d['files'])]
+                    try:
+                        sys.path.insert(0, str(Path(__file__).resolve().parent / 'poc'))
+                        import ps5_allocation
+                        raw_files, _ = ps5_allocation.normalize(raw_files)
+                    except Exception:
+                        pass
                     with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
-                        for i,f in enumerate(d['files']): z.write(target(root,d,i),f['path'])
+                        for p, content in raw_files: z.writestr(p, content)
             except Exception:
                 out.close()
                 dest.unlink(missing_ok=True)

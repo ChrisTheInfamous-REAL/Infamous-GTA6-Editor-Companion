@@ -5000,4 +5000,16 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
 .inf-heat-cell span { font-size: .72rem; color: #b5a39e; }
 .inf-heat-cell strong { font-size: .88rem; color: #fff6f1; }
 .inf-fix-live { margin: 0 0 1rem; }
+.inf-body-cams { margin-bottom: .45rem; }
+.inf-cmp-backdrop { position: fixed; inset: 0; z-index: 950; background: rgba(6, 4, 6, .78); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.inf-cmp-modal { width: min(780px, 96vw); max-height: 86vh; overflow: auto; border-radius: .9rem; border: 1px solid rgba(255, 113, 56, .35); background: linear-gradient(160deg, #1b1112, #0d0a0c); box-shadow: 0 24px 64px rgba(0, 0, 0, .65); padding: 1.15rem 1.25rem; color: #fff6f1; }
+.inf-cmp-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .9rem; }
+.inf-cmp-picks { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: .9rem; }
+.inf-cmp-picks label { display: grid; gap: .25rem; font-size: .78rem; color: #cbb9b3; }
+.inf-cmp-picks select { padding: .48rem .6rem; border-radius: .5rem; border: 1px solid rgba(255, 255, 255, .14); background: #120d0f; color: #fff6f1; font-size: .84rem; }
+.inf-cmp-table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+.inf-cmp-table th, .inf-cmp-table td { padding: .52rem .6rem; border-bottom: 1px solid rgba(255, 255, 255, .07); text-align: left; }
+.inf-cmp-table th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #a79690; }
+.inf-cmp-pos { color: #5ce69a; font-weight: 700; }
+.inf-cmp-neg { color: #ff6b57; font-weight: 700; }
 /* ==== end tb3 ==== */

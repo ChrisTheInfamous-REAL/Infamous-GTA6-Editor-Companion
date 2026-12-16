@@ -101,7 +101,7 @@ module.exports=function setup(win){
       }
       const token=randomBytes(32).toString('hex');
       const allowArt=art!==false;
-      child=py('vice/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:allowArt?'1':'0'});
+      child=py('infamous/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:allowArt?'1':'0'});
       const port=await new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>{child.kill();reject(Error('The GTA VI engine took too long to start.'))},45000);
         let buffer='';

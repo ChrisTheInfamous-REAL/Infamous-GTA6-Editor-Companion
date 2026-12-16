@@ -658,6 +658,102 @@ body .vc-foot{
 }
 body .vc-foot-bar{max-width:1660px;margin:0 auto}
 
+/* ── Unique Infamous Demonic Floating Forge Dock (.pending) ── */
+body .pending[hidden]{display:none!important}
+body .pending:not([hidden]){
+  left:50%!important;right:auto!important;bottom:14px!important;
+  transform:translateX(-50%)!important;
+  width:min(1100px,calc(100vw - 28px))!important;
+  max-height:min(74vh,640px)!important;overflow:auto!important;
+  padding:16px 20px 18px!important;
+  border-radius:16px!important;
+  border:1px solid rgba(255,102,42,.42)!important;
+  border-top:2px solid #ff5a1f!important;
+  background:
+    radial-gradient(ellipse at 18% 0%,rgba(220,42,14,.22),transparent 58%),
+    linear-gradient(165deg,rgba(24,13,14,.97),rgba(10,7,9,.98))!important;
+  box-shadow:0 22px 54px rgba(0,0,0,.82),0 0 28px -8px rgba(255,72,20,.38),inset 0 1px 0 rgba(255,180,120,.14)!important;
+  backdrop-filter:blur(14px)!important;
+  display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:12px 18px!important;
+}
+body .pending::before{display:none!important}
+body .pending .vc-bar-tab{
+  position:absolute!important;top:10px!important;right:14px!important;
+  flex:0 0 auto!important;margin:0!important;z-index:2!important;
+}
+body .pending .vc-bar-toggle{
+  background:rgba(28,16,17,.9)!important;
+  border:1px solid rgba(255,112,60,.34)!important;
+  color:#f5d8cb!important;
+  padding:4px 12px!important;min-height:28px!important;
+  font-size:.74rem!important;font-weight:700!important;
+}
+body .pending .vc-bar-toggle:hover{
+  background:rgba(255,78,20,.22)!important;
+  border-color:#ff7138!important;color:#fff!important;
+}
+body .pending .sum{
+  flex:1 1 320px!important;min-width:0!important;padding-right:92px!important;
+}
+body .pending #pending-title{
+  font-family:Forge,"Onest SG",sans-serif!important;
+  font-size:1.15rem!important;font-weight:700!important;letter-spacing:.01em!important;
+  color:#fff6ef!important;text-shadow:0 2px 10px rgba(255,78,20,.22)!important;
+}
+body .pending .sum small{color:#cbb5ae!important;display:block!important;margin-top:3px!important}
+body .pending > .row{
+  flex:0 1 auto!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;
+}
+body .pending .btn:not(.primary):not(.vc-btn-ps5):not(.vc-btn-xbox){
+  background:linear-gradient(160deg,#1d1214,#120b0d)!important;
+  border:1px solid rgba(255,112,60,.3)!important;
+  color:#f5ddd2!important;border-radius:10px!important;
+  box-shadow:none!important;
+}
+body .pending .btn:not(.primary):not(.vc-btn-ps5):not(.vc-btn-xbox):hover:not(:disabled){
+  background:rgba(255,78,20,.18)!important;
+  border-color:#ff7138!important;color:#fff!important;
+}
+body .pending .btn.primary,body .pending .vc-btn-ps5{
+  background:linear-gradient(125deg,#ff5e22,#c9230e 85%)!important;
+  border:1px solid #ff8248!important;color:#fff!important;border-radius:10px!important;
+  box-shadow:0 6px 22px rgba(235,48,14,.38)!important;
+}
+body .pending .job-line,body .pending .review{flex:1 1 100%!important;width:100%!important}
+body .pending .pb-box,body .pending .callout.danger{
+  background:linear-gradient(155deg,rgba(36,14,14,.92),rgba(16,9,10,.95))!important;
+  border:1px solid rgba(255,92,48,.38)!important;border-left:3px solid #ff4e1c!important;
+  border-radius:12px!important;color:#f5ddd4!important;
+}
+body .pending pre{
+  background:#090607!important;border:1px solid rgba(255,102,42,.22)!important;
+  border-radius:9px!important;color:#f3cfc2!important;
+}
+body .pending.is-collapsed{
+  left:50%!important;right:auto!important;bottom:14px!important;
+  transform:translateX(-50%)!important;
+  width:max-content!important;max-width:calc(100vw - 24px)!important;
+  padding:4px!important;gap:0!important;border-radius:999px!important;
+  border:1px solid rgba(255,102,42,.58)!important;border-top:1px solid #ff7138!important;
+  background:linear-gradient(135deg,rgba(28,13,14,.97),rgba(12,8,9,.98))!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.78),0 0 24px -4px rgba(255,72,20,.45)!important;
+  overflow:visible!important;
+}
+body .pending.is-collapsed > :not(.vc-bar-tab){display:none!important}
+body .pending.is-collapsed .vc-bar-tab{position:static!important;margin:0!important}
+body .pending.is-collapsed .vc-bar-toggle{
+  background:transparent!important;border:0!important;
+  min-height:36px!important;padding:6px 16px!important;gap:10px!important;
+  font-size:.84rem!important;color:#fff5ec!important;
+}
+body .pending.is-collapsed .vc-bar-dot{
+  width:8px!important;height:8px!important;border-radius:50%!important;
+  background:#ff5a1f!important;box-shadow:0 0 10px #ff5a1f!important;
+}
+body .pending.is-collapsed .vc-bar-act{
+  color:#ff8a52!important;font-weight:700!important;display:inline-flex!important;align-items:center!important;gap:4px!important;
+}
+
 /* ── Empty Local Picker Welcome (when opened with no save) ── */
 .inf-welcome{
   padding:32px 28px;border-radius:16px;margin-bottom:20px;

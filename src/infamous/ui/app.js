@@ -3191,6 +3191,7 @@
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated backup copy to Recent Saves & Downloads">${ic('save')}Save to Recent</button>
             <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Apply edits and download a copy of this save file">${ic('download')}Save &amp; Download</button>
             <button type="button" class="btn small quiet" data-act="recent-open" title="Browse your recently saved files">${ic('time')}Recent Saves</button>
+            <button type="button" class="btn small quiet" data-act="inf-compare-open" title="Compare two saves side-by-side">${ic('search')}Compare Saves</button>
           </div>` : ''}
         </div>
         <div class="vc-hero-title">
@@ -3251,7 +3252,7 @@
     const step = queued > 0 ? 2 : (s.modified ? 3 : 1);
     const busy = !!S.vcBoostBusy;
     const boosts = [
-      ['starter', 'Starter God Save', 'Max money, Lucia & Jason stats, full ammo, consumables, map & radio in 1 click.', 'sparkles', true],
+      ['starter', 'Starter God Save', 'Max money, Lucia & Jason stats, Max Bond (100 · Lv 4), full ammo, all 18 tools & consumables, map & radio in 1 click.', 'sparkles', true],
       ['money', 'Max All Money', 'Safe max for BuckMe Bank, Family Savings, and both wallets.', 'cash', false],
       ['heroes', 'Max Lucia & Jason', 'Max Strength, Cardio, Focus, Skills, Capacities, Health & Armour.', 'strength', false],
       ['gear', 'Full Ammo & Items', 'Refill every carried ammo type and max all pocket consumables.', 'ammo', false],
@@ -3329,6 +3330,7 @@
         for (const who of ['lucia', 'jason']) {
           if (dw[who]) { delete dw[who].meter; delete dw[who].skills; if (!Object.keys(dw[who]).length) delete dw[who]; }
         }
+        delete dw.relationship; delete dw.relationshipLevel; delete dw.relationshipRaiseCap;
         return;
       }
       if (!w || w.failed) return;
@@ -3355,6 +3357,16 @@
           if (topSkill && pc.skills?.length && topSkill > Math.min(...pc.skills)) ch.skills = topSkill;
           if (Object.keys(ch).length) dw[who] = ch;
         }
+      }
+      const rel = w.player?.relationship;
+      if (rel && !rel.problem && rel.value != null) {
+        const maxScore = w.player.relationshipScoreMax ?? 100;
+        const maxLv = w.player.relationshipLevelMax ?? 4;
+        if (rel.value < maxScore) {
+          dw.relationship = maxScore;
+          if (maxScore > (rel.cap ?? maxScore)) dw.relationshipRaiseCap = true;
+        }
+        if (rel.level != null && rel.level < maxLv) dw.relationshipLevel = maxLv;
       }
     };
 
@@ -19754,6 +19766,16 @@
             <strong>${!C ? 'Scanning…' : hwOffered ? 'Repair offered' : 'Healthy'}</strong>
             <div style="margin-top:.4rem"><button type="button" class="btn small quiet" data-act="fix-open-watches">Open Watch Repair</button></div>
           </div>
+          <div class="inf-heat-cell">
+            <span>PS5 Cloud Fix (CE-100028-1)</span>
+            <strong>Auto-active on ZIP export</strong>
+            <div style="margin-top:.4rem"><span class="note">Normalizes SAVEDATA_BLOCKS automatically</span></div>
+          </div>
+          <div class="inf-heat-cell">
+            <span>WSL / VPN Adapter Filter</span>
+            <strong>Physical LAN/Wi-Fi priority</strong>
+            <div style="margin-top:.4rem"><span class="note">Deprioritizes WSL, Hyper-V, VMware &amp; VPNs</span></div>
+          </div>
         </div>
       </section>`;
     }
@@ -20906,14 +20928,15 @@
     const auto = isAuto(s) && (!st.localEdit || xboxUI()) && !big ? autosaveWarn('save') : '';     // 1.52.0: edits to it are easy to lose
     const localLine = localErrLine(gate, s) + (isDirty ? saveAskLine(S.saveAsk, s) + saveWaitLine(st) : '');
     const trunk = oeDraftMask(s.file) ? `<div class="job-line pb-trunk">${ic('car')}<span>${esc(MASK_TIP)}</span></div>` : '';   // 1.55.0: an edited outfit holds a mask
-    const urgent = !!(gate || S.saveAsk || (job.kind === 'patch' && job.status === 'error'));
-    if (urgent && S.pendingCollapsed) S.pendingCollapsed = false;
+    const urgentKey = gate ? 'gate:' + gate : S.saveAsk ? 'ask:' + S.saveAsk : (job.kind === 'patch' && job.status === 'error') ? 'err:' + (job.id || '') + ':' + (job.error?.code || '') : '';
+    if (urgentKey && urgentKey !== S.pendingUrgentKey) { S.pendingUrgentKey = urgentKey; S.pendingCollapsed = false; }
+    if (!urgentKey) S.pendingUrgentKey = '';
     const collapsed = !!S.pendingCollapsed;
     const pillLabel = isDirty ? (n === 1 ? '1 unsaved change' : `${nf.format(n)} unsaved changes`)
       : (st.localEdit ? 'Edits saved' : 'Edits ready to send');
-    const barTab = `<div class="vc-bar-tab"><button type="button" class="vc-bar-toggle" data-act="pending-toggle" aria-expanded="${!collapsed}" aria-label="${collapsed ? 'Bring save bar back up' : 'Drop save bar down'}">${collapsed
-      ? `<span class="vc-bar-dot${isDirty ? ' is-dirty' : ''}" aria-hidden="true"></span><span class="vc-bar-txt">${esc(pillLabel)}</span><span class="vc-bar-act">Show ${ic('chevron-down')}</span>`
-      : `${ic('chevron-down')}<span>Drop down</span>`}</button></div>`;
+    const barTab = `<div class="vc-bar-tab"><button type="button" class="vc-bar-toggle" data-act="pending-toggle" aria-expanded="${!collapsed}" aria-label="${collapsed ? 'Expand save dock' : 'Minimize save dock'}">${collapsed
+      ? `<span class="vc-bar-dot${isDirty ? ' is-dirty' : ''}" aria-hidden="true"></span><span class="vc-bar-txt">${esc(pillLabel)}</span><span class="vc-bar-act">Expand ${ic('chevron-down')}</span>`
+      : `${ic('chevron-down')}<span>Minimize</span>`}</button></div>`;
     const full = barTab + html + localLine + jobLine + big + auto + trunk + (S.copyOpen ? copyPanel(st, s) : '') + review;
     if (pendingEl.dataset.html !== full) {
       const had = pendingEl.querySelector('.sv3-msg')?.outerHTML || '';
@@ -22043,6 +22066,85 @@
           wdRender(true);
           toast(`Imported ${Object.keys(cleanShape).length} body sliders for ${who === 'jason' ? 'Jason' : 'Lucia'}.`, 'ok');
         } catch { toast('Invalid or corrupted INFBODY1- body code.', 'error'); }
+        return;
+      }
+      if (a === 'inf-compare-open') {
+        const slots = sortedSlots(S.state || {});
+        if (slots.length < 2) {
+          toast('Load at least two save slots to compare them side-by-side.', 'error');
+          return;
+        }
+        let fA = S.slot || slots[0].file;
+        let fB = (slots.find(x => x.file !== fA) || slots[1]).file;
+        const sumKind = (sl, kind) => (sl?.items || []).filter(x => x.kind === kind && !x.empty).reduce((acc, x) => acc + (Number(x.value) || 0), 0);
+        const totalNet = sl => (sl?.items || []).filter(x => !x.empty && ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind)).reduce((acc, x) => acc + (Number(x.value) || 0), 0);
+        const fmtDelta = (va, vb, isMoney) => {
+          const diff = vb - va;
+          if (!diff) return '<span class="note">Same</span>';
+          const cls = diff > 0 ? 'inf-cmp-pos' : 'inf-cmp-neg';
+          const signStr = diff > 0 ? '+' : '-';
+          const abs = Math.abs(diff);
+          return `<span class="${cls}">${signStr}${isMoney ? '$' + nf.format(abs) : nf2.format(abs) + '%'}</span>`;
+        };
+        const old = document.getElementById('inf-cmp-backdrop');
+        if (old) old.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'inf-cmp-backdrop';
+        wrap.className = 'inf-cmp-backdrop';
+        const drawCmp = () => {
+          const sA = slots.find(x => x.file === fA) || slots[0];
+          const sB = slots.find(x => x.file === fB) || slots[1];
+          const opts = sel => slots.map(x => `<option value="${esc(x.file)}" ${x.file === sel ? 'selected' : ''}>${esc(x.file)} — ${esc(missionName(x))}</option>`).join('');
+          const rows = [
+            ['Mission / Slot', esc(missionName(sA)), esc(missionName(sB)), sA.file === sB.file ? '<span class="note">Same slot</span>' : '<span class="note">—</span>'],
+            ['Total Net Worth', '$' + nf.format(totalNet(sA)), '$' + nf.format(totalNet(sB)), fmtDelta(totalNet(sA), totalNet(sB), true)],
+            ['BuckMe Bank', '$' + nf.format(sumKind(sA, 'bank')), '$' + nf.format(sumKind(sB, 'bank')), fmtDelta(sumKind(sA, 'bank'), sumKind(sB, 'bank'), true)],
+            ['Family Savings', '$' + nf.format(sumKind(sA, 'savings')), '$' + nf.format(sumKind(sB, 'savings')), fmtDelta(sumKind(sA, 'savings'), sumKind(sB, 'savings'), true)],
+            ['Pocket Cash', '$' + nf.format(sumKind(sA, 'cash')), '$' + nf.format(sumKind(sB, 'cash')), fmtDelta(sumKind(sA, 'cash'), sumKind(sB, 'cash'), true)],
+            ['100% Progress', overallOf(sA) != null ? nf2.format(overallOf(sA)) + '%' : '—', overallOf(sB) != null ? nf2.format(overallOf(sB)) + '%' : '—',
+              (overallOf(sA) != null && overallOf(sB) != null) ? fmtDelta(overallOf(sA), overallOf(sB), false) : '<span class="note">—</span>'],
+          ];
+          wrap.innerHTML = `<div class="inf-cmp-modal" role="dialog" aria-modal="true" aria-label="Compare Saves">
+            <div class="inf-cmp-head">
+              <h3 style="margin:0">${ic('search')}Compare Saves · Side-by-Side Diff</h3>
+              <button type="button" class="btn small quiet" data-cmp-close>Close</button>
+            </div>
+            <div class="inf-cmp-picks">
+              <label>Save A (Baseline)<select data-cmp-sel="a">${opts(fA)}</select></label>
+              <label>Save B (Compare)<select data-cmp-sel="b">${opts(fB)}</select></label>
+            </div>
+            <table class="inf-cmp-table">
+              <thead><tr><th>Metric</th><th>Save A</th><th>Save B</th><th>Delta (B − A)</th></tr></thead>
+              <tbody>${rows.map(([k, aV, bV, dV]) => `<tr><td><strong>${k}</strong></td><td>${aV}</td><td>${bV}</td><td>${dV}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>`;
+        };
+        wrap.addEventListener('click', ev => { if (ev.target === wrap || ev.target.closest('[data-cmp-close]')) wrap.remove(); });
+        wrap.addEventListener('change', ev => {
+          const sel = ev.target.closest('[data-cmp-sel]');
+          if (!sel) return;
+          if (sel.dataset.cmpSel === 'a') fA = sel.value; else fB = sel.value;
+          drawCmp();
+        });
+        drawCmp();
+        document.body.append(wrap);
+        return;
+      }
+      if (a === 'npc-body-before') {
+        NS.state.slidersBefore = !NS.state.slidersBefore;
+        NS.state.slidersOpen = true;
+        wdRender(true);
+        toast(NS.state.slidersBefore ? 'Comparing saved body shape (Before).' : 'Showing staged body sliders (After).', 'ok');
+        return;
+      }
+      if (a === 'npc-body-angle') {
+        const ang = b.dataset.angle || 'front';
+        NS.state.bodyAngle = ang;
+        NS.state.slidersOpen = true;
+        const yawMap = {front: 0, side: Math.PI / 2, back: Math.PI, face: 0, upper: 0.2, legs: 0.15, full: 0};
+        if (window.W3D_VIEWER?.setCameraPreset) window.W3D_VIEWER.setCameraPreset(ang);
+        else if (typeof w3dView !== 'undefined' && w3dView?.setOrbit) w3dView.setOrbit(yawMap[ang] ?? 0);
+        wdRender(true);
         return;
       }
       if (a === 'ga-insp-copy') {

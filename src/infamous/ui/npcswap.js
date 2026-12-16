@@ -478,9 +478,14 @@
             <button type="button" class="btn small quiet" data-act="npc-body-preset" data-who="${who}" data-preset="heavy">Heavy</button>
             <button type="button" class="btn small quiet" data-act="npc-body-copy" data-who="${who}">Copy INFBODY1-</button>
             <button type="button" class="btn small quiet" data-act="npc-body-import" data-who="${who}">Import code</button>
+            <button type="button" class="btn small quiet" data-act="npc-body-before" data-who="${who}" aria-pressed="${!!NS.state.slidersBefore}">${NS.state.slidersBefore ? 'Showing: Saved' : 'Compare Before'}</button>
             ${stagedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-reset" data-who="${who}">Reset staged (${stagedCount})</button>` : ''}
             ${savedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-clear-save" data-who="${who}">Clear ${savedCount} saved</button>` : ''}
           </div>
+        </div>
+        <div class="vc-npc-cats inf-body-cams" role="group" aria-label="3D body preview angles">
+          ${[['front', 'Front'], ['side', 'Side'], ['back', 'Back'], ['face', 'Face'], ['upper', 'Upper'], ['legs', 'Legs'], ['full', 'Full body']].map(([ang, lbl]) =>
+            `<button type="button" class="chip-btn${(NS.state.bodyAngle || 'front') === ang ? ' is-on' : ''}" data-act="npc-body-angle" data-angle="${ang}">${esc(lbl)}</button>`).join('')}
         </div>
         <div class="vc-npc-cats" role="tablist" aria-label="Body slider groups">
           ${groups.map(([id, lbl, n]) => `<button type="button" class="chip-btn${grp === id ? ' is-on' : ''}" data-act="npc-slider-group" data-group="${id}" aria-pressed="${grp === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}

@@ -19,27 +19,37 @@ function broadcastAddress(address, netmask) {
   return ipv4String((network | ~ipv4Number(netmask)) >>> 0);
 }
 
+const VIRTUAL_ADAPTER_RE = /(wsl|vethernet|hyper-?v|vmware|vmnet|virtualbox|vbox|tailscale|wireguard|nordlynx|openvpn|vpn|tap-?windows|wintun|zerotier|hamachi|docker|podman|loopback|radmin)/i;
+
+function isVirtualAdapterName(name) {
+  return VIRTUAL_ADAPTER_RE.test(String(name || ''));
+}
+
 function discoveryRoutes(interfaces = os.networkInterfaces()) {
-  const routes = [];
+  const physical = [];
+  const fallback = [];
   const seen = new Set();
-  const add = (bind, target) => {
+  const add = (list, bind, target) => {
     const key = `${bind}/${target}`;
     if (!seen.has(key)) {
       seen.add(key);
-      routes.push({ bind, target });
+      list.push({ bind, target });
     }
   };
 
-  for (const addresses of Object.values(interfaces)) {
+  for (const [name, addresses] of Object.entries(interfaces)) {
+    const targetList = isVirtualAdapterName(name) ? fallback : physical;
     for (const item of addresses || []) {
       if (item.internal || item.family !== 'IPv4' || !net.isIPv4(item.address)) continue;
+      if (item.address.startsWith('169.254.')) continue;
       const netmask = net.isIPv4(item.netmask || '') ? item.netmask : '255.255.255.0';
-      add(item.address, broadcastAddress(item.address, netmask));
+      add(targetList, item.address, broadcastAddress(item.address, netmask));
     }
   }
 
-  if (!routes.length) add('', '255.255.255.255');
+  const routes = physical.length ? [...physical, ...fallback] : fallback;
+  if (!routes.length) routes.push({ bind: '', target: '255.255.255.255' });
   return routes;
 }
 
-module.exports = { broadcastAddress, discoveryRoutes };
+module.exports = { broadcastAddress, discoveryRoutes, isVirtualAdapterName };

@@ -46,7 +46,7 @@ GROUP_TYPES = {
 }
 # Values are kept non-negative: no stat in a real save is negative, and counters below zero make no sense.
 TYPE_RANGE = {'int32': (0, 2**31 - 1), 'u32': (0, 2**32 - 1), 'int64': (0, 2**63 - 1), 'int16': (0, 2**15 - 1),
-              'u8': (0, 127), 'float': (0.0, 1e12)}
+              'u8': (0, 255), 'float': (0.0, 1e12)}
 # Rows that money.py keeps in sync with the bank, savings, stash and cash balances: never edited here. A save's base-name
 # table says which they are (money.money_bases / money.stash_base, by name); MONEY_BASES are their indexes where a save doesn't say.
 MONEY_GROUP = '$0x97232209'
