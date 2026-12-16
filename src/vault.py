@@ -44,8 +44,9 @@ def walk(root,prefix=''):
 def classify(name,head):
     base=name.rsplit('/',1)[-1].upper()
     if head[:4]==b'JSAV': return 'GTA VI'
+    if head[:4]==b'ASAV': return 'GTA VI (ASAV)'
     if head[:4]==b'GFP5' or base.startswith('SDIMG_'):return 'Encrypted image'
-    if base in ('PARAM.SFO','ICON0.PNG','KEYSTONE','SCE_ICON0PNG') or 'sce_sys/' in name.lower():return 'Metadata'
+    if base in ('PARAM.SFO','ICON0.PNG','KEYSTONE','SCE_ICON0PNG','CHIVES.JSON') or 'sce_sys/' in name.lower():return 'Metadata'
     if re.match(r'(?:SGTA5|SGTA500|SGTA5AUTO)',base):return 'GTA V slot'
     if re.match(r'^SARC\d{4}$',base):return 'Story slot'
     return 'Data'
@@ -135,10 +136,11 @@ def ingest(root,paths,original=None,replace=None,title=None):
         ids=sorted(set(TID.findall((' '.join([label]+[f['path'] for f in files])).upper())))
         titleId=ids[0] if len(ids)==1 else ''
         game=catalog().get(titleId,'') if titleId else ''
-        if not game: game='Grand Theft Auto VI' if 'GTA VI' in kinds else 'Grand Theft Auto V' if 'GTA V slot' in kinds else ('Multiple games' if len(ids)>1 else '')
+        if not game: game='Grand Theft Auto VI' if ('GTA VI' in kinds or 'GTA VI (ASAV)' in kinds) else 'Grand Theft Auto V' if 'GTA V slot' in kinds else ('Multiple games' if len(ids)>1 else '')
         key=uuid.uuid4().hex
+        has_dec = ('GTA VI' in kinds or 'GTA VI (ASAV)' in kinds)
         d=dict(id=key,created=datetime.now(timezone.utc).isoformat(),name=label,format=fmt,files=files,size=total,
-            game=game,titleId=titleId,parent=original['id'] if original else '',encrypted='Encrypted image' in kinds,meta='Metadata' in kinds)
+            game=game,titleId=titleId,parent=original['id'] if original else '',encrypted=('Encrypted image' in kinds and not has_dec),meta='Metadata' in kinds)
         (stage/'info.json').write_text(json.dumps(d,ensure_ascii=False),encoding='utf8')
         stage.rename(root/key)
         return d

@@ -17,7 +17,19 @@ if len(sys.argv)>1:
     if not 0<input_file.stat().st_size<=app.MAX_RECOVERY:raise ValueError('Unsupported GTA VI slot size.')
     name=input_file.name
     if not re.fullmatch(r'SARC[0-9]{4}|memory\.dat',name):name='SARC0000'
-    app.open_decrypted(name,input_file.read_bytes())
+    raw=input_file.read_bytes()
+    if raw[:4]==b'ASAV':
+        try:
+            import xboxsave
+            keys=app._codec_keys()
+            if keys is not None:
+                jsav,h=xboxsave.decode(raw,keys)
+                got={'platform':'ps5','platforms':['ps5'],'kind':'asav','slot':h.slot,'name':name,'title':h.title or '','container':raw}
+                app.open_decrypted(name,jsav,h.title or '',{'info':app.platform_public(got,{'fileName':name}),'container':raw,'base':None})
+        except Exception:
+            pass
+    else:
+        app.open_decrypted(name,raw)
 server=app.ThreadingHTTPServer(('127.0.0.1',0),app.H)
 app.PORT=server.server_address[1]
 app.COOKIE='sg_session_%d'%app.PORT

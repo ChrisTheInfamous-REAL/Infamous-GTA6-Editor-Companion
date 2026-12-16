@@ -21,7 +21,7 @@ const label=k=>actions.find(x=>x[0]===k)?.[1]||'Overview';
 let active='home',rows=[],detail=null,selected=0,paused=localStorage.getItem('infMotion')==='off'||(!localStorage.getItem('infMotion')&&matchMedia('(prefers-reduced-motion: reduce)').matches),busy=false;
 side.innerHTML=`<button type="button" class="if-logo" data-do="home"><img alt="" src="infamous/skull.png"><span>Infamous<small>GTA6 EDITOR</small></span></button>
 <nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}">${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
-doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.3</span></button>`);
+doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.4</span></button>`);
 bar.innerHTML=`<div class="if-crumb"><span id="if-title">Overview</span><span id="if-busy" role="status" hidden>Working…</span></div>
 <button data-do="search" class="if-search" type="button">${ic('search')}Search tools and saves<kbd>Ctrl K</kbd></button>
 <div class="if-navright"><span id="if-live"><i></i>Local mode</span>${ib('motion','Pause motion','pause')}${btn('auth','Connect GarlicSaves','fingerprint','if-login')}</div>`;
@@ -105,11 +105,11 @@ function render(){
     if(detail){
       const d=detail, f=d.files[selected];
       content+=`<div class="if-panel"><div class="if-row-head"><h2>${title(d)}</h2>${ib('dismiss','Close details','x')}</div><p>${clean(d.game||'Local backup')} ${clean(d.titleId)} · ${d.files.length} files · ${bytes(d.size)} · ${time(d.created)}</p>
-       <div class="if-grid"><div class="if-members"><div class="if-filter">${ic('search')}<input id="if-filter" autocomplete="off" placeholder="Find a file" aria-label="Filter files"></div><div class="if-members-scroll">${d.files.map((entry,i)=>`<button type="button" data-index="${i}" class="${i===selected?'chosen':''}">${ic(entry.kind==='GTA VI'?'flame':entry.kind==='Metadata'?'file-code-2':'file')}<span>${privacy()?'File '+(i+1):clean(entry.path)}</span><small>${bytes(entry.size)}</small></button>`).join('')}</div></div>
+       <div class="if-grid"><div class="if-members"><div class="if-filter">${ic('search')}<input id="if-filter" autocomplete="off" placeholder="Find a file" aria-label="Filter files"></div><div class="if-members-scroll">${d.files.map((entry,i)=>`<button type="button" data-index="${i}" class="${i===selected?'chosen':''}">${ic(entry.kind==='GTA VI'||entry.kind==='GTA VI (ASAV)'?'flame':entry.kind==='Metadata'?'file-code-2':'file')}<span>${privacy()?'File '+(i+1):clean(entry.path)}</span><small>${bytes(entry.size)}</small></button>`).join('')}</div></div>
         <div class="if-inspect"><span class="if-tag">${clean(f.kind)}</span><h3>${privacy()?'Selected file':clean(f.path)}</h3><small>SHA-256</small><code>${f.hash}</code><div class="if-buttons">
-          ${f.kind==='GTA VI'?btn('edit','Edit in GTA VI','flame','hot'):f.kind==='Encrypted image'?btn('decfile','Decrypt','lock-open','hot'):''}
+          ${f.kind==='GTA VI'||f.kind==='GTA VI (ASAV)'?btn('edit','Edit in GTA VI','flame','hot'):f.kind==='Encrypted image'?btn('decfile','Decrypt','lock-open','hot'):''}
           ${f.size?btn('bytes','Inspect bytes','file-code-2'):''}${btn('replace','Replace in copy','refresh-cw')}${btn('exportfile','Export file','arrow-down-to-line')}</div>
-        <p>${f.kind==='GTA VI'?'Apply your edits in Studio and choose Save to vault to keep the rest of the folder intact.':f.kind==='Encrypted image'?'Decrypt creates a workspace in Save library. Your encrypted copy stays here.':'Unknown formats stay intact. Encryption requires the complete supported save structure.'}</p>
+        <p>${f.kind==='GTA VI'?'Apply your edits in Studio and choose Save to vault to keep the rest of the folder intact.':f.kind==='GTA VI (ASAV)'?'PS5 PFS-decrypted GTA VI save (inner ASAV container). Opens directly in Studio when your GTA VI ASAV keys are loaded, or use GarlicSaves to unpack to JSAV.':f.kind==='Encrypted image'?'Decrypt creates a workspace in Save library. Your encrypted copy stays here.':'Unknown formats stay intact. Encryption requires the complete supported save structure.'}</p>
         </div></div>
        <div class="if-buttons if-bottom">${btn('export','Export ZIP','file-archive','hot') }${d.encrypted?btn('return','Prepare return','monitor-up'):btn('encfolder','Prepare encryption','lock-keyhole') }${ib('remove','Remove this copy','trash-2')}</div></div>`;
     }

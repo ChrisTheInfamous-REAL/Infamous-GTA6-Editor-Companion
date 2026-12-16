@@ -96,7 +96,7 @@ module.exports=function setup(win){
       let file;
       if(id){
         const d=await vault({action:'info',id});
-        if(d.files[index]?.kind!=='GTA VI')throw Error('Choose a decrypted GTA VI JSAV slot first.');
+        if(!['GTA VI','GTA VI (ASAV)'].includes(d.files[index]?.kind))throw Error('Choose a decrypted GTA VI (JSAV or ASAV) slot first.');
         file=await vault({action:'path',id,index});
       }
       const token=randomBytes(32).toString('hex');
