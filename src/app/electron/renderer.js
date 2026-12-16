@@ -1958,7 +1958,7 @@ async function startInterface() {
   }
   try { await window.saveTransfer.appearanceReady?.(); }
   catch (error) { appendLog(`[startup] ${error.message}`); }
-
+  setTimeout(() => { void checkForUpdatesOnStartup(); }, 1800);
 }
 void startInterface();
 

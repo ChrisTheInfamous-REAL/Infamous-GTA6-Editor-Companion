@@ -14,14 +14,14 @@ const links=[
  ['Workspace'],['home','Overview','layout-dashboard'],['vault','Save vault','archive'],
  ['Games'],['vi','GTA VI Studio','car-front'],['v','GTA V','car'],
  ['PS5 transfer'],['console','My console','gamepad-2'],['download','Pull saves','arrow-down-to-line'],['upload','Return saves','arrow-up-from-line'],['library','Save library','library-big'],['cryptoTools','Save tools','key-round'],['history','Activity','history'],
- ['Preferences'],['settings','Settings','settings'],['help','Help & support','circle-question-mark']
+ ['Preferences'],['settings','Settings','settings'],['checkUpdates','Check for updates','arrow-down-to-line'],['help','Help & support','circle-question-mark']
 ];
 const actions=[...links.filter(x=>x.length>1),['files','Open a file or ZIP','file-up'],['folder','Import a folder','folder-open'],['auth','Authorize GarlicSaves','user-round'],['decrypt','Decrypt an encrypted save','lock-open'],['encrypt','Encrypt an edited folder or ZIP','lock-keyhole'],['resign','Resign a save to your account','fingerprint'],['launch','GTA VI editor • garage • wardrobe • money • 3D • map • NPC','flame'],['about','About & licenses','shield-check']];
 const label=k=>actions.find(x=>x[0]===k)?.[1]||'Overview';
 let active='home',rows=[],detail=null,selected=0,paused=localStorage.getItem('infMotion')==='off'||(!localStorage.getItem('infMotion')&&matchMedia('(prefers-reduced-motion: reduce)').matches),busy=false;
 side.innerHTML=`<button type="button" class="if-logo" data-do="home"><img alt="" src="infamous/skull.png"><span>Infamous<small>GTA6 EDITOR</small></span></button>
 <nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}">${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
-doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.0</span></button>`);
+doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.1</span></button>`);
 bar.innerHTML=`<div class="if-crumb"><span id="if-title">Overview</span><span id="if-busy" role="status" hidden>Working…</span></div>
 <button data-do="search" class="if-search" type="button">${ic('search')}Search tools and saves<kbd>Ctrl K</kbd></button>
 <div class="if-navright"><span id="if-live"><i></i>Local mode</span>${ib('motion','Pause motion','pause')}${btn('auth','Connect GarlicSaves','fingerprint','if-login')}</div>`;
@@ -202,6 +202,7 @@ function leave(k){
 }
 window.infNav={leave,syncPipeline,setSettingsTab,openFixer};
 function go(k){
+  if(k==='checkUpdates'){go('settings');setSettingsTab('general');requestAnimationFrame(()=>{$('updateCheckBtn')?.scrollIntoView({block:'center'});$('updateCheckBtn')?.click()});return}
   if(['home','vi','v','vault','cryptoTools'].includes(k)){open(k);return}
   if(['download','console','upload','library','settings','help','history'].includes(k)){
     doc.querySelector(`.nav-item[data-page="${k}"]`)?.click();

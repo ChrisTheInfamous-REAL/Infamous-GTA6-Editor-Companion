@@ -13,7 +13,7 @@ body.if-five{--accent:#bf86ff;--light:#dbafff;--glow:155 54 255;--border-focus:#
 body .sidebar{width:clamp(202px,16.65vw,254px);position:relative;overflow:auto;z-index:2;background:linear-gradient(160deg,#140f10,#0e0c0d 40%,#0e0c0e);border-color:var(--line)}
 .sidebar>.brand,.sidebar>.nav,.sidebar>#sidebarSkinPanel,.sidebar>#cmpUserPanel,.sidebar #appVersion,.sidebar .skin-sidebar,.sidebar .cmp-only,
 body[data-hub] .sidebar .sidebar-footer,body[data-hub] .main>:not(#infhub,#infbar),body:not([data-hub]) #infhub,
-#settingsPage label:has(#useRemoteOracle),#settingsPage label:has(#serverUrl),#settingsPage label:has(#oracleHost),#settingsPage .jb-firmware-setting,#jbFirmwareHint,#localOracleHint,#firewallHelperBtn,#networkProperties,#updateCheckBtn,#updateOpenBtn,.card:has(#updateCheckBtn),#supportCard{display:none!important}
+#settingsPage label:has(#useRemoteOracle),#settingsPage label:has(#serverUrl),#settingsPage label:has(#oracleHost),#settingsPage .jb-firmware-setting,#jbFirmwareHint,#localOracleHint,#firewallHelperBtn,#networkProperties,#supportCard{display:none!important}
 #infside{flex:1}
 :is(#infside,#infbar,#infhub,#if-dialog) button,.if-about{color:inherit;font:inherit;font-weight:650;display:flex;align-items:center;gap:10px;background:none;justify-content:flex-start;border:0;padding:0;border-radius:0;transition:background .18s,color .18s,border-color .2s,box-shadow .25s,transform .22s;cursor:pointer}
 :is(#infside,#infbar,#infhub,#if-dialog) svg,.if-about svg{display:block;width:18px;height:18px;flex:none}
