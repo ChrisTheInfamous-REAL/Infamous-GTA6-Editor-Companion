@@ -5390,8 +5390,9 @@
   const Q3 = window.SGQuality3D || null;
   try { Q3?.recover(); } catch { /* storage off */ }
   const m3dQuality = () => (Q3 ? Q3.current() : 'web');
-  const m3dTier = t => (t ? (m3dQuality() === 'hd' && t.hd) || t.web : null);
-  const M3D_QS = [['simple', 'Simple'], ['web', 'Normal'], ['hd', 'High']];
+  const m3dIsHd = (q = m3dQuality()) => q === 'hd' || q === 'hdplus';
+  const m3dTier = t => (t ? (m3dIsHd() && t.hd) || t.web : null);
+  const M3D_QS = [['simple', 'Simple'], ['web', 'Normal'], ['hd', 'High'], ['hdplus', 'Highest (HD+)']];
   // the 3D quality menu, the same beside every 3D view and in Help. Never disabled: a quality can be picked while a
   // view loads, which stops that load and starts the new one (#172: the Mod shop's menu was disabled while High loaded)
   const m3dQualitySel = (cls = 'm3d-opt', attr = 'data-m3q') => `<label class="${cls}"><span>3D quality</span> <select ${attr}>${M3D_QS.map(([v, l]) => `<option value="${v}"${m3dQuality() === v ? ' selected' : ''}>${esc(T(l))}</option>`).join('')}</select></label>`;
@@ -5787,7 +5788,7 @@
   }
   const w3dReady = who => !!w3dChar(who) && W3.failed !== 'webgl' && W3.failed !== 'module';
   // the game's whole look for an outfit (high detail only: on Light the outfit is put together from its pieces)
-  const w3dLook = (who, id) => (id && m3dQuality() === 'hd' && S.models3d?.manifest?.looks?.[who]?.[id]) || null;
+  const w3dLook = (who, id) => (id && m3dIsHd() && S.models3d?.manifest?.looks?.[who]?.[id]) || null;
   // the status line's words (the page's translation turns the number into {0})
   const w3dMissingText = n => n === 1 ? '1 piece has no 3D model: it’s marked in the list.' : `${nf.format(n)} pieces have no 3D model: they’re marked in the list.`;
   // a garment row's 3D control: highlight it in the view, or say it has no model
@@ -11961,6 +11962,16 @@
       <span class="ga-up-bar-acts">${missing ? `<button type="button" class="btn small" data-act="ga-up-all">${ic('plus')}Upgrade all parked cars</button>` : ''}
       ${staged ? `<button type="button" class="btn small quiet" data-act="ga-up-clear">${ic('restore')}Undo upgrades</button>` : ''}</span></div>`;
   }
+  function gaUntrackBar(file) {
+    const G = S.garage[file], g = gaDraft(file);
+    const tracked = (G?.vehicles || []).filter(v => v.trackerEdit && v.trackerKind && v.key && !g.remove[v.key] && !g.replace[v.key]);
+    if (!tracked.length) return '';
+    const staged = tracked.filter(v => g.untrack[v.key]).length;
+    const left = tracked.length - staged;
+    return `<div class="ga-up-bar"><span class="ga-up-bar-txt">${ic('restore')}<span><b>${esc(tracked.length === 1 ? '1 vehicle' : `${nf.format(tracked.length)} vehicles`)}</b> still ${tracked.length === 1 ? 'carries' : 'carry'} a tracker.</span></span>
+      <span class="ga-up-bar-acts">${left ? `<button type="button" class="btn small primary" data-act="ga-untrack-all">${ic('restore')}Remove all trackers</button>` : ''}
+      ${staged ? `<button type="button" class="btn small quiet" data-act="ga-untrack-none">${ic('restore')}Keep all trackers</button>` : ''}</span></div>`;
+  }
   function gaBatchPlateBar(file) {
     const G = S.garage[file], g = gaDraft(file);
     const editable = (G?.vehicles || []).filter(v => v.plateEdit && v.key);
@@ -12151,6 +12162,7 @@
         <ul class="ga3-gpick ga-loc-pills" aria-labelledby="ga3-gpick-h">${cards}</ul>
       </div>
       <h4 class="ga3-h" id="ga3-cars-h"><span class="ga3-h-n" aria-hidden="true">2</span>Pick a car, or a free spot</h4>
+      ${gaUntrackBar(s.file)}
       ${gaBatchPlateBar(s.file)}
       <div id="ga-mine-body">${gaMineBody(s, plan)}</div>
     </div>`;
@@ -13362,7 +13374,7 @@
       done = await m3dGuard('police', GP.viewer.quality);
       if (ctl.signal.aborted) return;
       const progress = (got, total) => { GP.msg = total ? `Loading the 3D model: ${M3D_MB(got)} of ${M3D_MB(total)} MB` : `Loading the 3D model: ${M3D_MB(got)} MB`; const m = main.querySelector('.gp-msg'); if (m) m.textContent = GP.msg; };
-      const liv = S.ga.pol.livery?.[look.id], tier = q === 'hd' ? 'hd' : 'web';
+      const liv = S.ga.pol.livery?.[look.id], tier = m3dIsHd(q) ? 'hd' : 'web';
       if (src.gv) await GP.viewer.loadAssembly(G3D_MOD_SYNC.assemble(src.gv, src.cfg, tier, {mods: liv ? {[LIVERY_SLOT]: liv} : {}}), {signal: ctl.signal, onProgress: progress, keepView: GP.key.startsWith(look.id + '|')});
       else await GP.viewer.loadVehicle(src.one, {wheels: src.wheels, isSix: src.from === 'six', garage: src.from === 'six' ? sixGarageSpec() : undefined, signal: ctl.signal, onProgress: progress});
       if (ctl.signal.aborted) return;
@@ -13760,18 +13772,26 @@
         for (const x of ok) { (bySlot[x.slot] ||= []).push(x); if (x.name) GE_PS.names[x.part] = x.name; }
         list = Object.entries(bySlot).map(([sl, xs]) => `<div class="ge-ps-slot"><h5 class="ga3-pgroup-h">${esc(labelOf(sl))}</h5><ul class="ge-ps-list">${xs.map(row).join('')}</ul></div>`).join('')
           || `<p class="ge-fine">${esc(T('None of its parts go in this car’s slots.'))}</p>`;
-        if (no.length) list += `<details class="ge-ps-no"><summary>${esc(T(`${no.length} of its parts can’t be fitted: this car has no such slot`))}</summary><ul class="ge-ps-list">${no.map(x => `<li class="ge-ps-part"><span class="ge-ps-nm">${esc(T(x.slot in gmLabels() ? gmLabels()[x.slot] : x.slot))}</span>${x.name ? ` <span data-no-i18n>${esc(x.name)}</span>` : ''}<span class="ga-flag ge-ps-g is-unsupported">${esc(T(GE_PS_GRADE.unsupported))}</span></li>`).join('')}</ul></details>`;
+        const forceOn = !!E.psForce;
+        const forceBar = no.length ? `<div class="row" style="margin:6px 0 8px"><button type="button" class="btn small${forceOn ? ' primary' : ' quiet'}" data-act="ge-ps-force" aria-pressed="${forceOn}">${ic('wrench')}${forceOn ? 'Force fit: ON (all slots unlocked)' : 'Force fit unsupported parts'}</button></div>` : '';
+        if (no.length) list += `${forceBar}<details class="ge-ps-no"${forceOn ? ' open' : ''}><summary>${esc(T(`${no.length} of its parts can’t be fitted normally: this car has no matching slot`))}</summary><ul class="ge-ps-list">${no.map(x => {
+          const on = mine[x.slot]?.part === x.part;
+          return `<li class="ge-ps-part${on ? ' is-on' : ''}"><span class="ge-ps-nm">${esc(T(x.slot in gmLabels() ? gmLabels()[x.slot] : x.slot))}</span>${x.name ? ` <span data-no-i18n>${esc(x.name)}</span>` : ''}<span class="ga-flag ge-ps-g is-unsupported">${esc(T(GE_PS_GRADE.unsupported))}</span>${forceOn ? `<button type="button" class="btn small${on ? ' primary' : ''}" data-act="ge-ps-fit" data-slot="${esc(x.slot)}" data-part="${esc(x.part)}" data-from="${esc(donor)}" aria-pressed="${on}">${on ? 'Fitted (Forced)' : 'Force fit'}</button>` : ''}</li>`;
+        }).join('')}</ul></details>`;
       }
     }
     return sec(`${legend}${tryNote}${picked}${sel}${list}`);
   }
   // the editor's slot labels (garagemods SLOTS) by suffix, from the save's catalogue
   const gmLabels = () => { const s = slotOf(S.slot), out = {}; for (const x of (s && S.garage[s.file]?.mods?.slots) || []) out[x.slot] = x.label; return out; };
-  // the mods to show, as the 3D assets key them ({slot hash: part}): the car's record, then the picks; null = stock
+  // the mods to show, as the 3D assets key them ({slot hash: part | null}): the car's record, then the picks; explicit null = stock/removed
   function geView(file, car, slots) {
     const out = {}, cur = car.kind === 'car' ? car.v.mods?.slots || {} : {};
     for (const [k, x] of Object.entries(cur)) if (x?.part) out[joaat(k)] = x.part;
-    for (const [k, p] of Object.entries(gePicks(file, car))) { const h = /^[0-9a-f]{8}$/.test(k) ? k : joaat(k); if (p) out[h] = p; else delete out[h]; }
+    for (const [k, p] of Object.entries(gePicks(file, car))) {
+      const h = /^[0-9a-f]{8}$/.test(k) ? k : joaat(k);
+      out[h] = p || null;
+    }
     return out;
   }
   function geSource(car) {
@@ -13852,10 +13872,12 @@
     ]],
   ];
   const GE_STANCE_PRESETS = [
-    ['Stock', {spacing_all: 0, spacing_front: 0, spacing_rear: 0}],
+    ['Stock', {spacing_all: 0, spacing_front: 0, spacing_rear: 0, width_all: 0, camber_all: 0, camber_front: 0, camber_rear: 0}],
     ['Flush (+2)', {spacing_all: 2, spacing_front: 0, spacing_rear: 0}],
-    ['Wide (+5)', {spacing_all: 5, spacing_front: 0, spacing_rear: 0}],
-    ['Track (+8)', {spacing_all: 8, spacing_front: 0, spacing_rear: 0}],
+    ['Street Grip', {spacing_all: 3, width_all: 2, camber_front: -1, camber_rear: -1, suspension_all: -3}],
+    ['Drift Spec', {spacing_all: 5, width_all: 1, camber_front: -4, camber_rear: -2, suspension_all: -5}],
+    ['Drag Launch', {spacing_front: -1, spacing_rear: 6, width_rear: 4, size_rear: 3, suspension_front: 2, suspension_rear: -2}],
+    ['Track (+8)', {spacing_all: 8, width_all: 3, camber_all: -2, suspension_all: -4}],
     ['Max (+10)', {spacing_all: 10, spacing_front: 0, spacing_rear: 0}],
     ['Staggered', {spacing_all: 0, spacing_front: 4, spacing_rear: 10}],
   ];
@@ -13863,9 +13885,10 @@
     ['Slammed (-8)', {suspension_all: -8, suspension_front: 0, suspension_rear: 0}],
     ['Lowered (-4)', {suspension_all: -4, suspension_front: 0, suspension_rear: 0}],
     ['Factory (0)', {suspension_all: 0, suspension_front: 0, suspension_rear: 0}],
+    ['Drag Rake', {suspension_all: 0, suspension_front: 3, suspension_rear: -3}],
     ['Lifted (+6)', {suspension_all: 6, suspension_front: 0, suspension_rear: 0}],
-    ['Off-Road (+12)', {suspension_all: 12, suspension_front: 0, suspension_rear: 0}],
-    ['Monster (+20)', {suspension_all: 20, suspension_front: 0, suspension_rear: 0}],
+    ['Off-Road (+12)', {suspension_all: 12, spacing_all: 4, size_all: 4}],
+    ['Monster (+20)', {suspension_all: 20, spacing_all: 6, size_all: 6}],
   ];
   const GE_STANCE_FALLBACK = [
     {key: 'spacing_all', group: 'spacing', axle: 'all', label: 'Wheel spacing (all 4)', min: -5, max: 12, seenMin: -2, seenMax: 10, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_'},
@@ -14477,13 +14500,14 @@
     const slots = geSlots(s.file, car.model) || [];
     const view = geView(s.file, car, slots), foreign = geForeign(s.file, car);
     const q = m3dQuality(), key = `${car.id}|${src.cfg}:${JSON.stringify(view)}:${JSON.stringify(foreign)}|${q}`;
-    if (key === GE.key || key === GE.fail || GE.busy) return;   // a failed load waits for Load or another car: no retry loop
+    if (key === GE.key || key === GE.fail) return;   // a failed load waits for Load or another car: no retry loop
+    if (GE.busy && key === GE.loadingKey) return;
     geLoad(car, src, view, key, q, foreign);
   }
   async function geLoad(car, src, view, key, q, foreign = {}) {
     GE.ctl?.abort();
     const ctl = GE.ctl = new AbortController(), same = GE.key.split('|')[0] === car.id;
-    GE.busy = true; GE.err = false; GE.msg = 'Loading the 3D model…';
+    GE.busy = true; GE.loadingKey = key; GE.err = false; GE.msg = 'Loading the 3D model…';
     geRefresh();
     let done = () => {}, drawn = false;
     try {
@@ -14501,14 +14525,17 @@
       done = await m3dGuard('mod-shop', GE.viewer.quality);
       if (ctl.signal.aborted) return;
       const progress = (got, total) => { GE.msg = total ? `Loading the 3D model: ${M3D_MB(got)} of ${M3D_MB(total)} MB` : `Loading the 3D model: ${M3D_MB(got)} MB`; const m = main.querySelector('.ge-msg'); if (m) m.textContent = GE.msg; };
-      if (src.gv) await GE.viewer.loadAssembly(geAsm(src, view, foreign, q === 'hd' ? 'hd' : 'web'), {signal: ctl.signal, onProgress: progress, keepView: same});
-      else {
-        const s0 = slotOf(S.slot);
+      const s0 = slotOf(S.slot);
+      const curStance = s0 ? geCurrentStance(s0.file, car) : null;
+      if (src.gv) {
+        await GE.viewer.loadAssembly(geAsm(src, view, foreign, m3dIsHd(q) ? 'hd' : 'web'), {signal: ctl.signal, onProgress: progress, keepView: same});
+        if (curStance) GE.viewer.setStance(curStance, true);
+      } else {
         const {rimOverride, tuningParts} = src.from === 'six' ? sixResolveMods(view) : {rimOverride: '', tuningParts: []};
         await GE.viewer.loadVehicle(src.one, {
           wheels: src.wheels, rimOverride, tuningParts, stockStem: src.stockStem || '',
           isSix: src.from === 'six', keepView: same,
-          stance: s0 ? geCurrentStance(s0.file, car) : null,
+          stance: curStance,
           garage: src.from === 'six' ? sixGarageSpec() : undefined,
           signal: ctl.signal, onProgress: progress,
         });
@@ -14527,7 +14554,7 @@
       if (e?.code === 'webgl' || e?.code === 'module') geDrop();
     } finally {
       if (!drawn) done();
-      if (GE.ctl === ctl) { GE.busy = false; GE.ctl = null; }
+      if (GE.ctl === ctl) { GE.busy = false; GE.loadingKey = ''; GE.ctl = null; }
     }
     geRefresh();
   }
@@ -14589,9 +14616,23 @@
     if (a === 'ge-load') { E.want = true; GE.fail = ''; geMount(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
     if (a === 'ge-open') { if (b.dataset.car) E.sel = b.dataset.car; E.slot = ''; E.optQ = ''; E.want = true; S.ga.sub = 'studio'; gaRender(); ($('.vc-studio') || $('#ga-tab-studio'))?.scrollIntoView({block: 'start', behavior: motionOK() ? 'smooth' : 'auto'}); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
     if (a === 'ge-car') { E.sel = b.dataset.car; E.slot = ''; E.optQ = ''; E.want = E.want || gpAuto(); gaRender(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
-    if (a === 'ge-rail') { E.rail = b.dataset.rail || 'more'; E.slot = ''; E.optQ = ''; geRefresh(); return; }
-    if (a === 'ge-drill') { E.slot = b.dataset.drill || ''; E.optQ = ''; geRefresh(); return; }
-    if (a === 'ge-drill-back') { E.slot = ''; E.optQ = ''; geRefresh(); return; }
+    const geZoneFor = (railKey, slotKey = '') => {
+      if (slotKey) {
+        if (['bumper_f', 'grille', 'splitter', 'bonnet', 'bonnet_catches', 'light_tint_front', 'respray_ext_bumper_f', 'respray_ext_bonnet'].includes(slotKey)) return 'front';
+        if (['bumper_r', 'diffuser', 'spoiler', 'exhaust', 'exhaust_vfx', 'plate_front_rear', 'plate_base', 'plate_position', 'respray_ext_bumper_r', 'respray_ext_spoiler_body', 'respray_eng_exh_tips'].includes(slotKey)) return 'rear';
+        if (['rims', 'tyres', 'wheel_rim_size', 'respray_wheel_brake_caliper', '__suspension'].includes(slotKey)) return 'wheels';
+        if (['livery', 'skirts', 'mirrors', 'wing_l', 'wing_r', 'body_kit', 'respray_ext_mirrors'].includes(slotKey)) return 'side';
+        if (['roof', 'roof_attachments', 'aerials', 'respray_ext_roof', 'respray_int_stitching'].includes(slotKey)) return 'top';
+      }
+      if (railKey === 'wheels') return 'wheels';
+      if (railKey === 'lights') return 'front';
+      if (railKey === 'plate') return 'rear';
+      if (railKey === 'interior') return 'top';
+      return 'overview';
+    };
+    if (a === 'ge-rail') { E.rail = b.dataset.rail || 'more'; E.slot = ''; E.optQ = ''; v?.focusZone?.(geZoneFor(E.rail)); geRefresh(); return; }
+    if (a === 'ge-drill') { E.slot = b.dataset.drill || ''; E.optQ = ''; v?.focusZone?.(geZoneFor(E.rail, E.slot)); geRefresh(); return; }
+    if (a === 'ge-drill-back') { E.slot = ''; E.optQ = ''; v?.focusZone?.(geZoneFor(E.rail)); geRefresh(); return; }
     if (a === 'ge-paint-mode') { E.paintMode = b.dataset.mode || 'primary'; geRefresh(); return; }
     if (a === 'ge-light-toggle') { E.lightMode = E.lightMode === 'room' ? 'studio' : 'room'; v?.setLights?.(E.lightMode); geRefresh(); return; }
     if (a === 'ge-dock-scroll') { const tr = $('#ge-dock-track'); if (tr) tr.scrollBy({left: (+b.dataset.dir || 1) * 260, behavior: motionOK() ? 'smooth' : 'auto'}); return; }
@@ -14650,6 +14691,7 @@
       gaTidy(s.file); GE.viewer?.setStance?.(car ? geCurrentStance(s.file, car) : null); gaRender(); return;
     }
     if (a === 'ge-ps-open') { (E.ps ||= {})[E.sel] = true; geRefresh(); $('#ge-ps-donor')?.focus({preventScroll: true}); return; }
+    if (a === 'ge-ps-force') { E.psForce = !E.psForce; geRefresh(); return; }
     if (a === 'ge-ps-fit' || a === 'ge-ps-off') {         // a part from another car on (or off) the car (PARTS FROM OTHER CARS)
       const car = geCar(), g = s && gaDraft(s.file), sl = b.dataset.slot;
       if (!car || !g || !/^[a-z0-9_]{1,40}$/.test(sl || '')) return;
@@ -21835,6 +21877,17 @@
         if (g.untag[k]) delete g.untag[k]; else g.untag[k] = true;
         gaTidy(s.file); gaRender();
         $(`[data-act="ga-untag"][data-key="${CSS.escape(k)}"]`)?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'ga-untrack-all' || a === 'ga-untrack-none') {
+        const g = gaDraft(s.file), G = S.garage[s.file];
+        if (a === 'ga-untrack-none') g.untrack = {};
+        else {
+          for (const v of (G?.vehicles || [])) {
+            if (v.trackerEdit && v.trackerKind && v.key && !g.remove[v.key] && !g.replace[v.key]) g.untrack[v.key] = true;
+          }
+        }
+        gaTidy(s.file); gaRender();
         return;
       }
       if (a === 'ga-untrack') {                 // take out (or keep) one parked car's tracker

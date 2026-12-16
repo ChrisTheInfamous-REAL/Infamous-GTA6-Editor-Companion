@@ -299,7 +299,7 @@ export class Viewer {
     renderer.domElement.tabIndex = -1;
     host.append(renderer.domElement);
     this.renderer = renderer;
-    this.anisotropy = this.quality === 'simple' ? 1 : Math.min(renderer.capabilities.getMaxAnisotropy?.() || 1, this.quality === 'hd' ? 8 : 4);
+    this.anisotropy = this.quality === 'simple' ? 1 : Math.min(renderer.capabilities.getMaxAnisotropy?.() || 1, this.quality === 'hdplus' ? 16 : this.quality === 'hd' ? 8 : 4);
     this.scene = new THREE.Scene();
     // image-based light: three.js's room, made here (no picture downloaded), prefiltered once per viewer
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -474,7 +474,30 @@ export class Viewer {
     this.root.add(obj);
     this.base = {root: obj, bones, rest, pose: null};
     if (!defer) this.frame();
+    this.startIdle();
     return obj;
+  }
+  // Subtle natural breathing & idle sway for Lucia/Jason in the 3D Wardrobe
+  startIdle() {
+    this.stopIdle();
+    if (!this.base || this.quality === 'simple') return;
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t0 = performance.now();
+    const step = (now) => {
+      if (!this.renderer || this.disposing || !this.base?.root || this.lost) { this._idleRaf = 0; return; }
+      const sec = (now - t0) * 0.001;
+      const breath = Math.sin(sec * 1.65);
+      const sway = Math.sin(sec * 0.65);
+      this.base.root.position.y = breath * 0.0045;
+      this.base.root.rotation.y = sway * 0.018;
+      this.render();
+      this._idleRaf = requestAnimationFrame(step);
+    };
+    this._idleRaf = requestAnimationFrame(step);
+  }
+  stopIdle() {
+    if (this._idleRaf) { cancelAnimationFrame(this._idleRaf); this._idleRaf = 0; }
+    if (this.base?.root) { this.base.root.position.y = 0; this.base.root.rotation.y = 0; }
   }
   hideBase(test) {
     if (!this.base) return 0;
@@ -1070,6 +1093,8 @@ export class Viewer {
   }
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.stopIdle?.();
+    if (this._focusAnim) { cancelAnimationFrame(this._focusAnim); this._focusAnim = 0; }
     this.bdDispose();
     this.ro?.disconnect();
     this.controls?.dispose();
@@ -1311,13 +1336,17 @@ export class Showroom extends Viewer {
   get phone() { return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; }
   // 'simple' keeps a view made on Simple as it is (its smoothing is set when it is made: the page makes a new one)
   setQuality(q) {
-    this.quality = q === 'hd' ? 'hd' : q === 'simple' || (this.software && !Q3()?.picked()) ? 'simple' : 'web';
+    this.quality = q === 'hdplus' ? 'hdplus' : q === 'hd' ? 'hd' : q === 'simple' || (this.software && !Q3()?.picked()) ? 'simple' : 'web';
+    const isHd = this.quality === 'hd' || this.quality === 'hdplus';
     if (this.lost) return;
-    this.renderer.setPixelRatio(this.quality === 'simple' ? 1 : Math.min(window.devicePixelRatio || 1, this.quality === 'hd' && !this.phone ? 2 : 1.5));
-    this.renderer.shadowMap.enabled = this.quality === 'hd';
+    const maxDpr = this.quality === 'hdplus' ? 2.5 : this.quality === 'hd' ? 2 : 1.5;
+    this.anisotropy = this.quality === 'simple' ? 1 : Math.min(this.renderer.capabilities.getMaxAnisotropy?.() || 1, this.quality === 'hdplus' ? 16 : this.quality === 'hd' ? 8 : 4);
+    this.renderer.setPixelRatio(this.quality === 'simple' ? 1 : Math.min(window.devicePixelRatio || 1, !this.phone ? maxDpr : 1.5));
+    this.renderer.shadowMap.enabled = isHd;
     if (this.key) {
-      this.key.castShadow = this.quality === 'hd';
-      this.key.shadow.mapSize.set(2048, 2048);
+      this.key.castShadow = isHd;
+      const sm = this.quality === 'hdplus' ? 4096 : 2048;
+      this.key.shadow.mapSize.set(sm, sm);
       this.key.shadow.bias = -0.0003;
       this.key.shadow.radius = 6;
     }
@@ -1333,7 +1362,8 @@ export class Showroom extends Viewer {
   }
   // anisotropic filtering on the high-detail setting on a desktop (textures seen at a slant, the side of a car, stay sharp)
   filter(root) {
-    const a = this.quality === 'hd' && !this.phone ? this.anisotropy : 1;
+    const isHd = this.quality === 'hd' || this.quality === 'hdplus';
+    const a = isHd && !this.phone ? this.anisotropy : 1;
     root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const v of Object.values(m)) if (v?.isTexture && v.anisotropy !== a) { v.anisotropy = a; v.needsUpdate = true; } });
   }
 
@@ -1359,19 +1389,56 @@ export class Showroom extends Viewer {
     catch (e) { for (const o of objs) if (o) disposeTree(o); throw e; }
     const car = new THREE.Group();
     car.name = 'vehicle';
-    objs.forEach((o, i) => { o.userData.sgSiren = !!files[i].siren; o.userData.sgRole = files[i].role || (i ? 'part' : 'body');
-      o.userData.sgForeign = !!files[i].foreign; o.userData.sgRef = !!files[i].ref; car.add(o); });
+    const bodyWrap = new THREE.Group();
+    bodyWrap.name = 'asm_body_wrap';
+    bodyWrap.userData.sgRole = 'body';
+    const wheelNodes = [];
+    objs.forEach((o, i) => {
+      const role = files[i].role || (i ? 'part' : 'body');
+      o.userData.sgSiren = !!files[i].siren;
+      o.userData.sgRole = role;
+      o.userData.sgForeign = !!files[i].foreign;
+      o.userData.sgRef = !!files[i].ref;
+      if (role === 'wheel' && !files[i].ref) {
+        wheelNodes.push(o);
+        car.add(o);
+      } else {
+        bodyWrap.add(o);
+      }
+    });
+    car.add(bodyWrap);
     // body geometry this configuration leaves out (three.js names a node without [ ] . : /)
     const hide = new Set(hidden.map(n => THREE.PropertyBinding.sanitizeNodeName(String(n))));
     if (hide.size) car.traverse(o => { if (hide.has(o.name) && !isForeign(o)) o.visible = false; });
     fitForeign(car);
     for (const o of unattached(car)) if (!o.userData.sgForeign) o.visible = false;
-    for (const o of car.children) if (o.userData.sgRef) o.visible = false;
+    for (const o of bodyWrap.children) if (o.userData.sgRef) o.visible = false;
+    // Wrap each visible assembly wheel in a centered pivot so live Stance sliders (spacing, camber, width, size) work on web3d cars too
+    car.updateMatrixWorld(true);
+    const bodyBox = new THREE.Box3().setFromObject(bodyWrap);
+    const bodyCenterZ = bodyBox.isEmpty() ? 0 : bodyBox.getCenter(new THREE.Vector3()).z;
+    const asmWheels = [];
+    for (const wObj of wheelNodes) {
+      if (!wObj.visible) continue;
+      const wb = new THREE.Box3().setFromObject(wObj);
+      if (wb.isEmpty()) continue;
+      const wc = wb.getCenter(new THREE.Vector3());
+      const ws = wb.getSize(new THREE.Vector3());
+      const pivot = new THREE.Group();
+      pivot.name = 'asm_wheel_pivot';
+      pivot.userData.sgRole = 'wheel';
+      pivot.position.copy(wc);
+      car.remove(wObj);
+      wObj.position.sub(wc);
+      pivot.add(wObj);
+      car.add(pivot);
+      asmWheels.push({node: pivot, x: wc.x, y: wc.y, z: wc.z, front: wc.z >= bodyCenterZ, radius: Math.max(0.2, ws.y * 0.5)});
+    }
     const view = keepView && this.vehicle ? {t: this.controls.target.clone(), p: this.camera.position.clone(), home: this.home} : null;
     this.setSirens(false);
     this.clear();
     this.root.add(car);
-    this.vehicle = {root: car, paint: ['#paint'], colour: null};
+    this.vehicle = {root: car, bodyWrap, asmWheels, paint: ['#paint'], colour: null};
     this.dress(car);
     this.filter(car);
     if (paint != null) this.setPaint(Array.isArray(paint) ? '#' + new THREE.Color().setRGB(...paint, THREE.LinearSRGBColorSpace).getHexString() : paint, false);
@@ -1519,7 +1586,7 @@ export class Showroom extends Viewer {
     return car;
   }
 
-  // Live wheel spacing, camber, wheel size, and suspension ride-height preview on six.mics.dev vehicles.
+  // Live wheel spacing, camber, wheel size, width, and suspension ride-height preview on BOTH six.mics.dev and web3d assembly vehicles.
   setStance(st = null, draw = true) {
     const car = this.vehicle?.root;
     if (!car) return;
@@ -1528,8 +1595,8 @@ export class Showroom extends Viewer {
     const body = this.vehicle.bodyWrap;
     if (body) {
       const suspAll = num('suspension_all'), suspF = num('suspension_front'), suspR = num('suspension_rear');
-      const lift = THREE.MathUtils.clamp((suspAll + (suspF + suspR) * 0.5) * 0.012, -0.14, 0.28);
-      const rake = THREE.MathUtils.clamp((suspF - suspR) * 0.0045, -0.08, 0.08);
+      const lift = THREE.MathUtils.clamp((suspAll + (suspF + suspR) * 0.5) * 0.016, -0.18, 0.34);
+      const rake = THREE.MathUtils.clamp((suspF - suspR) * 0.006, -0.10, 0.10);
       body.position.y = lift;
       body.rotation.x = rake;
     }
@@ -1543,14 +1610,72 @@ export class Showroom extends Viewer {
         const cb = num('camber_all') + (w.front ? num('camber_front') : num('camber_rear'));
         const sz = num('size_all') + (w.front ? num('size_front') : num('size_rear'));
         const wid = num('width_all') + (w.front ? num('width_front') : num('width_rear'));
-        const sc = THREE.MathUtils.clamp(1 + sz * 0.018, 0.84, 1.24);
-        const wSc = THREE.MathUtils.clamp(1 + wid * 0.04, 0.82, 1.28);
+        const sc = THREE.MathUtils.clamp(1 + sz * 0.022, 0.80, 1.30);
+        const wSc = THREE.MathUtils.clamp(1 + wid * 0.055, 0.78, 1.35);
         wn.scale.set(sc * wSc, sc, sc);
-        wn.position.set(w.x + side * sp * 0.014, w.y + w.s * w.tk * (sc - 1), w.z);
-        wn.rotation.z = -side * cb * 0.022;
+        wn.position.set(w.x + side * sp * 0.018, w.y + w.s * w.tk * (sc - 1), w.z);
+        wn.rotation.z = -side * cb * 0.032;
+      }
+    }
+    const asmW = this.vehicle.asmWheels;
+    if (Array.isArray(asmW) && asmW.length) {
+      for (const w of asmW) {
+        const side = w.x >= 0 ? 1 : -1;
+        const sp = num('spacing_all') + (w.front ? num('spacing_front') : num('spacing_rear'));
+        const cb = num('camber_all') + (w.front ? num('camber_front') : num('camber_rear'));
+        const sz = num('size_all') + (w.front ? num('size_front') : num('size_rear'));
+        const wid = num('width_all') + (w.front ? num('width_front') : num('width_rear'));
+        const sc = THREE.MathUtils.clamp(1 + sz * 0.022, 0.80, 1.30);
+        const wSc = THREE.MathUtils.clamp(1 + wid * 0.055, 0.78, 1.35);
+        w.node.scale.set(sc * wSc, sc, sc);
+        w.node.position.set(w.x + side * sp * 0.018, w.y + w.radius * (sc - 1), w.z);
+        w.node.rotation.z = -side * cb * 0.032;
       }
     }
     if (draw) { this.stage(); this.render(); }
+  }
+
+  // Smoothly focus the 3D Showroom camera on a car zone ('overview', 'wheels', 'front', 'rear', 'side', 'top')
+  focusZone(zone = 'overview') {
+    const car = this.vehicle?.root;
+    if (!car || !this.camera || !this.controls) return;
+    const box = new THREE.Box3().setFromObject(car, true);
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3());
+    const sz = box.getSize(new THREE.Vector3());
+    const rad = Math.max(sz.length() * 0.5, 1.8);
+    // Presets: [dirX, dirY, dirZ, distFactor, targetOffsetX, targetOffsetY, targetOffsetZ]
+    const presets = {
+      overview: [ 0.78, 0.34,  0.76, 1.32, 0, -0.06,  0.00],
+      wheels:   [ 0.96, 0.14,  0.34, 0.96, 0.18, -0.22,  0.10],
+      front:    [ 0.38, 0.24,  0.96, 1.05, 0, -0.08,  0.28],
+      rear:     [-0.42, 0.26, -0.94, 1.05, 0, -0.06, -0.28],
+      side:     [ 1.00, 0.22,  0.06, 1.24, 0, -0.06,  0.00],
+      top:      [ 0.55, 0.88,  0.46, 1.18, 0,  0.12,  0.00],
+    };
+    const p = presets[zone] || presets.overview;
+    const endTgt = new THREE.Vector3(c.x + sz.x * p[4], c.y + sz.y * p[5], c.z + sz.z * p[6]);
+    const dir = new THREE.Vector3(p[0], p[1], p[2]).normalize();
+    const dist = THREE.MathUtils.clamp(rad * p[3], this.controls.minDistance * 1.1, this.controls.maxDistance * 0.9);
+    const endPos = endTgt.clone().addScaledVector(dir, dist);
+    if (this._focusAnim) cancelAnimationFrame(this._focusAnim);
+    if (this.spin) this.setSpin(false);
+    const startPos = this.camera.position.clone(), startTgt = this.controls.target.clone();
+    const t0 = performance.now(), dur = 360;
+    const stopOnDrag = () => { if (this._focusAnim) { cancelAnimationFrame(this._focusAnim); this._focusAnim = 0; } };
+    this.controls.addEventListener('start', stopOnDrag, {once: true});
+    const step = (now) => {
+      if (!this.renderer || this.disposing) { this._focusAnim = 0; return; }
+      const u = Math.min(1, (now - t0) / dur);
+      const ease = 1 - (1 - u) ** 3;
+      this.camera.position.lerpVectors(startPos, endPos, ease);
+      this.controls.target.lerpVectors(startTgt, endTgt, ease);
+      this.controls.update();
+      this.render();
+      if (u < 1) this._focusAnim = requestAnimationFrame(step);
+      else this._focusAnim = 0;
+    };
+    this._focusAnim = requestAnimationFrame(step);
   }
 
   // Real GTA VI 3D garage interior backdrops from six.mics.dev (Euroform, Sky Garage, Paint Shop, Race Garage, Hangar).

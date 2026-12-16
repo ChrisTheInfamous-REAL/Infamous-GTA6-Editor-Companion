@@ -19,7 +19,7 @@
   const KEY = 'sg-3d-quality';          // the player's pick: simple, web or hd
   const WHY = 'sg-3d-quality-why';      // why Simple was set for the player: crash or lost (the note shows until a pick)
   const LOADING = 'sg-3d-loading';      // {q, kind, at} while a Normal or High view loads
-  const LEVELS = ['simple', 'web', 'hd'];
+  const LEVELS = ['simple', 'web', 'hd', 'hdplus'];
   const get = (store, k) => { try { return store ? store.getItem(k) : null; } catch { return null; } };
   const put = (store, k, v) => { try { if (store) store.setItem(k, v); } catch { /* storage off or full: this page only */ } };
   const drop = (store, k) => { try { if (store) store.removeItem(k); } catch { /* storage off */ } };
@@ -42,8 +42,8 @@
   function picked(store = storeOf()) { const p = get(store, KEY); return LEVELS.includes(p) ? p : null; }
   // the quality to use now: the pick, else Simple or Normal by the device. Never High unless picked.
   function current({store = storeOf(), env} = {}) { return picked(store) || (lowEnd(env) ? 'simple' : 'web'); }
-  // the files to load for a quality: the high-detail tier on High only
-  const tier = q => (q === 'hd' ? 'hd' : 'web');
+  // the files to load for a quality: the high-detail tier on High and Highest (HD+)
+  const tier = q => (q === 'hd' || q === 'hdplus' ? 'hd' : 'web');
   // a pick from the 3D quality menu (remembered; the note about an automatic switch goes)
   function choose(q, store = storeOf()) {
     if (!LEVELS.includes(q)) return current({store});

@@ -131,17 +131,21 @@ function piecesOf(v, part) {
   return Object.entries(v.tiers.web.pieces).filter(([, p]) => p.part === part).map(([k]) => k);
 }
 
-// the part in each slot for configuration n with the player's mods on top: {slot: part}; mods {slot: part | null},
-// null (or a part not of that slot) leaving the configuration's own
+// the part in each slot for configuration n with the player's mods on top: {slot: part | null};
+// explicit null clears the configuration's own part (e.g. removing a livery or spoiler back to stock/none)
 export function fitted(v, n, mods = {}) {
   const c = v?.configs?.[String(n)];
   if (!c) return {};
   const out = {...c.slots};
-  for (const [sl, p] of Object.entries(mods || {})) if (HEX.test(sl) && p && v.mods?.[p]?.slot === sl) out[sl] = p;
+  for (const [sl, p] of Object.entries(mods || {})) {
+    if (!HEX.test(sl)) continue;
+    if (p === null) { out[sl] = null; continue; }
+    if (p && (v.mods?.[p]?.slot === sl || (sl === '805d8f10' && v.decals?.[p]))) out[sl] = p;
+  }
   return out;
 }
 
-// what the Showroom loads for configuration n at a tier with the player's mods ({slot: part}): {files: [{src, siren,
+// what the Showroom loads for configuration n at a tier with the player's mods ({slot: part | null}): {files: [{src, siren,
 // role}], hidden, paint, tier, bytes, exact, missing}, or null when the configuration isn't in the manifest. missing:
 // the mod parts picked that have no 3D model in the assets (the car is shown without them). clear (1.55.0): slots
 // whose part comes from another car (foreignFiles): the configuration's own part of each comes off, nothing goes in;
@@ -153,25 +157,39 @@ export function assemble(v, n, tier = 'web', {mods = {}, clear = []} = {}) {
   const now = fitted(v, n, mods), drop = new Set(), add = [], parts = new Set([...c.parts, ...(c.implied || [])]), missing = [];
   let hidden = [...c.hidden];
   const refs = new Set();                                 // wheels taken off: kept hidden, their bones place the new ones
+  const dropSlot = (sl) => {
+    // Drop the configuration's own slot part AND any other part/implied decal belonging to this slot so liveries never stack
+    const doomed = new Set();
+    if (c.slots[sl]) doomed.add(c.slots[sl]);
+    for (const old of parts) {
+      if (v.mods?.[old]?.slot === sl || (sl === '805d8f10' && v.decals?.[old])) doomed.add(old);
+    }
+    for (const old of doomed) {
+      for (const k of piecesOf(v, old)) drop.add(k);
+      parts.delete(old);
+      const h = new Set(v.mods?.[old]?.hides || []);
+      if (h.size) hidden = hidden.filter(x => !h.has(x));
+    }
+  };
   for (const sl of clear) {
     const was = c.slots[sl];
     delete now[sl];
-    if (!HEX.test(sl) || !was) continue;
-    for (const k of piecesOf(v, was)) { drop.add(k); if (['wheel', 'brake'].includes(W.pieces[k]?.role)) refs.add(k); }
-    parts.delete(was);
-    const h = new Set(v.mods[was]?.hides || []); hidden = hidden.filter(x => !h.has(x));
+    if (!HEX.test(sl)) continue;
+    if (was) for (const k of piecesOf(v, was)) if (['wheel', 'brake'].includes(W.pieces[k]?.role)) refs.add(k);
+    dropSlot(sl);
   }
   // implied parts bring their decals: their models are in the configuration's own export already (SixNG fits a
   // configuration's part groups), so no piece is added for them
   for (const [sl, p] of Object.entries(now)) {
     const was = c.slots[sl];
     if (p === was) continue;
-    if (was) { for (const k of piecesOf(v, was)) drop.add(k); parts.delete(was); const h = new Set(v.mods[was]?.hides || []); hidden = hidden.filter(x => !h.has(x)); }
+    dropSlot(sl);
+    if (p === null) continue;
     parts.add(p);
     const ks = piecesOf(v, p);
     if (!ks.length && !v.decals[p]) missing.push(p);
     add.push(...ks);
-    hidden.push(...(v.mods[p]?.hides || []));
+    hidden.push(...(v.mods?.[p]?.hides || []));
   }
   const changed = drop.size > 0 || add.length > 0 || clear.length > 0;
   const files = [];

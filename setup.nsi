@@ -3,17 +3,17 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 Name "InfamousGTA6 Editor"
 OutFile "release\InfamousGTA6-Editor-Setup-x64.exe"
-BrandingText "InfamousGTA6 Editor 1.0.0  •  Desktop edition"
+BrandingText "InfamousGTA6 Editor 1.0.1  •  Desktop edition"
 InstallDir "$LOCALAPPDATA\Programs\InfamousGTA6 Editor"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.0.1.0"
 VIAddVersionKey "ProductName" "InfamousGTA6 Editor"
 VIAddVersionKey "CompanyName" "Infamous"
 VIAddVersionKey "FileDescription" "InfamousGTA6 Editor Setup"
 VIAddVersionKey "LegalCopyright" "InfamousGTA6 contributors and upstream authors"
-VIAddVersionKey "FileVersion" "1.0.0.0"
-VIAddVersionKey "ProductVersion" "1.0.0"
+VIAddVersionKey "FileVersion" "1.0.1.0"
+VIAddVersionKey "ProductVersion" "1.0.1"
 !define MUI_ICON "src\infamous.ico"
 !define MUI_UNICON "src\infamous.ico"
 !define MUI_ABORTWARNING
@@ -39,7 +39,7 @@ Section "Desktop editor" SEC_MAIN
  CreateShortcut "$DESKTOP\InfamousGTA6 Editor.lnk" "$INSTDIR\InfamousGTA6 Editor.exe"
  CreateShortcut "$SMPROGRAMS\InfamousGTA6 Editor.lnk" "$INSTDIR\InfamousGTA6 Editor.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InfamousGTA6" "DisplayName" "InfamousGTA6 Editor"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InfamousGTA6" "DisplayVersion" "1.0.0"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InfamousGTA6" "DisplayVersion" "1.0.1"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InfamousGTA6" "DisplayIcon" "$INSTDIR\InfamousGTA6 Editor.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InfamousGTA6" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  IfSilent 0 +2

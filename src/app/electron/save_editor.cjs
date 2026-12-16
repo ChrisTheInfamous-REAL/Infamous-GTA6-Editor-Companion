@@ -549,7 +549,29 @@ async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunk
   return uploadId;
 }
 
+async function waitForFreeWorkerSlot({ serverUrl, workerKey, proxyUrl, operation, signal, onStatus }) {
+  const origin = apiOrigin(serverUrl);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    checkCanceled(signal);
+    let stats = null;
+    try {
+      const response = await fetchRemote(`${origin}/api/v1/stats`, {
+        headers: { ...apiHeaders(workerKey), Accept: 'application/json' },
+        signal: AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : signal,
+      }, proxyUrl);
+      if (response.ok) stats = await response.json().catch(() => null);
+    } catch { return; }
+    const online = Number(stats?.workers_online ?? stats?.online_workers ?? 0);
+    const idle = Number(stats?.workers_idle ?? stats?.idle_workers ?? -1);
+    const queued = Number(stats?.queue_depth ?? stats?.queued_jobs ?? 0);
+    if (!(online > 0 && idle === 0 && queued > 0)) return;
+    onStatus?.(`${operation}: GarlicSaves busy (${queued} queued) — waiting briefly for a free worker slot...`);
+    await wait(4000, undefined, { signal });
+  }
+}
+
 async function createRemoteJob(options) {
+  await waitForFreeWorkerSlot(options);
   const chunkSize = options.uploadChunkSize || UPLOAD_CHUNK_SIZE;
   const bodyLimit = options.uploadBodyLimit || MULTIPART_BODY_LIMIT;
   const sizes = options.inputs.map(selected => fs.statSync(selected).size);
