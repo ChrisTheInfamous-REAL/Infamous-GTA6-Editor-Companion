@@ -144,7 +144,7 @@ def _mirror_to_downloads(raw_bytes, inner_name, meta, dl_root):
         out_file = folder / inner_name
         out_file.write_bytes(raw_bytes)
         lines = [
-            'Vice Custom Saved Copy',
+            'InfamousGTA6 Editor Saved Copy',
             'Date: %s' % dt_local.strftime('%Y-%m-%d %H:%M:%S'),
             'Action: %s' % ACTION_LABELS.get(meta['action'], meta['action']),
             'Platform: %s' % PLATFORM_TAGS.get(meta['platform'], meta['platform']),
@@ -158,8 +158,8 @@ def _mirror_to_downloads(raw_bytes, inner_name, meta, dl_root):
             for ch in meta['changes']:
                 lines.append('  - %s' % ch)
         lines.append('')
-        lines.append('Open "%s" in Vice Custom anytime to keep editing or send to PS5 / Xbox.' % inner_name)
-        (folder / 'ViceCustom-Info.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        lines.append('Open "%s" in InfamousGTA6 Editor anytime to keep editing or send to PS5 / Xbox.' % inner_name)
+        (folder / 'InfamousGTA6-Info.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
         return str(out_file)
     except OSError:
         return None

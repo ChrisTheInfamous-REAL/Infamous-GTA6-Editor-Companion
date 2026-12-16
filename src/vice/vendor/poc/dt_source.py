@@ -116,7 +116,7 @@ def interactive_console():
 
 
 def configured_host_name():
-    value = os.environ.get("DT_HOST_NAME", "Vice Custom").strip()
+    value = os.environ.get("DT_HOST_NAME", "InfamousGTA6 Editor").strip()
     try:
         encoded = value.encode("ascii")
     except UnicodeEncodeError as exc:

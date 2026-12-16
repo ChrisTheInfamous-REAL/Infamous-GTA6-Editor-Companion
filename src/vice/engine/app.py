@@ -244,7 +244,7 @@ def crypto_failover(op, phase, error, label=''):
     if phase == 'start' and isinstance(refused, DamagedCopy):
         log('Primary backend sent back a damaged copy (%s), so %s is decrypting it' % (refused, service))
     elif phase == 'start' and refused is not None:
-        log("Primary backend sent back a result that failed Vice Custom's check, so %s is doing the %s" % (service, op))
+        log("Primary backend sent back a result that failed InfamousGTA6 Editor's check, so %s is doing the %s" % (service, op))
     elif phase == 'start' and isinstance(error, garlic.QueueBusy):
         log("GarlicSaves hasn't finished this %s yet (%s), so %s is trying it too" % (op, error, service))
     elif phase == 'start':
@@ -280,7 +280,7 @@ def crypto_failover(op, phase, error, label=''):
     elif isinstance(refused, DamagedCopy):
         log('%s sent back a damaged copy too (%s)' % (service, refused))
     elif refused is not None:
-        log("%s's result failed Vice Custom's check too" % service)
+        log("%s's result failed InfamousGTA6 Editor's check too" % service)
     else:
         log("%s couldn't %s it either: %s" % (service, op, str(error)[:200]))
 
@@ -4358,7 +4358,7 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
             continue
         if not searched and SEARCH_LINE.match(low):     # the first search only: the PS5 looks every few seconds
             searched = True
-            log('The PS5 searched for Vice Custom.')
+            log('The PS5 searched for InfamousGTA6 Editor.')
         if 'srch' in low or not line:
             continue
         note = transfer_path_note(line) or data_address_note(line)
@@ -4793,7 +4793,7 @@ The zip holds one slot's folder, {folder}, with a newer version (v{n}) than the
 one you have. With the game closed, copy the 7952987A folder in this zip into the game's data folder (the one that holds
 7952987A), and let it merge with the folders there or replace that slot's folder. The game reads the newest version.
 ''',
-    'whiplash': '''GTA VI story save for Whiplash, made by Vice Custom {version}: {what}.
+    'whiplash': '''GTA VI story save for Whiplash, made by InfamousGTA6 Editor {version}: {what}.
 
 EXPERIMENTAL: NOT TESTED ON WHIPLASH YET.
 
@@ -4805,7 +4805,7 @@ This is your backup of the game's 7952987A folder with that one save changed: {k
 
 A build with VIctory's F1 > IMPORT SAVE can import this zip instead: put it in the Saves folder beside the game.
 ''',
-    'xbox': '''GTA VI story save in the Xbox Series format, made by Vice Custom {version}: {what}.
+    'xbox': '''GTA VI story save in the Xbox Series format, made by InfamousGTA6 Editor {version}: {what}.
 
 EXPERIMENTAL: NOT TESTED ON AN XBOX.
 
@@ -5051,19 +5051,19 @@ def platform_export(body):
             readme = PLATFORM_README['victory-folder'].format(version=VERSION, what=what, folder=folder,
                                                                n=platforms.folder_version(profile, dest))
             data, summary = platforms.slot_folder_zip(asav, dest, jsav, keys, profile, readme)
-            name = 'Vice Custom - %s folder.zip' % dest
+            name = 'InfamousGTA6 Editor - %s folder.zip' % dest
         elif target == 'victory':
-            keeps = ('It keeps your other saves and your VIctory profile as they were in the zip you gave Vice Custom.'
+            keeps = ('It keeps your other saves and your VIctory profile as they were in the zip you gave InfamousGTA6 Editor.'
                      if mode == 'profile' else
                      'It holds only this save: VIctory replaces all your saves with it, and makes a new profile.')
             readme = PLATFORM_README['victory'].format(version=VERSION, what=what, keeps=keeps)
             data, summary = platforms.victory_import(asav, dest, jsav, keys, profile if mode == 'profile' else None, readme)
-            name = 'Vice Custom - %s for VIctory.zip' % dest
+            name = 'InfamousGTA6 Editor - %s for VIctory.zip' % dest
         else:
             readme = PLATFORM_README['whiplash'].format(version=VERSION, what=what,
                                                          keeps='every other save, your profile and storage stay as they were in it.')
             data, summary = platforms.whiplash_backup(asav, dest, jsav, keys, profile, readme)
-            name = 'Vice Custom - %s for Whiplash.zip' % dest
+            name = 'InfamousGTA6 Editor - %s for Whiplash.zip' % dest
         summary.update(title=h.title, header='container' if container is not None else 'template' if template is not None else 'made',
                        unchanged=unchanged and dest == src['slot'], time=h.time, dated=fresh)
     root = platform_dir() / 'exports'
@@ -5376,7 +5376,7 @@ def content_disposition(name):
 
 
 class H(BaseHTTPRequestHandler):
-    server_version = "ViceCustom"
+    server_version = "InfamousGTA6Editor"
 
     def log_message(self, *a):
         pass
@@ -6543,7 +6543,7 @@ def main():
     load_signin()                               # and a config.json holding a sign-in that others could read is made private
     srv = ThreadingHTTPServer((BIND, PORT), H)
     SRV['s'] = srv
-    print('Vice Custom running: ' + url, flush=True)
+    print('InfamousGTA6 Editor running: ' + url, flush=True)
     if DEV_KEY:
         print('Using the worker key in %s (development and tests only).' % garlic.DEV_KEY_ENV, flush=True)
     if os.environ.get('SAVEGARAGE_LIFELINE') == 'stdin':   # a desktop app owns this service: it ends with the app
@@ -6560,7 +6560,7 @@ def main():
         srv.server_close()
         kill_proc()
         cleanup_session_pairings()
-        print('Vice Custom is restarting to install %s' % (UPDATER.public().get('latest') or 'the update'), flush=True)
+        print('InfamousGTA6 Editor is restarting to install %s' % (UPDATER.public().get('latest') or 'the update'), flush=True)
         updater.restart_process(chosen=UPDATER.chosen)
 
 

@@ -1256,7 +1256,7 @@ PLATE_TAG, PLATE_LEN, PLATE_HALF = 7, 8, 3
 PLATE_GAP = PLATE_LEN - 2 * PLATE_HALF
 PLATE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 PLACEHOLDER = b'BOB  RU'
-DONOR_PLATE = 'VIC  CUS'
+DONOR_PLATE = 'INF  666'
 _PLATE_BYTES = re.compile(rb'[A-Z0-9 ]{8}')
 _PLATE_TEXT = re.compile(r'([A-Z0-9]+)(?: +([A-Z0-9]+))?')    # a group, then maybe spaces and a second one
 # the cars whose plate can be changed (_plates' why): parked in a garage spot with the plate in a garage-form record
