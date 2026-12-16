@@ -2117,6 +2117,35 @@ export class Showroom extends Viewer {
     });
     if (draw) this.render();
   }
+  setLampTint(frontHex = null, rearHex = null, draw = true) {
+    if (!this.vehicle) return;
+    const fCol = frontHex ? new THREE.Color(frontHex) : null;
+    const rCol = rearHex ? new THREE.Color(rearHex) : null;
+    const fRx = /headlight|lamp_f|light_f|front_light|hl_|drl/i;
+    const rRx = /taillight|tail_light|lamp_r|light_r|rear_light|brake_light|tl_/i;
+    this.vehicle.root.traverse(o => {
+      if (!o.isMesh) return;
+      const nm = `${o.name || ''} ${o.parent?.name || ''}`;
+      for (const m of [].concat(o.material)) {
+        if (!m || !m.color) continue;
+        const mn = `${nm} ${m.name || ''}`;
+        const isF = fRx.test(mn), isR = rRx.test(mn);
+        if (!isF && !isR) continue;
+        if (!m.userData.infLampBase) m.userData.infLampBase = {color: m.color.clone(), emissive: m.emissive ? m.emissive.clone() : null};
+        const base = m.userData.infLampBase;
+        const tgt = isR ? rCol : fCol;
+        if (tgt) {
+          m.color.copy(base.color).lerp(tgt, 0.72);
+          if (m.emissive && base.emissive) m.emissive.copy(tgt).multiplyScalar(0.35);
+        } else {
+          m.color.copy(base.color);
+          if (m.emissive && base.emissive) m.emissive.copy(base.emissive);
+        }
+        m.needsUpdate = true;
+      }
+    });
+    if (draw) this.render();
+  }
   // the body paint: the materials dress() marked as the primary paint ('#rrggbb' sRGB, null for the file's own).
   // On GTA VI Explorer six_vpart meshes, paint lives in COLOR_0 while neutral grey (17, 17, 18) marks matte trim/interior.
   setPaint(rgb, draw = true) {

@@ -10141,7 +10141,7 @@
   // the picks: cars to add (add), properties to give (give), plate and upgrade edits on parked cars by record id
   const GA_UP_LABELS = {turbo: 'Turbo', transmission: 'Transmission', nitrous: 'Nitrous'};
   const GA_UP_DETAIL = {turbo: 'Forced induction for stronger acceleration', transmission: 'Upgraded gearbox for quicker shifts', nitrous: 'Nitrous oxide boost system'};
-  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
+  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, stance: {}, fuel: {}, condition: {}, radios: {}, fleet: {}, protection: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.stance ||= {}; g.fuel ||= {}; g.condition ||= {}; g.radios ||= {}; g.fleet ||= {}; g.protection ||= {}; g.mods ||= {}; g.swaps ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; return g; };
   const gaUpCount = u => Object.values(u || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
   // a roof light bar pick (garage.py LIGHTS AND SIREN): {bar: 8 hex digits, or null for none}; a character (OWNERS)
   // a LIGHTS AND SIREN choice (garage.py): any of bar (hex or null), livery and lights (hex), sound (true)
@@ -10155,8 +10155,8 @@
   };
   const gaOwnerOk = x => x === 'jason' || x === 'lucia' ? x : '';
   const gaOwnerLabel = x => x === 'jason' ? 'Jason' : x === 'lucia' ? 'Lucia' : 'Shared';
-  const gaFleetCount = fl => !fl || typeof fl !== 'object' ? 0 : ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'].filter(k => fl[k] === true).length + (fl.radioAll != null ? 1 : 0);
-  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.radios || {}).length + gaFleetCount(g?.fleet);
+  const gaFleetCount = fl => !fl || typeof fl !== 'object' ? 0 : ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'megaTrunkAll', 'bulletproofAll'].filter(k => fl[k] === true).length + (fl.radioAll != null ? 1 : 0);
+  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.stance || {}).length + Object.keys(g?.fuel || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.radios || {}).length + Object.keys(g?.protection || {}).length + gaFleetCount(g?.fleet);
   // a pick's key: its spot (one car a spot), its edition car, or a car copied without a spot; uid keeps a pick's place and
   // its controls' ids while its spot changes
   const gaKey = a => a.edition ? 'e:' + a.model : a.spot ? 's:' + a.spot : 'a:' + a.model + ':' + a.uid;
@@ -10259,7 +10259,7 @@
       if (/^[0-9a-f]{16}$/.test(id) && /^[0-9a-f]{8}$/.test(st)) g.radios[id] = st;
     }
     if (e.fleet && typeof e.fleet === 'object') {
-      for (const bk of ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll']) if (e.fleet[bk] === true) g.fleet[bk] = true;
+      for (const bk of ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'megaTrunkAll', 'bulletproofAll']) if (e.fleet[bk] === true) g.fleet[bk] = true;
       if (typeof e.fleet.radioAll === 'string' && /^[0-9a-f]{8}$/i.test(e.fleet.radioAll)) g.fleet.radioAll = e.fleet.radioAll.toLowerCase();
     }
     if (e.experimental) g.exp = true;
@@ -10303,14 +10303,20 @@
     const condition = Object.entries(g.condition || {}).map(([key, c]) => ({key, ...(c?.repair ? {repair: true} : {}), ...(c?.refuel ? {refuel: true} : {}), ...(c?.clean ? {clean: true} : {})})).filter(c => c.repair || c.refuel || c.clean);
     const radios = Object.entries(g.radios || {}).filter(([id, st]) => /^[0-9a-f]{16}$/.test(id) && /^[0-9a-f]{8}$/.test(String(st || ''))).map(([guid, station]) => ({guid, station}));
     const fleet = {};
-    for (const bk of ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll']) if (g.fleet?.[bk] === true) fleet[bk] = true;
+    for (const bk of ['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'megaTrunkAll', 'bulletproofAll']) if (g.fleet?.[bk] === true) fleet[bk] = true;
     if (typeof g.fleet?.radioAll === 'string' && /^[0-9a-f]{8}$/.test(g.fleet.radioAll)) fleet.radioAll = g.fleet.radioAll;
+    const protection = Object.entries(g.protection || {}).map(([key, p]) => {
+      const o = {key};
+      for (const k of ['tires', 'glass', 'body']) if (typeof p?.[k] === 'boolean') o[k] = p[k];
+      return Object.keys(o).length > 1 ? o : null;
+    }).filter(Boolean);
+    const needsExp = !!(g.exp || protection.length || fleet.bulletproofAll || fleet.megaTrunkAll || trunks.some(t => t.size === 16) || plates.some(p => p.to === '' || !String(p.to || '').trim()));
     // shared cars (vehicleshare.py): experimental, so the edit says so; a car to replace that another pick takes out is left
     const shared = Object.values(g.shared || {}).filter(x => x.spot || (x.replace && !g.remove?.[x.replace] && !g.replace?.[x.replace]))
       .map(x => ({car: x.car, ...(x.spot ? {spot: x.spot} : {replace: x.replace}), ...(x.plate ? {plate: x.plate} : {}), ...(x.name ? {name: [...x.name]} : {})}));
-    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
+    return {...(shared.length ? {shared, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(stance.length ? {stance} : {}), ...(fuel.length ? {fuel} : {}), ...(condition.length ? {condition} : {}), ...(radios.length ? {radios} : {}), ...(Object.keys(fleet).length ? {fleet} : {}), ...(protection.length ? {protection} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length ? {properties: {give}} : {}), ...(plates.length ? {plates} : {}),
             ...(upgrades.length ? {upgrades} : {}), ...(remove.length ? {remove} : {}), ...(replace.length ? {replace} : {}),
-            ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.exp ? {experimental: true} : {})};
+            ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(needsExp ? {experimental: true} : {})};
   }
   // a plate as read() will show it, however it was written ("NZT EST", "NZTEST"), so the same plate is the same edit
   const gaPlateNorm = t => { if (!t) return ''; const p = gaParsePlate(t); return p.error ? String(t) : gaPlateText(p.l, p.r); };
@@ -11167,8 +11173,8 @@
     const fillPct = st.size > 0 ? Math.min(100, Math.round(100 * st.slots.length / st.size)) : 0;
     const byIdx = new Map(st.slots.map(sl => [sl.slotIndex, sl]));
     const commOpts = (cat.commodities || []).map(c => `<option value="${esc(c.id)}">${esc(c.label)}${c.unitValue ? ` ($${nf.format(c.unitValue)})` : ''}</option>`).join('');
-    const sizeNames = {0: 'None', 2: '2 · Sport', 4: '4 · Sedan', 6: '6 · SUV', 10: '10 · Van / Max'};
-    const sizePills = (cat.sizes || [0, 2, 4, 6, 10]).map(n => {
+    const sizeNames = {0: 'None', 2: '2 · Sport', 4: '4 · Sedan', 6: '6 · SUV', 10: '10 · Van', 16: '16 · Mega'};
+    const sizePills = [...new Set([...(cat.sizes || [0, 2, 4, 6, 10]), 16])].map(n => {
       const isNative = n > 0 && n === nativeSz;
       const isOver = n > 0 && nativeSz > 0 && n > nativeSz;
       return `<button type="button" class="gtr-sz${st.size === n ? ' is-on' : ''}${isNative ? ' is-native' : ''}${isOver ? ' is-over' : ''}" data-act="ga-tr-size" data-guid="${esc(sel.guid)}" data-size="${n}">${esc(sizeNames[n] || String(n))}${isNative ? '<span class="gtr-sz-tag">Native</span>' : ''}</button>`;
@@ -11542,7 +11548,11 @@
       : sub === 'props' ? gaProperties(s)
       : gaGarages(s, plan) + gaTracker(s);
     const expOn = gaExpOn(s.file);
-    const expBar = `<div class="ga-exp-top vc-ga-exp${expOn ? ' is-on' : ''}"><label class="toggle exp-switch"><input type="checkbox" role="switch" id="ga-exp" data-ga-exp aria-describedby="ga-exp-top-help" ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental options</strong></label>
+    const inspOn = infVehInspOn();
+    const expBar = `<div class="ga-exp-top vc-ga-exp${expOn ? ' is-on' : ''}"><div class="inf-exp-switches">
+      <label class="toggle exp-switch"><input type="checkbox" role="switch" id="ga-exp" data-ga-exp aria-describedby="ga-exp-top-help" ${expOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${sign('caution')}<strong>Experimental options</strong></label>
+      <label class="toggle exp-switch inf-insp-toggle"><input type="checkbox" role="switch" id="ga-veh-insp" data-ga-veh-insp ${inspOn ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${ic('code')}<strong>CRC32 / Raw Record Inspector</strong></label>
+    </div>
       <p class="note" id="ga-exp-top-help">Unlocks options not yet tested on PS5: story safehouses, impound lots, garages never on sale, cars without a record, and 3D editor mods &amp; liveries.</p></div>`;
     const [leadT, leadSteps] = GA3_LEAD[sub] || ['Manage your vehicles.', [GA3_SAVE]];
     const mineStep = sub !== 'mine' ? -1 : Object.keys(S.ga.open).some(k => k.startsWith(s.file + ':') && S.ga.open[k]) ? 2 : S.ga.garageKey ? 1 : 0;
@@ -12096,6 +12106,10 @@
         fleetInfo.dirtyCount ? `${nf.format(fleetInfo.dirtyCount)} with dirt` : (fleetInfo.streetCount ? `${nf.format(fleetInfo.streetCount)} active cars` : 'Applies to active street cars')],
       ['biggerTrunkAll', 'Bigger trunk', 'Gives eligible cars the size-10 trunk (10 storage slots). Safely skips motorcycles and 0-trunk models.', 'trunk',
         fleetInfo.biggerTrunkCount ? `${nf.format(fleetInfo.biggerTrunkCount)} cars eligible for 10 slots` : 'Every eligible car already has 10 slots'],
+      ['megaTrunkAll', '16-Slot Mega Trunk', 'Upgrades every eligible car trunk to 16 storage slots (Experimental). Safely skips motorcycles and 0-trunk models.', 'trunk',
+        'Expands all eligible trunks to 16 slots'],
+      ['bulletproofAll', 'Bulletproof All Cars', 'Fits run-flat bulletproof tires, bullet-resistant glass, and bulletproof body armour to every eligible road car (Experimental).', 'shield',
+        'Tires, glass & body armour on all road cars'],
     ];
     const fleetDeck = `<details class="vc-fleet-deck${fleetActive ? ' has-active' : ''}" data-keep="gaFleetOpen" ${S.keep.gaFleetOpen || fleetActive ? 'open' : ''}>
       <summary class="vc-fleet-sum">
@@ -12279,6 +12293,38 @@
     // Phone-list, personal, impounded & edition-waiting vehicles as visual 16:9 cards with #86 Remove controls and quick filters
     let looseSection = '';
     if ((!gk || gk === '__loose') && looseCount) {
+      const looseDest = (() => {
+        const free = [], parking = [], cars = [];
+        const rank = new Map((plan.garages || []).map((x, i) => [x, i]));
+        for (const o of plan.spots.values()) {
+          if (o.garage.kind === 'impound') continue;
+          const where = `${gaPropText(o.garage.prop)}${o.garage.ambient ? ` · ${T('Parking')}` : ''} · ${T(`Bay ${o.index + 1}`)}`;
+          if (!o.car) (o.garage.ambient ? parking : free).push({id: 's:' + o.id, text: where, rank: rank.get(o.garage) ?? rank.size, index: o.index});
+          else if (o.car.v && o.car.v.where === 'garage' && !g.remove[o.id] && !g.replace[o.id] && !vshAt(g, o.id))
+            cars.push({id: 'r:' + o.id, text: `${gaCarAt(s.file, o.id).label}${o.car.v.plate ? ` (${o.car.v.plate})` : ''} · ${where}`, parking: !!o.garage.ambient, rank: rank.get(o.garage) ?? rank.size, index: o.index});
+        }
+        free.sort((a, b) => a.rank - b.rank || a.index - b.index);
+        parking.sort((a, b) => a.rank - b.rank || a.index - b.index);
+        cars.sort((a, b) => a.parking - b.parking || a.rank - b.rank || a.index - b.index);
+        return {free, parking, cars, hasAny: !!(free.length || parking.length || cars.length)};
+      })();
+      S.ga.looseDest ||= {};
+      const looseParkCtl = (lid, v, m) => {
+        if (!v?.model || m?.heldBack || !X.byId.get(v.model) || !looseDest.hasAny) return '';
+        const allIds = [...looseDest.free, ...looseDest.parking, ...looseDest.cars].map(x => x.id);
+        const defVal = looseDest.free[0]?.id || looseDest.cars[0]?.id || looseDest.parking[0]?.id || '';
+        const cur = S.ga.looseDest[lid] && allIds.includes(S.ga.looseDest[lid]) ? S.ga.looseDest[lid] : defVal;
+        const optg = (lab, list) => list.length ? `<optgroup label="${esc(T(lab))}">${list.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.text)}</option>`).join('')}</optgroup>` : '';
+        const isRep = cur.startsWith('r:');
+        return `<div class="ga-loose-park">
+          <select class="ga-loose-sel" data-ga-loose-dest="${esc(lid)}" aria-label="${esc(T('Garage spot or vehicle to replace'))}">
+            ${optg('Empty garage spots', looseDest.free)}
+            ${optg('Replace a car in a garage', looseDest.cars)}
+            ${optg('Empty parking spots (Experimental)', looseDest.parking)}
+          </select>
+          <button type="button" class="btn small primary ga-loose-go" data-act="ga-loose-park" data-lid="${esc(lid)}" data-model="${esc(v.model)}" data-plate="${esc(v.plate || '')}" data-police="${v.policeLook ? '1' : ''}" data-variant="${esc(v.policeVariant || '')}">${ic(isRep ? 'refresh' : 'plus')}<span>${esc(T(isRep ? 'Replace' : 'Park'))}</span></button>
+        </div>`;
+      };
       const lfCounts = {
         '': looseCount,
         pool: loose.filter(v => v.where === 'storage' && v.storage === 'pool').length,
@@ -12319,9 +12365,9 @@
         const noRecTag = !v.record && v.where !== 'exclusive' ? `<span class="ga-flag" title="${esc(T('Without a parts record the game spawns the car without wheels.'))}">No parts record</span>` : '';
         const topRight = [rm ? '<span class="ga-flag warn">Will be removed</span>' : '', modTag, activeTag].filter(Boolean).join('');
         const metaChips = [ownerTag, plateTag, noRecTag].filter(Boolean).join('');
-        const act = !rid ? ''
+        const act = !rid ? looseParkCtl(lid, v, m)
           : rm ? `<div class="ga-car-acts"><button class="btn small" data-act="ga-rmloose" data-rid="${esc(rid)}" aria-describedby="${lid}-n">${ic('restore')}Keep this car</button></div>`
-          : `<div class="ga-car-acts ga3-acts">${geBtn(v.key ? 'v:' + v.key : 'm:' + m.model, m.label || m.name)}<button class="btn small quiet ga-danger" data-act="ga-rmloose" data-rid="${esc(rid)}" data-ident="${esc(rid)}" aria-describedby="${lid}-n">${ic('trash')}Remove</button></div>`;
+          : `${looseParkCtl(lid, v, m)}<div class="ga-car-acts ga3-acts">${geBtn(v.key ? 'v:' + v.key : 'm:' + m.model, m.label || m.name)}<button class="btn small quiet ga-danger" data-act="ga-rmloose" data-rid="${esc(rid)}" data-ident="${esc(rid)}" aria-describedby="${lid}-n">${ic('trash')}Remove</button></div>`;
         const warn = rm && v.tracked ? '<p class="ga-loose-warn">The game has a character driving this car. If you still use it, switch cars in the game first.</p>' : '';
         const subLine = m.class ? `<span class="ga-vcard-sub">${esc(gaClass(m.class))}</span>` : '';
         return `<li class="ga-vcard ga3-car is-loose${rm ? ' is-removing' : ''}">
@@ -12611,10 +12657,84 @@
         </select></label></div>
       <p class="ga-mod-note">The game registers each car in a garage to Jason, to Lucia or to both. Not tested on a PS5: what the game does when this is changed isn’t known yet.</p></div>`;
   }
+  function gaProtState(file, v) {
+    const g = gaDraft(file), cur = v?.protection || {tires: false, glass: false, body: false}, ed = v?.key ? (g.protection?.[v.key] || {}) : {};
+    return {
+      tires: 'tires' in ed ? !!ed.tires : !!cur.tires,
+      glass: 'glass' in ed ? !!ed.glass : !!cur.glass,
+      body: 'body' in ed ? !!ed.body : !!cur.body,
+      dirty: !!(v?.key && g.protection?.[v.key] && Object.keys(g.protection[v.key]).length),
+    };
+  }
+  function gaProtHtml(file, v) {
+    if (!v?.key) return '';
+    const st = gaProtState(file, v), ok = !!v.protectionEdit, allOn = st.tires && st.glass && st.body;
+    const why = v.protectionWhy === 'vehicle_class' ? 'Road vehicles only (bikes, boats, aircraft and trailers skipped safely).'
+      : v.protectionWhy === 'shared' ? 'Shared vehicle record — cannot edit protection safely.' : 'No editable vehicle record on this car.';
+    return `<div class="inf-prot-card${st.dirty ? ' is-dirty' : ''}${ok ? '' : ' is-ro'}">
+      <div class="inf-prot-head">
+        <span class="inf-prot-title">${ic('shield')}<strong>Bulletproof Protection</strong>${riskTag('experimental')}</span>
+        ${ok ? `<button type="button" class="btn small ${allOn ? 'quiet' : 'primary'}" data-act="ga-prot-all" data-key="${esc(v.key)}" data-on="${allOn ? '0' : '1'}">${allOn ? 'Clear all' : 'Full Bulletproof'}</button>` : ''}
+      </div>
+      ${ok ? `<div class="inf-prot-grid">
+        <button type="button" class="inf-prot-pill${st.tires ? ' is-on' : ''}" data-act="ga-prot" data-key="${esc(v.key)}" data-kind="tires" aria-pressed="${st.tires}">${ic(st.tires ? 'check' : 'plus')}<span>Bulletproof Tires</span></button>
+        <button type="button" class="inf-prot-pill${st.glass ? ' is-on' : ''}" data-act="ga-prot" data-key="${esc(v.key)}" data-kind="glass" aria-pressed="${st.glass}">${ic(st.glass ? 'check' : 'plus')}<span>Bullet-Resistant Glass</span></button>
+        <button type="button" class="inf-prot-pill${st.body ? ' is-on' : ''}" data-act="ga-prot" data-key="${esc(v.key)}" data-kind="body" aria-pressed="${st.body}">${ic(st.body ? 'check' : 'plus')}<span>Bulletproof Body</span></button>
+      </div>` : `<p class="note">${esc(T(why))}</p>`}
+    </div>`;
+  }
+  const INF_BP_KEY = 'infamousBuildPresetsV1';
+  const INF_INSP_KEY = 'infamousVehInspectorV1';
+  function infVehInspOn() {
+    try { return localStorage.getItem(INF_INSP_KEY) === '1'; } catch { return false; }
+  }
+  function infSetVehInsp(on) {
+    try { localStorage.setItem(INF_INSP_KEY, on ? '1' : '0'); } catch {}
+  }
+  function gaInspectorHtml(v) {
+    if (!infVehInspOn() || !v) return '';
+    const ins = v.inspector;
+    if (!ins) {
+      return `<div class="inf-insp-card">
+        <div class="inf-prot-head">
+          <span class="inf-prot-title">${ic('code')}<strong>CRC32 / Raw Record Inspector</strong></span>
+          <span class="vc-preview-pill">No raw record</span>
+        </div>
+        <p class="note" style="margin:0">Model: <code>${esc(v.model || '—')}</code> · Item: <code>${esc(v.item || '—')}</code> · GUID: <code>${esc(v.guid || '—')}</code></p>
+      </div>`;
+    }
+    const words = ins.words || [];
+    return `<div class="inf-insp-card">
+      <div class="inf-prot-head">
+        <span class="inf-prot-title">${ic('code')}<strong>CRC32 / Raw Record Inspector</strong></span>
+        <button type="button" class="btn small quiet" data-act="ga-insp-copy" data-guid="${esc(v.guid || '')}">${ic('copy')}Copy JSON</button>
+      </div>
+      <div class="inf-insp-grid">
+        <div><span>SaveKey</span><code>${esc(ins.recordKey || '—')}</code></div>
+        <div><span>Record #</span><code>${ins.recordIndex != null ? ins.recordIndex : '—'}</code></div>
+        <div><span>CRC-32</span><code>0x${esc(ins.crc32 || '00000000')}</code></div>
+        <div><span>Model Hash</span><code>${esc(ins.modelHash || '—')}</code></div>
+        <div><span>Item Hash</span><code>${esc(ins.itemHash || '—')}</code></div>
+        <div><span>Raw Size</span><code>${nf.format(ins.rawBytes || 0)} B · ${ins.sharedCount || 0} ref</code></div>
+      </div>
+      ${words.length ? `<details class="inf-insp-words"><summary>Raw part words (${ins.wordCount || words.length})</summary><div class="inf-word-chips">${words.map(w => `<code>${esc(w)}</code>`).join('')}</div></details>` : ''}
+    </div>`;
+  }
+  function infLoadPresets() {
+    try { const raw = JSON.parse(localStorage.getItem(INF_BP_KEY) || '[]'); return Array.isArray(raw) ? raw.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string') : []; }
+    catch { return []; }
+  }
+  function infSavePresets(list) {
+    try { localStorage.setItem(INF_BP_KEY, JSON.stringify((list || []).slice(0, 40))); } catch { toast('Could not save preset to local storage.', 'error'); }
+  }
   function gaCustomizePanel(file, v, o, sid) {
     const k = v.key ? esc(v.key) : '', g = gaDraft(file), secs = [];
     const upHtml = gaUpgradeCtl(file, v, sid);
     if (upHtml) secs.push(upHtml);
+    const protHtml = gaProtHtml(file, v);
+    if (protHtml) secs.push(protHtml);
+    const inspHtml = gaInspectorHtml(v);
+    if (inspHtml) secs.push(inspHtml);
     const ownerHtml = gaOwnerCtl(file, v);
     if (ownerHtml) secs.push(ownerHtml);
     const sirenHtml = gaSirenCtl(file, v);
@@ -12623,8 +12743,10 @@
     if (specHtml) secs.push(specHtml);
     if (v.plateEdit && v.key) {
       const edited = !!g.plates[v.key];
+      const isBlank = g.plates[v.key]?.to === '';
       secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate${v.plateTested === false ? ` ${riskTag('experimental')}` : ''}</span>
-        <button type="button" class="btn small quiet" id="ga-plate-reset-${k}" data-act="ga-plate-reset" data-key="${k}"${edited ? '' : ' hidden'}>${ic('restore')}Reset</button></div>
+        <span class="row"><button type="button" class="btn small ${isBlank ? 'primary' : 'quiet'}" data-act="ga-plate-blank" data-key="${k}" title="Set an 8-space blank plate (Experimental)">${isBlank ? 'Blank: On' : 'Blank plate'}</button>
+        <button type="button" class="btn small quiet" id="ga-plate-reset-${k}" data-act="ga-plate-reset" data-key="${k}"${edited ? '' : ' hidden'}>${ic('restore')}Reset</button></span></div>
         ${gaPlateCtl(file, v, sid)}</div>`);
     } else if (v.record) {                        // the plate the record holds, and why it can't be changed here
       secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate</span><span class="ga-mod-ro">In save</span></div>
@@ -13828,7 +13950,7 @@
     paint: ['respray_ext_trim1', 'respray_ext_bumper_f', 'respray_ext_bumper_r', 'respray_ext_bonnet', 'respray_ext_mirrors', 'respray_ext_roof', 'respray_ext_spoiler_body', 'respray_ext_bedliner', 'respray_eng_exh_tips', 'respray_int_stitching', 'respray_wheel_brake_caliper'],
     wheels: ['rims', 'wheel_rim_size', 'tyres', 'respray_wheel_brake_caliper'],
     body: ['livery', 'bumper_f', 'bumper_r', 'splitter', 'diffuser', 'spoiler', 'grille', 'bonnet', 'bonnet_catches', 'skirts', 'wing_l', 'wing_r', 'mirrors', 'body_kit', 'chassis', 'exhaust', 'truckbed_accessories', 'respray_ext_bedliner'],
-    lights: ['light_tint_front', 'exhaust_vfx'],
+    lights: ['light_tint_front', 'light_tint_rear', 'exhaust_vfx'],
     interior: ['roof', 'roof_attachments', 'aerials', 'respray_int_stitching', 'respray_ext_roof', 'respray_ext_trim1'],
     plate: ['plate_front_rear', 'plate_base', 'plate_position'],
     more: ['engine', 'transmission', 'boost', 'intakes', 'roof_attachments'],
@@ -14237,7 +14359,27 @@
         const turboSummary = boSl && curOf(boSl) ? partName(boSl, curOf(boSl)) : hasTurboUp ? 'Turbo Upgrade' : 'Factory';
         const trunkSt = pv ? gaTrunkState(s.file, pv) : null;
         const trunkLabel = trunkSt && trunkSt.size > 0 ? `${trunkSt.size} slots (${trunkSt.slots.length} packed)` : 'Factory';
-        inspBody = `${expHint}${fuelCard}${condCard}${radioCard}
+        const protCard = pv?.key ? gaProtHtml(s.file, pv) : '';
+        const inspCard = pv ? gaInspectorHtml(pv) : '';
+        const presets = infLoadPresets();
+        const presetCard = `<div class="inf-bp-card">
+          <div class="inf-prot-head">
+            <span class="inf-prot-title">${ic('sparkles')}<strong>Infamous Build Presets</strong></span>
+            <span class="row">
+              <button type="button" class="btn small primary" data-act="ge-bp-save">${ic('plus')}Save build</button>
+              <button type="button" class="btn small quiet" data-act="ge-bp-import">Import code</button>
+            </span>
+          </div>
+          ${presets.length ? `<div class="inf-bp-list">${presets.map(p => `<div class="inf-bp-item">
+            <div class="inf-bp-meta"><strong>${esc(p.name)}</strong><small>${esc(p.summary || 'Custom build')}</small></div>
+            <span class="inf-bp-acts">
+              <button type="button" class="btn small primary" data-act="ge-bp-apply" data-bpid="${esc(p.id)}">Apply</button>
+              <button type="button" class="btn small quiet" data-act="ge-bp-copy" data-bpid="${esc(p.id)}" title="Copy INFBUILD1- code">${ic('copy')}</button>
+              <button type="button" class="btn small quiet ga-danger" data-act="ge-bp-del" data-bpid="${esc(p.id)}" title="Delete preset">${ic('trash')}</button>
+            </span>
+          </div>`).join('')}</div>` : '<p class="note">Save your current car’s mods, finishes, stance, and bulletproof setup as a reusable preset — apply to any car in one click or share via an INFBUILD1- code.</p>'}
+        </div>`;
+        inspBody = `${expHint}${fuelCard}${condCard}${protCard}${inspCard}${radioCard}
           <div class="vc-insp-grp">
             <h5 class="vc-insp-gh">PERFORMANCE</h5>
             <div class="vc-insp-rows">
@@ -14258,7 +14400,8 @@
               ${raSl ? drillRow('Roof Accessories', partName(raSl, curOf(raSl)), 'roof_attachments', Object.prototype.hasOwnProperty.call(picks, 'roof_attachments')) : drillRow('Roof Accessories', 'Factory', 'roof_attachments', false, true)}
             </div>
             ${pv?.guid ? `<button type="button" class="btn small vc-inspect-cargo-btn" data-act="ge-open-trunk">${ic('trunk')}<span>Inspect cargo</span></button>` : ''}
-          </div>`;
+          </div>
+          ${presetCard}`;
       } else if (rail === 'paint') {
         const finSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.paint.includes(sl.slot));
         inspBody = `<div class="vc-paint-tabs" role="tablist" aria-label="Paint channel">
@@ -14302,8 +14445,19 @@
           <div class="vc-insp-rows">${!slots ? '<p class="note">Loading mod slots…</p>' : bodySlots.length ? bodySlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot) || !!swaps[sl.slot])).join('') : '<p class="note">No bodywork slots listed for this model.</p>'}</div>`;
       } else if (rail === 'lights') {
         const lightSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.lights.includes(sl.slot));
+        E.lampF ||= {}; E.lampR ||= {};
+        const curLF = E.lampF[car.id] || '', curLR = E.lampR[car.id] || '';
+        const lampTints = [['', 'Stock'], ['#2a2c32', 'Smoked'], ['#0c0d10', 'Blackout'], ['#ff9d2e', 'Amber'], ['#64d2ff', 'Ice Blue'], ['#ff2e1f', 'Hellfire Red']];
         inspBody = `${expHint}
           ${lightSlots.length ? `<div class="vc-insp-grp"><h5 class="vc-insp-gh">LIGHTS &amp; FLAMES</h5><div class="vc-insp-rows">${lightSlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot))).join('')}</div></div>` : ''}
+          <div class="vc-insp-grp">
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">HEADLIGHT TINT</h5><span class="vc-preview-pill">3D preview</span></div>
+            <div class="ge-chips" role="radiogroup" aria-label="Headlight tint">${lampTints.map(([hex, lab]) => `<button type="button" class="ge-chip" role="radio" aria-checked="${curLF === hex}" data-act="ge-lamp-tint" data-end="front" data-hex="${hex}" ${dis}>${esc(T(lab))}</button>`).join('')}</div>
+          </div>
+          <div class="vc-insp-grp">
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">TAIL LIGHT TINT</h5><span class="vc-preview-pill">3D preview</span></div>
+            <div class="ge-chips" role="radiogroup" aria-label="Tail light tint">${lampTints.map(([hex, lab]) => `<button type="button" class="ge-chip" role="radio" aria-checked="${curLR === hex}" data-act="ge-lamp-tint" data-end="rear" data-hex="${hex}" ${dis}>${esc(T(lab))}</button>`).join('')}</div>
+          </div>
           <div class="vc-insp-grp">
             <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">WINDOW TINT</h5><span class="vc-preview-pill">3D preview</span></div>
             <div class="ge-chips" role="radiogroup" aria-label="Window tint">${GE_TINTS.map((t, i) => `<button type="button" class="ge-chip" role="radio" aria-checked="${(E.tint[car.id] || 0) === i}" data-act="ge-tint" data-tint="${i}" ${dis}>${esc(T(t))}</button>`).join('')}</div>
@@ -14318,7 +14472,7 @@
         const plateSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.plate.includes(sl.slot));
         const liveKey = pv?.key || (car.kind === 'add' ? 'add:' + car.key : '');
         inspBody = `<div class="vc-plate-hero-box">
-            ${vcPlateBadge(curPlateText || 'VIC  CUS', plateDesignName, 'hero', liveKey, pedited)}
+            ${vcPlateBadge(curPlateText || 'INF  666', plateDesignName, 'hero', liveKey, pedited)}
             <span class="vc-plate-design-lbl">${esc(plateDesignName || 'Leonida Flamingo (Default)')}</span>
           </div>
           ${pv ? `<div class="vc-insp-grp vc-plate-ctl-box">
@@ -15341,6 +15495,14 @@
     ...(g.fleet?.refuelAll ? [{label: 'Fleet: Full fuel', value: '', newValue: '100%'}] : []),
     ...(g.fleet?.cleanAll ? [{label: 'Fleet: Clean cars', value: '', newValue: '0% dirt'}] : []),
     ...(g.fleet?.biggerTrunkAll ? [{label: 'Fleet: Bigger trunk', value: '', newValue: '10 slots (eligible cars)'}] : []),
+    ...(g.fleet?.megaTrunkAll ? [{label: 'Fleet: 16-Slot Mega Trunk (experimental)', value: '', newValue: '16 slots (eligible cars)'}] : []),
+    ...(g.fleet?.bulletproofAll ? [{label: 'Fleet: Bulletproof All Cars (experimental)', value: '', newValue: 'Tires, glass & body armour'}] : []),
+    ...Object.entries(g.protection || {}).map(([key, p]) => {
+      const v = (G.vehicles || []).find(x => x.key === key);
+      const on = ['tires', 'glass', 'body'].filter(k => p[k] === true).join(', ');
+      const off = ['tires', 'glass', 'body'].filter(k => p[k] === false).join(', ');
+      return {label: `Bulletproof protection: ${v ? (v.label || v.model) : key}`, value: '', newValue: [on ? `On: ${on}` : '', off ? `Off: ${off}` : ''].filter(Boolean).join(' · ')};
+    }),
     ...(g.fleet?.radioAll ? [{label: 'Fleet: Car radio (all cars)', value: '', newValue: (G.radioStations || []).find(x => x.id === g.fleet.radioAll)?.label || g.fleet.radioAll}] : []),
     ...Object.entries(g.swaps || {}).filter(([, m]) => m && Object.keys(m).length).map(([k, m]) => { const v = (G.vehicles || []).find(x => x.key === k); return {label: `Parts from other cars (experimental): ${v ? name(v.model) : k}`, value: '', newValue: `${Object.keys(m).length} slot${Object.keys(m).length === 1 ? '' : 's'}`}; }),
     ...Object.entries(g.owners || {}).map(([k, ow]) => { const v = (G.vehicles || []).find(x => x.key === k || gaLooseId(x) === k); return {label: `Registered to: ${v ? name(v.model) : k}`, value: gaOwnerLabel(v?.owner), newValue: gaOwnerLabel(ow)}; }),
@@ -16310,6 +16472,16 @@
         <p>The game’s own 100% checklist for this save. Complete everything safe at once, or one part at a time, and see the new figure before you save.</p></div>
       ${compExpBar(s.file)}
       ${compSummary(s)}
+      <div class="inf-prot-card" style="margin:.75rem 0">
+        <div class="inf-prot-head" style="margin-bottom:.25rem">
+          <span class="inf-prot-title">${ic('download')}<strong>Save Progress &amp; Story Export</strong></span>
+          <span class="row">
+            <button type="button" class="btn small primary" data-act="comp-export-json">${ic('download')}Export JSON</button>
+            <button type="button" class="btn small quiet" data-act="comp-export-csv">${ic('download')}Export CSV</button>
+          </span>
+        </div>
+        <p class="note" style="margin:0">Download a complete snapshot of this save’s 100% checklist, story progress, trophies, money, garages, and stats for external trackers or backups.</p>
+      </div>
       ${missing.length ? cp3Problem(`<span>Some parts can’t be read in this save yet:</span> <span data-no-i18n>${missing.map(esc).join(', ')}</span>. <span>Everything else works.</span>`, esc(CP3_EARLY)) : ''}
       ${checklistSections(s)}
       ${cp3Exp(s)}
@@ -17980,8 +18152,38 @@
         `<div class="world-acts">${lvBtns}${lvNote}</div>`,
         `Saved tier between Jason and Lucia (${lMin} to ${lMax}). Now level ${R.level}.`);
     }
-    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-rel-h"><div class="vc-world-sec-h"><h3 id="pp3-rel-h">${ic('heart')}Jason &amp; Lucia Relationship</h3><span class="vc-sec-sub">Story bond score, tier &amp; override</span></div><div class="pp3-cards">${worldField('Relationship', 'tested', help, ctl,
-      `How close Jason and Lucia are. A higher score is closer.${R.value != null ? ` Now ${R.value}.` : ''}`)}${lvlCard}</div></section>`;
+    const maxBondBtn = (!R.problem && R.value != null)
+      ? `<button type="button" class="btn small primary" data-act="rel-max-all">${ic('heart')}Max Bond (100 · Lv ${P.relationshipLevelMax ?? 4})</button>`
+      : '';
+    // Law & Gang Heat / Wanted Inspector (live data from Stats, Charstate, and Gang Operations)
+    const stData = S.stats?.[S.slot];
+    const csData = S.world?.[S.slot]?.charstate;
+    const compData = S.comp?.[S.slot];
+    const wantedGroup = (stData?.groups || []).find(g => g.id === 'wanted');
+    const wantedRows = (wantedGroup?.rows || []).slice(0, 6);
+    const gangTotal = compData?.gangs?.found != null ? compData.gangs.found : null;
+    const bustedWiped = !!(d.charstate?.wipeRecords);
+    const heatItems = wantedRows.length
+      ? wantedRows.map(r => `<div class="inf-heat-cell"><span>${esc(r.label || r.name || 'Wanted stat')}</span><strong>${esc(r.display != null ? String(r.display) : (r.value != null ? nf.format(r.value) : '0'))}</strong></div>`).join('')
+      : `<div class="inf-heat-cell"><span>Busted / Arrest records</span><strong>${csData?.records?.busted != null ? nf.format(csData.records.busted) : 'Open Stats tab to scan'}</strong></div>`;
+    const heatCard = `<div class="inf-prot-card inf-heat-card">
+      <div class="inf-prot-head">
+        <span class="inf-prot-title">${ic('shield')}<strong>Law &amp; Gang Heat Inspector</strong></span>
+        <span class="row">
+          ${csData && !csData.problem ? (bustedWiped
+            ? `<button type="button" class="btn small quiet" data-act="world-undo" data-what="cs-wipeRecords">Undo arrest wipe</button>`
+            : `<button type="button" class="btn small" data-act="world-fill" data-what="cs-wipeRecords">Wipe Busted / Arrests</button>`) : ''}
+          <button type="button" class="btn small quiet" data-act="go" data-view="stats">All Wanted Stats</button>
+          <button type="button" class="btn small quiet" data-act="go" data-view="completion">Gang Operations</button>
+        </span>
+      </div>
+      <div class="inf-heat-grid">
+        ${heatItems}
+        ${gangTotal != null ? `<div class="inf-heat-cell"><span>Active Gang Ops Found</span><strong>${nf.format(gangTotal)}</strong></div>` : ''}
+      </div>
+    </div>`;
+    return `<section class="group pp3-group vc-world-sec" aria-labelledby="pp3-rel-h"><div class="vc-world-sec-h"><h3 id="pp3-rel-h">${ic('heart')}Jason &amp; Lucia Relationship &amp; Heat</h3><span class="vc-sec-sub">Bond meter (0–100), tier override &amp; Law/Gang heat</span>${maxBondBtn}</div><div class="pp3-cards">${worldField('Relationship', 'tested', help, ctl,
+      `How close Jason and Lucia are. A higher score is closer.${R.value != null ? ` Now ${R.value}.` : ''}`)}${lvlCard}</div>${heatCard}</section>`;
   }
 
   // Character clean-up, scars/death records, cheat-taint scrub, death/arrest stat wipe (charstate.py) and quick both-Professional profile preset
@@ -19513,6 +19715,48 @@
         <div class="vc-world-sec-h"><h3 id="fix-h-${g}">${ic(icon)}${title}</h3><span class="vc-armory-pill is-ok">${nf.format(items.length)} ${sub}</span></div>
         <ul class="st3-fix-list vc-fix-grid" role="list">${items.join('')}</ul></section>`;
     };
+    // Live Stuck Story Call & Encounter Repair diagnostic card for the loaded save
+    let liveRepair = '';
+    if (S.slot) {
+      const C = S.comp[S.slot];
+      if (!C && typeof loadComp === 'function') setTimeout(() => loadComp(S.slot), 0);
+      const d = draftOf(S.slot).completion;
+      const sfList = C?.storyFixes?.fixes || [];
+      const raul = sfList.find(f => f.key === 'raulCall');
+      const raulAvail = !!(raul && raul.offered);
+      const raulStaged = !!d.storyFixes?.raulCall;
+      const evs = (C?.missedEvents?.events || []).filter(e => e.canReoffer ?? (e.kind === 'post' && e.present));
+      const evKeys = evs.map(e => e.key).filter(Boolean);
+      const evStaged = evKeys.filter(k => d.missedEvents?.[k]).length;
+      const hwOffered = !!(C?.hideoutWatches && !C.hideoutWatches.problem && C.hideoutWatches.offered);
+      liveRepair = `<section class="inf-prot-card inf-fix-live" aria-label="Stuck Story Call and Encounter Repair">
+        <div class="inf-prot-head">
+          <span class="inf-prot-title">${ic('wrench')}<strong>Stuck Story Call &amp; Encounter Repair</strong></span>
+          <span class="vc-preview-pill">${C ? 'Live save scan' : 'Scanning save…'}</span>
+        </div>
+        <div class="inf-heat-grid">
+          <div class="inf-heat-cell">
+            <span>Chapter 4 · Raul Call</span>
+            <strong>${!C ? 'Scanning…' : raulStaged ? 'Staged for save' : raulAvail ? 'Stuck — Fix ready' : 'Not stuck'}</strong>
+            <div style="margin-top:.4rem">${raulAvail
+              ? `<button type="button" class="btn small ${raulStaged ? 'quiet' : 'primary'}" data-act="fix-raul-call">${raulStaged ? 'Undo Raul fix' : 'Stage Raul Call Fix'}</button>`
+              : `<button type="button" class="btn small quiet" disabled>No fix needed</button>`}</div>
+          </div>
+          <div class="inf-heat-cell">
+            <span>Missed Street Encounters</span>
+            <strong>${!C ? 'Scanning…' : evKeys.length ? `${nf.format(evKeys.length)} re-offerable (${evStaged} staged)` : 'None locked'}</strong>
+            <div style="margin-top:.4rem">${evKeys.length
+              ? `<button type="button" class="btn small ${evStaged === evKeys.length ? 'quiet' : 'primary'}" data-act="fix-reoffer-events">${evStaged === evKeys.length ? 'Undo all' : `Re-Offer All (${evKeys.length})`}</button>`
+              : `<button type="button" class="btn small quiet" disabled>All clear</button>`}</div>
+          </div>
+          <div class="inf-heat-cell">
+            <span>Gang Hideout Watches</span>
+            <strong>${!C ? 'Scanning…' : hwOffered ? 'Repair offered' : 'Healthy'}</strong>
+            <div style="margin-top:.4rem"><button type="button" class="btn small quiet" data-act="fix-open-watches">Open Watch Repair</button></div>
+          </div>
+        </div>
+      </section>`;
+    }
     return `<div class="fix st3-fixes vc-fix-wrap">
       <header class="vc-studio-banner vc-fix-banner">
         <div class="vc-sb-main">
@@ -19524,6 +19768,7 @@
           <button type="button" class="btn small quiet" data-act="go" data-view="help">${ic('help', 1)}<span>Help center</span></button>
         </div>
       </header>
+      ${liveRepair}
       ${group('game', 'In-Game Save Repairs', 'repairs', 'wrench')}
       ${group('net', 'Pairing, Sending & PS Plus', 'guides', 'console')}
     </div>`;
@@ -21749,6 +21994,164 @@
         wdRender(true);
         return;
       }
+      if (a === 'npc-body-preset') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const presets = {
+          athletic: {muscle: 0.65, weight: -0.15},
+          shredded: {muscle: 1.0, weight: -0.35},
+          heavy: {muscle: 0.35, weight: 0.75},
+        };
+        const p = presets[b.dataset.preset];
+        if (!p) return;
+        NS.state.slidersOpen = true;
+        d.charLooks ||= {};
+        d.charLooks[who] ||= {};
+        d.charLooks[who].shape = {...(d.charLooks[who].shape || {}), ...p};
+        wdRender(true);
+        toast(`Applied ${b.dataset.preset} body preset for ${who === 'jason' ? 'Jason' : 'Lucia'}.`, 'ok');
+        return;
+      }
+      if (a === 'npc-body-copy') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const cur = d.charLooks?.[who]?.shape || {};
+        if (!Object.keys(cur).length) { toast('Adjust at least one body slider first.', 'error'); return; }
+        try {
+          const code = 'INFBODY1-' + btoa(unescape(encodeURIComponent(JSON.stringify({v: 1, who, shape: cur}))));
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code).then(() => toast('Copied INFBODY1- body code.', 'ok'), () => prompt('Copy INFBODY1- body code:', code));
+          else prompt('Copy INFBODY1- body code:', code);
+        } catch { toast('Could not encode body sliders.', 'error'); }
+        return;
+      }
+      if (a === 'npc-body-import') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const raw = prompt('Paste an INFBODY1- body slider code:');
+        if (!raw || !raw.trim()) return;
+        const txt = raw.trim();
+        if (!txt.startsWith('INFBODY1-')) { toast('Invalid code — expected an INFBODY1- code.', 'error'); return; }
+        try {
+          const obj = JSON.parse(decodeURIComponent(escape(atob(txt.slice(9)))));
+          if (!obj || typeof obj.shape !== 'object' || Array.isArray(obj.shape)) throw new Error('bad');
+          const cleanShape = {};
+          for (const [k, v] of Object.entries(obj.shape)) {
+            if (typeof v === 'number' && Number.isFinite(v)) cleanShape[k] = Math.max(-1, Math.min(1, v));
+          }
+          if (!Object.keys(cleanShape).length) throw new Error('empty');
+          NS.state.slidersOpen = true;
+          d.charLooks ||= {};
+          d.charLooks[who] ||= {};
+          d.charLooks[who].shape = cleanShape;
+          wdRender(true);
+          toast(`Imported ${Object.keys(cleanShape).length} body sliders for ${who === 'jason' ? 'Jason' : 'Lucia'}.`, 'ok');
+        } catch { toast('Invalid or corrupted INFBODY1- body code.', 'error'); }
+        return;
+      }
+      if (a === 'ga-insp-copy') {
+        const G = S.garage[S.slot], v = (G?.vehicles || []).find(x => x.guid === b.dataset.guid);
+        if (!v) return;
+        const payload = JSON.stringify({label: v.label, guid: v.guid, where: v.where, spotId: v.spotId, ...(v.inspector || {modelHash: v.model, itemHash: v.item})}, null, 2);
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(payload).then(() => toast('Copied vehicle record JSON.', 'ok'), () => prompt('Vehicle record JSON:', payload));
+        else prompt('Vehicle record JSON:', payload);
+        return;
+      }
+      if (a === 'rel-max-all') {
+        const w = S.world[S.slot], P = w?.player, R = P?.relationship;
+        if (!P || !R || R.problem) return;
+        const d = draftOf(S.slot).world;
+        const maxScore = P.relationshipScoreMax ?? 100;
+        const maxLv = P.relationshipLevelMax ?? 4;
+        d.relationship = maxScore;
+        if (maxScore > (R.cap ?? maxScore)) {
+          d.relationshipRaiseCap = true;
+          S.relRaiseCap ||= {};
+          S.relRaiseCap[S.slot] = true;
+        }
+        if (R.level != null) d.relationshipLevel = maxLv;
+        render();
+        toast(`Staged Max Bond (${maxScore} · Level ${maxLv}). Save edits to apply.`, 'ok');
+        return;
+      }
+      if (a === 'fix-raul-call') {
+        if (!S.slot) return;
+        const d = draftOf(S.slot).completion;
+        d.storyFixes ||= {};
+        if (d.storyFixes.raulCall) { delete d.storyFixes.raulCall; if (!Object.keys(d.storyFixes).length) delete d.storyFixes; }
+        else d.storyFixes.raulCall = true;
+        render();
+        toast(d.storyFixes?.raulCall ? 'Staged Chapter 4 Raul Call fix. Save edits to apply.' : 'Removed Raul Call fix from draft.', 'ok');
+        return;
+      }
+      if (a === 'fix-reoffer-events') {
+        if (!S.slot) return;
+        const C = S.comp[S.slot], evs = (C?.missedEvents?.events || []).filter(e => e.canReoffer ?? (e.kind === 'post' && e.present));
+        const keys = evs.map(e => e.key).filter(Boolean);
+        if (!keys.length) return;
+        const d = draftOf(S.slot).completion;
+        d.missedEvents ||= {};
+        const allOn = keys.every(k => d.missedEvents[k]);
+        if (allOn) {
+          for (const k of keys) delete d.missedEvents[k];
+          if (!Object.keys(d.missedEvents).length) delete d.missedEvents;
+          toast('Cleared missed street encounters from draft.', 'ok');
+        } else {
+          for (const k of keys) d.missedEvents[k] = true;
+          toast(`Staged re-offer for ${keys.length} missed street encounters. Save edits to apply.`, 'ok');
+        }
+        render();
+        return;
+      }
+      if (a === 'fix-open-watches') {
+        S.keep.compWatches = true;
+        S.view = 'completion';
+        render();
+        return;
+      }
+      if (a === 'ge-lamp-tint') {
+        const E = S.ga.ge, end = b.dataset.end === 'rear' ? 'rear' : 'front', hex = b.dataset.hex || '';
+        E.lampF ||= {}; E.lampR ||= {};
+        if (end === 'rear') E.lampR[E.sel] = hex; else E.lampF[E.sel] = hex;
+        GE.viewer?.setLampTint?.(E.lampF[E.sel] || null, E.lampR[E.sel] || null);
+        GE.viewer?.focusZone?.(end === 'rear' ? 'rear' : 'front');
+        gaRender();
+        return;
+      }
+      if (a === 'comp-export-json' || a === 'comp-export-csv') {
+        try {
+          const C = S.comp[s.file] || {}, G = S.garage[s.file] || {};
+          const lines = (C.checklist?.lines || []).map(l => ({
+            category: l.group || l.section || 'Checklist',
+            name: l.label || l.name || l.id || '',
+            done: l.value ?? l.done ?? 0,
+            total: l.of ?? l.total ?? 0,
+            completed: !!(l.completed || (l.of && (l.value ?? 0) >= l.of)),
+          }));
+          const slotName = String(s.file || 'save').replace(/[^a-z0-9_-]/gi, '_');
+          let blob, filename;
+          if (a === 'comp-export-json') {
+            const payload = {
+              editor: 'InfamousGTA6 Editor',
+              exportedAt: new Date().toISOString(),
+              saveFile: s.file,
+              percent100: C.checklist?.percent ?? null,
+              vehiclesOwned: (G.vehicles || []).length,
+              checklist: lines,
+            };
+            blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
+            filename = `InfamousGTA6-Progress-${slotName}.json`;
+          } else {
+            const escCsv = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const rows = ['Category,Item,Done,Total,Completed', ...lines.map(l => [l.category, l.name, l.done, l.total, l.completed ? 'Yes' : 'No'].map(escCsv).join(','))];
+            blob = new Blob([rows.join('\n')], {type: 'text/csv;charset=utf-8'});
+            filename = `InfamousGTA6-Progress-${slotName}.csv`;
+          }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url; link.download = filename;
+          document.body.append(link); link.click(); link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          toast(`Exported ${filename}`, 'ok');
+        } catch (err) { toast(`Export failed: ${err?.message || 'unknown error'}`, 'error'); }
+        return;
+      }
       if (a === 'npc-sliders-clear-save') {
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         NS.state.slidersOpen = true;
@@ -21804,11 +22207,163 @@
       }
       if (a === 'ga-fleet-toggle') {
         const k = b.dataset.key;
-        if (['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'].includes(k)) {
+        if (['repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'megaTrunkAll', 'bulletproofAll'].includes(k)) {
           g.fleet ||= {};
-          if (g.fleet[k]) delete g.fleet[k]; else g.fleet[k] = true;
+          if (g.fleet[k]) delete g.fleet[k];
+          else {
+            g.fleet[k] = true;
+            if (k === 'megaTrunkAll') delete g.fleet.biggerTrunkAll;
+            if (k === 'biggerTrunkAll') delete g.fleet.megaTrunkAll;
+            if (k === 'megaTrunkAll' || k === 'bulletproofAll') g.exp = true;
+          }
           gaTidy(s.file); gaRender();
         }
+        return;
+      }
+      if (a === 'ga-prot' || a === 'ga-prot-all') {
+        const key = b.dataset.key;
+        const G = S.garage[s.file], v = G?.vehicles?.find(x => x.key === key);
+        if (!v || !v.protectionEdit) { toast('Bulletproof protection is only supported on eligible road vehicles.', 'error'); return; }
+        g.protection ||= {};
+        const base = v.protection || {tires: false, glass: false, body: false};
+        const cur = g.protection[key] || (g.protection[key] = {});
+        if (a === 'ga-prot-all') {
+          const want = b.dataset.on === '1';
+          for (const k of ['tires', 'glass', 'body']) {
+            if (want === !!base[k]) delete cur[k]; else cur[k] = want;
+          }
+        } else {
+          const kind = b.dataset.kind;
+          if (!['tires', 'glass', 'body'].includes(kind)) return;
+          const now = kind in cur ? !!cur[kind] : !!base[kind];
+          const next = !now;
+          if (next === !!base[kind]) delete cur[kind]; else cur[kind] = next;
+        }
+        if (!Object.keys(cur).length) delete g.protection[key];
+        else g.exp = true;
+        gaTidy(s.file); gaRender();
+        return;
+      }
+      if (a === 'ga-plate-blank') {
+        const key = b.dataset.key;
+        const G = S.garage[s.file], v = G?.vehicles?.find(x => x.key === key);
+        if (!v || !v.plateEdit) { toast('This car’s license plate cannot be edited.', 'error'); return; }
+        g.plates ||= {};
+        if (g.plates[key]?.to === '') {
+          delete g.plates[key];
+        } else {
+          g.plates[key] = {key, from: v.plate || '', to: ''};
+          g.exp = true;
+        }
+        gaTidy(s.file); gaRender();
+        toast(g.plates[key]?.to === '' ? 'Blank plate staged (Experimental).' : 'Blank plate cleared.', 'ok');
+        return;
+      }
+      if (a === 'ge-bp-save') {
+        const G = S.garage[s.file], E = S.ga.ge, cars = geCars(s, gaPlan(s.file));
+        const car = cars.find(c => c.id === E.sel);
+        if (!car) { toast('Select a car in the Mod Shop first.', 'error'); return; }
+        const rawName = prompt('Name this Infamous build preset:', `${car.label || 'Custom'} Build`);
+        if (rawName === null) return;
+        const name = rawName.trim().slice(0, 48);
+        if (!name) { toast('Preset name cannot be empty.', 'error'); return; }
+        const pv = car.v;
+        const slots = geSlots(s.file, car.model) || [];
+        const picks = car.kind === 'car' ? (g.mods?.[pv.key] || {}) : (car.pick?.mods || {});
+        const savedMods = {};
+        for (const sl of slots) {
+          if (Object.prototype.hasOwnProperty.call(picks, sl.slot)) savedMods[sl.slot] = picks[sl.slot];
+        }
+        const stance = pv?.key && g.stance?.[pv.key] ? {...g.stance[pv.key]} : {};
+        const prot = pv?.key ? gaProtState(s.file, pv) : null;
+        const protection = prot && (prot.tires || prot.glass || prot.body) ? {tires: prot.tires, glass: prot.glass, body: prot.body} : null;
+        const bits = [
+          Object.keys(savedMods).length ? `${Object.keys(savedMods).length} mods` : '',
+          Object.keys(stance).length ? `${Object.keys(stance).length} stance` : '',
+          protection ? 'Bulletproof' : '',
+        ].filter(Boolean);
+        const list = infLoadPresets();
+        list.unshift({id: 'bp_' + Date.now().toString(36), name, summary: bits.join(' · ') || 'Base setup', mods: savedMods, stance, protection});
+        infSavePresets(list);
+        gaRender();
+        toast(`Saved Infamous build preset "${name}".`, 'ok');
+        return;
+      }
+      if (a === 'ge-bp-apply') {
+        const bp = infLoadPresets().find(x => x.id === b.dataset.bpid);
+        const cars = geCars(s, gaPlan(s.file)), car = cars.find(c => c.id === S.ga.ge.sel);
+        if (!bp || !car) { toast('Preset or active car not found.', 'error'); return; }
+        const pv = car.v, slots = geSlots(s.file, car.model) || [];
+        let applied = 0, skipped = 0;
+        if (bp.mods && typeof bp.mods === 'object' && car.kind === 'car' && pv?.key && pv.modEdit) {
+          g.mods ||= {};
+          const dst = g.mods[pv.key] || (g.mods[pv.key] = {});
+          for (const [slotId, part] of Object.entries(bp.mods)) {
+            const sl = slots.find(x => x.slot === slotId);
+            if (sl && (part === null || (sl.options || []).includes(part))) { dst[slotId] = part; applied++; }
+            else skipped++;
+          }
+          if (!Object.keys(dst).length) delete g.mods[pv.key];
+        }
+        if (bp.stance && typeof bp.stance === 'object' && pv?.key && pv.stanceEdit) {
+          g.stance ||= {};
+          const dst = g.stance[pv.key] || (g.stance[pv.key] = {});
+          for (const [ax, val] of Object.entries(bp.stance)) {
+            if (typeof val === 'number' && Number.isFinite(val)) { dst[ax] = val; applied++; }
+          }
+          if (!Object.keys(dst).length) delete g.stance[pv.key];
+        }
+        if (bp.protection && pv?.key && pv.protectionEdit) {
+          g.protection ||= {};
+          g.protection[pv.key] = {tires: !!bp.protection.tires, glass: !!bp.protection.glass, body: !!bp.protection.body};
+          applied++;
+        }
+        if (applied > 0) g.exp = true;
+        gaTidy(s.file); gaRender();
+        toast(applied ? `Applied "${bp.name}" (${applied} settings${skipped ? `, ${skipped} incompatible skipped` : ''}).` : `No compatible settings from "${bp.name}" for this vehicle.`, applied ? 'ok' : 'error');
+        return;
+      }
+      if (a === 'ge-bp-copy') {
+        const bp = infLoadPresets().find(x => x.id === b.dataset.bpid);
+        if (!bp) return;
+        try {
+          const payload = {v: 1, name: bp.name, mods: bp.mods || {}, stance: bp.stance || {}, protection: bp.protection || null};
+          const code = 'INFBUILD1-' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code).then(() => toast('Copied INFBUILD1- preset code.', 'ok'), () => prompt('Copy your Infamous build code:', code));
+          else prompt('Copy your Infamous build code:', code);
+        } catch { toast('Could not encode build preset.', 'error'); }
+        return;
+      }
+      if (a === 'ge-bp-import') {
+        const raw = prompt('Paste an INFBUILD1- build preset code:');
+        if (!raw || !raw.trim()) return;
+        const txt = raw.trim();
+        if (!txt.startsWith('INFBUILD1-')) { toast('Invalid code — expected an INFBUILD1- build preset code.', 'error'); return; }
+        try {
+          const obj = JSON.parse(decodeURIComponent(escape(atob(txt.slice(10)))));
+          if (!obj || typeof obj !== 'object' || typeof obj.name !== 'string') throw new Error('bad');
+          const name = obj.name.trim().slice(0, 48) || 'Imported Build';
+          const mods = obj.mods && typeof obj.mods === 'object' && !Array.isArray(obj.mods) ? obj.mods : {};
+          const stance = obj.stance && typeof obj.stance === 'object' && !Array.isArray(obj.stance) ? obj.stance : {};
+          const protection = obj.protection && typeof obj.protection === 'object' ? {tires: !!obj.protection.tires, glass: !!obj.protection.glass, body: !!obj.protection.body} : null;
+          const bits = [
+            Object.keys(mods).length ? `${Object.keys(mods).length} mods` : '',
+            Object.keys(stance).length ? `${Object.keys(stance).length} stance` : '',
+            protection && (protection.tires || protection.glass || protection.body) ? 'Bulletproof' : '',
+          ].filter(Boolean);
+          const list = infLoadPresets();
+          list.unshift({id: 'bp_' + Date.now().toString(36), name, summary: bits.join(' · ') || 'Imported build', mods, stance, protection});
+          infSavePresets(list);
+          gaRender();
+          toast(`Imported build preset "${name}".`, 'ok');
+        } catch { toast('Invalid or corrupted INFBUILD1- preset code.', 'error'); }
+        return;
+      }
+      if (a === 'ge-bp-del') {
+        const list = infLoadPresets().filter(x => x.id !== b.dataset.bpid);
+        infSavePresets(list);
+        gaRender();
+        toast('Preset removed.', 'ok');
         return;
       }
       if (a === 'ga-fleet-radio') {
@@ -21980,6 +22535,37 @@
           if (car.v?.spotId) delete g.remove[car.v.spotId]; }
         gaTidy(s.file); gaRender();
         ($(`[data-act="ga-rmloose"][data-rid="${CSS.escape(rid)}"]`) || $('#ga-mine-q') || $('[data-ga-q]'))?.focus({preventScroll: true});
+        return;
+      }
+      if (a === 'ga-loose-park') {              // park a non-garage vehicle into an empty garage/parking spot or replace a parked car
+        const lid = b.dataset.lid, model = b.dataset.model, plate = (b.dataset.plate || '').trim();
+        const sel = $(`select[data-ga-loose-dest="${CSS.escape(lid)}"]`);
+        const dest = sel?.value || S.ga.looseDest?.[lid] || '';
+        const G = S.garage[s.file], m = G ? gaIndex(G).byId.get(model) : null;
+        if (!dest || !m) return;
+        const spotId = dest.slice(2), isRep = dest.startsWith('r:');
+        const isAmbient = /:ambient:/.test(spotId);
+        if (isAmbient || m.tag === 'garage_unseen' || gaBare(m)) g.exp = true;
+        const pol = b.dataset.police === '1' && !!m.policeLook;
+        const variant = pol && b.dataset.variant ? (gaVariant(m, b.dataset.variant)?.id || '') : '';
+        if (isRep) {
+          const cur = gaCarAt(s.file, spotId);
+          g.replace[spotId] = {spot: spotId, ident: spotId, model, label: m.label || m.name || model,
+            ...(pol ? {police: true} : {}), ...(variant ? {variant} : {})};
+          delete g.remove[spotId];
+          if (cur.v?.key) { delete g.plates[cur.v.key]; delete g.upgrades[cur.v.key]; }
+          gaTidy(s.file); gaRender();
+          toast(T(`Staged ${m.label || m.name || model} to replace ${cur.label || 'car'} in ${gaSpotWords(s.file, spotId)}.`), 'ok');
+        } else {
+          const rec = (pol || (m.class === 'Watercraft' && m.callable && gaSlotDefault(G))) ? 'donor' : gaAutoRecord(m);
+          const entry = {model, spot: spotId, record: rec,
+            ...(rec === 'donor' && plate ? {plate} : {}),
+            ...(pol ? {police: true} : {}), ...(variant ? {variant} : {}),
+            ...(m.class === 'Watercraft' && m.callable && gaSlotDefault(G) ? {slotModel: gaSlotDefault(G)} : {})};
+          gaPut(g, entry);
+          gaTidy(s.file); gaRender();
+          toast(T(`Staged ${m.label || m.name || model} into ${gaSpotWords(s.file, spotId)}.`), 'ok');
+        }
         return;
       }
       if (a === 'ga-replace') {                 // choose a model for this car's spot; switches straight to Add a car
@@ -23043,6 +23629,19 @@
     if (el.dataset.geStance !== undefined) geStanceInput(el, true);
     if (el.dataset.geFuel !== undefined) geFuelInput(el, true);
     if (el.dataset.gaTrSize !== undefined || el.dataset.gaTrCqty !== undefined || el.dataset.gaTrCval !== undefined || el.dataset.gaTrSqty !== undefined || el.dataset.gaTrItemsel !== undefined) gaTrunkChange(el);
+    if (el.dataset.gaVehInsp !== undefined) {
+      infSetVehInsp(!!el.checked);
+      gaRender();
+      toast(el.checked ? 'CRC32 / Raw Record Inspector enabled.' : 'CRC32 / Raw Record Inspector hidden.', 'ok');
+      return;
+    }
+    if (el.dataset.gaLooseDest !== undefined) {
+      S.ga.looseDest ||= {};
+      S.ga.looseDest[el.dataset.gaLooseDest] = el.value;
+      const btn = el.closest('.ga-loose-park')?.querySelector('[data-act="ga-loose-park"] span');
+      if (btn) btn.textContent = T(el.value.startsWith('r:') ? 'Replace' : 'Park');
+      return;
+    }
     if (el.dataset.gaSpot !== undefined || el.dataset.gaRecord !== undefined || el.dataset.gaPolice !== undefined || el.dataset.gaGive !== undefined || el.dataset.gaExp !== undefined
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined

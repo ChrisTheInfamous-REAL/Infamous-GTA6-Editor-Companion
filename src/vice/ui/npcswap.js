@@ -473,6 +473,11 @@
         <div class="vc-sl-top">
           <p class="vc-sl-lead">Adjust ${whoName}’s proportions directly or stack on top of any NPC Swap look. <strong>Base</strong> leaves that control unchanged; minus makes it smaller/thinner/lower, plus bigger/fuller/higher (Muscle runs 0 to +1.0).</p>
           <div class="vc-sl-acts">
+            <button type="button" class="btn small quiet" data-act="npc-body-preset" data-who="${who}" data-preset="athletic">Athletic</button>
+            <button type="button" class="btn small quiet" data-act="npc-body-preset" data-who="${who}" data-preset="shredded">Shredded</button>
+            <button type="button" class="btn small quiet" data-act="npc-body-preset" data-who="${who}" data-preset="heavy">Heavy</button>
+            <button type="button" class="btn small quiet" data-act="npc-body-copy" data-who="${who}">Copy INFBODY1-</button>
+            <button type="button" class="btn small quiet" data-act="npc-body-import" data-who="${who}">Import code</button>
             ${stagedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-reset" data-who="${who}">Reset staged (${stagedCount})</button>` : ''}
             ${savedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-clear-save" data-who="${who}">Clear ${savedCount} saved</button>` : ''}
           </div>

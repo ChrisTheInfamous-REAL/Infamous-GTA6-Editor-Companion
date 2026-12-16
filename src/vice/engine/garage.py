@@ -956,11 +956,24 @@ SPOT = [J('slotid_vehicle_%d' % k) for k in range(3)]
 SPOT_INDEX = {h: k for k, h in enumerate(SPOT)}
 SPOT_ORDER = {(1, False): (0,), (2, False): (1, 0), (3, False): (0, 1, 2), (1, True): (0,), (2, True): (0, 1), (3, True): (0, 1, 2)}
 TRUNK_ITEM = {n: J('vehicle_trunk_storage_%d' % n) for n in (2, 4, 6, 10)}   # 10: the vans (TRUNKS OF ADDED CARS)
-# Trunk capacity & cargo editor (credits: Save Garage PR #227 by huoadf, verified against gta6-hash-database).
-TRUNK_SIZES = {n: J('vehicle_trunk_storage_%d' % n) for n in (2, 4, 6, 10)}
+# Trunk capacity & cargo editor (2 / 4 / 6 / 10 / 16 slots).
+TRUNK_SIZES = {n: J('vehicle_trunk_storage_%d' % n) for n in (2, 4, 6, 10, 16)}
 TRUNK_SIZE_BY_ITEM = {h: n for n, h in TRUNK_SIZES.items()}
-TRUNK_SLOTS = tuple(J('slotid_trunk_slot_%d' % i) for i in range(10))
+TRUNK_SLOTS = tuple(J('slotid_trunk_slot_%d' % i) for i in range(16))
 TRUNK_SLOT_INDEX = {h: i for i, h in enumerate(TRUNK_SLOTS)}
+
+# Bulletproof vehicle protection (console-tested Joaat part words: glass, run-flat tires, body armour).
+PROTECTION_WORDS = {
+    'glass': (0xb8f23806,),               # cmn_windows_statmod_bulletproof_01
+    'tires': (0x814a5969, 0x701436fd),    # cmn_tyre_armour_statmod_bulletproof_01 / _02
+    'body': (0xf9951ee2, 0x06f8b9a9),     # cmn_body_armour_statmod_bulletproof_03 / _04
+}
+PROTECTION_ALL_WORDS = frozenset(w for ws in PROTECTION_WORDS.values() for w in ws)
+PROTECTION_LOWER_BODY = frozenset((0xcdfb47ab, 0xdb37e224))
+PROTECTION_SKIP_CLASSES = frozenset((
+    'Motorcycles', 'Bikes', 'Cycles', 'Boats', 'Watercraft',
+    'Helicopters', 'Planes', 'Aircraft', 'Trailers', 'Trains',
+))
 S_STASH_CONTENT = 0xe2f17c38
 TRUNK_BAGS = (
     {'id': '8c703474', 'label': 'Narcotics Stash Bag', 'kind': 'narcotics'},
@@ -1737,8 +1750,25 @@ def plate_layout(left, right):
     return (left.ljust(PLATE_HALF) + ' ' * PLATE_GAP + right.rjust(PLATE_HALF)).encode('ascii')
 
 
-def plate_bytes(text):
-    """The 8 bytes of a plate the player wrote, in the game's layout (plate_halves; bad_plate for the placeholder)."""
+PLATE_BLANK = '        '
+BLANK_BYTES = b'        '
+
+
+def plate_bytes(text, allow_blank=False):
+    """The 8 bytes of a plate the player wrote, supporting blank plates (Experimental) and exact 8-position layouts."""
+    if not isinstance(text, str):
+        raise fl.FeatureError('bad_plate')
+    if text == '' or text.strip() == '':
+        if not allow_blank:
+            raise fl.FeatureError('bad_plate')
+        return BLANK_BYTES
+    if any(c not in PLATE_CHARS and c != ' ' for c in text):
+        raise fl.FeatureError('plate_characters')
+    if len(text) == PLATE_LEN and (' ' in text):
+        b8 = text.encode('ascii')
+        if b8.rstrip(b' \0') == PLACEHOLDER:
+            raise fl.FeatureError('bad_plate')
+        return b8
     b8 = plate_layout(*plate_halves(text))
     if b8.rstrip(b' \0') == PLACEHOLDER:
         raise fl.FeatureError('bad_plate')
@@ -2036,7 +2066,7 @@ def _car_mods(v, recs, cars=None):
     for r in v['vehicles']:
         car = cars.get(r['guid']) or {'key': None, 'index': None, 'why': 'layout'}
         m = by_item.get(r['item'])
-        why = None if car['why'] in (None, 'no_plate', 'street_record') else car['why']
+        why = None if car['why'] in (None, 'no_plate', 'street_record', 'not_parked') and car['index'] is not None else car['why']
         st = {'key': car['key'], 'index': car['index'], 'model': m['hash'] if m else None, 'why': why, 'words': None,
               'slots': {}}
         out[r['guid']] = st
@@ -3184,10 +3214,10 @@ def _target_id(kind, val):
 
 def _trunk_spec(x):
     """(size or None, slots or None) of one trunk edit ("trunks" entry or an add's "trunkEdit").
-    Enforces: size in (0, 2, 4, 6, 10); slotIndex in bounds of size (when given) and unique; qty == 1 for
+    Enforces: size in (0, 2, 4, 6, 10, 16); slotIndex in bounds of size (when given) and unique; qty == 1 for
     container stash bags and weapons; no duplicate commodity hashes inside one bag; quantities 1..TRUNK_QTY_MAX."""
     tsize = x.get('size')
-    if tsize is not None and (not isinstance(tsize, int) or isinstance(tsize, bool) or tsize not in (0, 2, 4, 6, 10)):
+    if tsize is not None and (not isinstance(tsize, int) or isinstance(tsize, bool) or tsize not in (0, 2, 4, 6, 10, 16)):
         raise fl.FeatureError('bad_request')
     tslots = None
     if 'slots' in x and x['slots'] is not None:
@@ -3242,7 +3272,7 @@ def _choice(choice):
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
                       'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel',
-                      'condition', 'radios', 'fleet'}:
+                      'condition', 'radios', 'fleet', 'protection'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
     untrack_raw = choice.get('untrack')
@@ -3286,8 +3316,8 @@ def _choice(choice):
         key = _hexid(x['key'], 'bad_request')
         if not key or any(e['key'] == key for e in edits):
             raise fl.FeatureError('bad_request')
-        new = plate_bytes(x['to'])
-        edits.append({'key': key, 'from': x['from'], 'to': plate_text(new), 'new': new})   # to: the plate as read() will show it
+        new = plate_bytes(x['to'], allow_blank=bool(choice.get('experimental')))
+        edits.append({'key': key, 'from': x['from'], 'to': '' if new == BLANK_BYTES else plate_text(new), 'new': new})
     up_raw = choice.get('upgrades')
     up_raw = [] if up_raw is None else up_raw
     if not isinstance(up_raw, list):
@@ -3778,13 +3808,34 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         radio_seen.add(vg)
         radios.append({'guid': vg, 'station': sh})
-    # fleet: whole-garage quick actions (repairAll, refuelAll, cleanAll, biggerTrunkAll, radioAll)
+    # protection: bulletproof tires, bullet-resistant glass & bulletproof body armour (experimental)
+    prot_raw = choice.get('protection')
+    prot_raw = [] if prot_raw is None else prot_raw
+    if not isinstance(prot_raw, list):
+        raise fl.FeatureError('bad_request')
+    protection, prot_seen = [], set()
+    for x in prot_raw:
+        if not isinstance(x, dict) or 'key' not in x or set(x) - {'key', 'tires', 'glass', 'body'}:
+            raise fl.FeatureError('bad_request')
+        key = _hexid(x['key'], 'bad_request')
+        if not key or key in prot_seen:
+            raise fl.FeatureError('bad_request')
+        vals = {}
+        for k in ('tires', 'glass', 'body'):
+            if k in x and x[k] is not None:
+                if not isinstance(x[k], bool):
+                    raise fl.FeatureError('bad_request')
+                vals[k] = x[k]
+        if vals:
+            prot_seen.add(key)
+            protection.append({'key': key, 'set': vals})
+    # fleet: whole-garage quick actions (repairAll, refuelAll, cleanAll, biggerTrunkAll, megaTrunkAll, bulletproofAll, radioAll)
     fleet_raw = choice.get('fleet')
     fleet = {}
     if fleet_raw is not None:
-        if not isinstance(fleet_raw, dict) or set(fleet_raw) - {'repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'radioAll'}:
+        if not isinstance(fleet_raw, dict) or set(fleet_raw) - {'repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'megaTrunkAll', 'bulletproofAll', 'radioAll'}:
             raise fl.FeatureError('bad_request')
-        for bk in ('repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll'):
+        for bk in ('repairAll', 'refuelAll', 'cleanAll', 'biggerTrunkAll', 'megaTrunkAll', 'bulletproofAll'):
             if bk in fleet_raw:
                 if not isinstance(fleet_raw[bk], bool):
                     raise fl.FeatureError('bad_request')
@@ -3799,10 +3850,13 @@ def _choice(choice):
             if sh not in CAR_RADIO_BY_HASH:
                 raise fl.FeatureError('bad_request')
             fleet['radioAll'] = sh
+    if (protection or fleet.get('bulletproofAll') or fleet.get('megaTrunkAll')
+            or any(t.get('size') == 16 for t in trunks)) and not exp:
+        raise fl.FeatureError('experimental_only')
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
             'mods': mods, 'sirens': sirens, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks,
-            'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet}
+            'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet, 'protection': protection}
 
 
 def _variant_of(a, mh, police, exp):
@@ -5997,8 +6051,8 @@ def _fleet_condition_list(b, fleet, explicit_conds):
     return list(by_key.values())
 
 
-def _fleet_trunk_edits(b, existing_edits):
-    """Build size-10 trunk upgrades for every eligible car with a native trunk (safe: skips exclusive and 0-trunk models)."""
+def _fleet_trunk_edits(b, existing_edits, target=10):
+    """Build size-10 or size-16 trunk upgrades for every eligible car with a native trunk (safe: skips exclusive and 0-trunk models)."""
     s = fl.Save(b)
     v = _view(s.text(SEC_INV))
     seen = {e['guid'] for e in existing_edits}
@@ -6014,11 +6068,98 @@ def _fleet_trunk_edits(b, existing_edits):
         if mh_inv not in MODELS or not MODELS[mh_inv].get('trunk'):
             continue
         tv = _trunk_view(v, r)
-        if tv['size'] >= 10:
+        if tv['size'] >= target:
             continue
-        out.append({'guid': g64, 'size': 10, 'slots': None})
+        out.append({'guid': g64, 'size': target, 'slots': None})
         seen.add(g64)
     return out
+
+
+def _read_protection(words):
+    """Current bulletproof protection flags from a vehicle record's tag-1 word list."""
+    ws = set(words or ())
+    return {
+        'tires': bool(ws & set(PROTECTION_WORDS['tires'])),
+        'glass': bool(ws & set(PROTECTION_WORDS['glass'])),
+        'body': bool(ws & set(PROTECTION_WORDS['body'])),
+    }
+
+
+def _protection_apply_words(words, want):
+    """Return a new tag-1 word list with requested bulletproof protection categories added or removed cleanly."""
+    out = list(words)
+    for kind in ('tires', 'glass', 'body'):
+        if kind not in want:
+            continue
+        cat_words = PROTECTION_WORDS[kind]
+        if want[kind]:
+            if kind == 'body':
+                out = [w for w in out if w not in PROTECTION_LOWER_BODY]
+            for w in cat_words:
+                if w not in out:
+                    out.append(w)
+        else:
+            drop = set(cat_words)
+            out = [w for w in out if w not in drop]
+    return out
+
+
+def _apply_protection(b, edits, bulletproof_all=False):
+    """Apply bulletproof tires, glass, and body armour word edits to vehicle records with full CRC-32 verification."""
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    vt = s.text(SEC_VEH)
+    try:
+        whole = fl.payload(vt, SEC_VEH)
+        recs = whole[K_RECORDS]
+        if not isinstance(recs, list):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        raise fl.FeatureError('garage_layout')
+    by_id = {}
+    for idx, rec in enumerate(recs):
+        raw = _record_raw(rec)
+        if raw is not None:
+            by_id[rec[K_REC_ID] & M32] = (idx, raw)
+    by_key = {e['key']: dict(e['set']) for e in edits}
+    if bulletproof_all:
+        for r in v['vehicles']:
+            k = r['cols'][V_KEY] & M32
+            if not k or k in by_key or k not in by_id:
+                continue
+            mh_inv = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
+            if mh_inv in MODELS and MODELS[mh_inv].get('class') in PROTECTION_SKIP_CLASSES:
+                continue
+            by_key[k] = {'tires': True, 'glass': True, 'body': True}
+    sets, log = [], []
+    for key, want in by_key.items():
+        if key not in by_id:
+            if not bulletproof_all:
+                raise fl.FeatureError('stale_item')
+            continue
+        idx, raw = by_id[key]
+        words = record_words(raw)
+        if words is None:
+            if not bulletproof_all:
+                raise fl.FeatureError('read_only')
+            continue
+        new_words = _protection_apply_words(words, want)
+        if new_words != words:
+            sets.append({'index': idx, 'words': new_words})
+            flags = ', '.join(k for k in ('tires', 'glass', 'body') if want.get(k)) or 'cleared'
+            log.append(f'Protection {fl.hexid(key)}: {flags}')
+    if not sets:
+        return b, []
+    vt2, edited = _write_record_edits(vt, recs, [], [], sets=sets)
+    whole2 = fl.payload(vt2, SEC_VEH)
+    expect = list(recs)
+    for idx, (raw_bytes, crc) in edited.items():
+        expect[idx] = dict(recs[idx], **{K_REC_CRC: _s32(crc) if recs[idx][K_REC_CRC] < 0 else crc,
+                                         K_REC_BYTES: {'$content': 'char_array', '$data': list(raw_bytes)}})
+    if whole2[K_RECORDS] != expect or set(edited) != {x['index'] for x in sets}:
+        raise fl.FeatureError('verify_failed')
+    s.set_text(SEC_VEH, vt2)
+    return s.save(), log
 
 
 def _apply(b, req):
@@ -6038,11 +6179,17 @@ def _apply(b, req):
             raise fl.FeatureError('stale_item')
     b, log = _apply_main(b, req)
     edits += req['_added_trunks']
-    if fleet.get('biggerTrunkAll'):
-        edits += _fleet_trunk_edits(b, edits)
+    if fleet.get('megaTrunkAll'):
+        edits += _fleet_trunk_edits(b, edits, target=16)
+    elif fleet.get('biggerTrunkAll'):
+        edits += _fleet_trunk_edits(b, edits, target=10)
     if edits:
         b, tlog = _apply_trunks(b, dict(req, trunks=edits))
         log += tlog
+    prots = list(req.get('protection') or ())
+    if prots or fleet.get('bulletproofAll'):
+        b, plog = _apply_protection(b, prots, bulletproof_all=bool(fleet.get('bulletproofAll')))
+        log += plog
     merged_conds = _fleet_condition_list(b, fleet, conds)
     if merged_conds or fleet.get('repairAll'):
         b, clog = _apply_condition(b, merged_conds, repair_all_costs=bool(fleet.get('repairAll')))
@@ -6437,7 +6584,7 @@ def read(b):
                         'items': [{'id': k, 'label': UPGRADES[k]['label'], 'category': UPGRADES[k]['category'],
                                    'detail': UPGRADES[k]['detail']} for k in UPGRADE_ORDER],
                         'experimental': True, 'tested': True, 'why': UPGRADES_NOTE},
-           'trunks': {'supported': '2, 4, 6, or 10 slots + stash bags / items (experimental)', 'why': 'Trunk size & slot contents editor.'},
+           'trunks': {'supported': '2, 4, 6, 10, or 16 slots + stash bags / items (experimental)', 'why': 'Trunk size & slot contents editor.'},
            'trunkCatalog': dict(TRUNK_CATALOG, items=_trunk_items()),
            'radioStations': list(CAR_RADIO_CATALOG),
            'perfWords': vst.perf_words(),
@@ -6555,7 +6702,19 @@ def read(b):
             rad_h = r['cols'][V_RADIO] & M32
             tv = _trunk_view(v, r)
             rcost = vst.repair_cost(r['cols'][V_REPAIR])
+            rinsp = {
+                'recordKey': fl.hexid(rk) if rk else None,
+                'recordIndex': rec_by_id[rk][0] if rk and rk in rec_by_id and len(rec_by_id[rk]) == 1 else None,
+                'modelHash': fl.hexid(mh) if mh is not None else None,
+                'itemHash': fl.hexid(r['item']),
+                'crc32': '%08x' % (zlib.crc32(rraw) & M32),
+                'rawBytes': len(rraw),
+                'sharedCount': key_uses.get(rk, 0) if rk else 0,
+                'wordCount': len(rwords) if rwords else 0,
+                'words': [fl.hexid(w) for w in (rwords or ())[:48]],
+            } if rraw is not None else None
             vehicles.append({'model': fl.hexid(mh) if mh is not None else None, 'item': fl.hexid(r['item']),
+                             'inspector': rinsp,
                              'label': label, 'where': where,
                              'storage': storage, 'guid': '%016x' % (r['guid'] & M64), 'tracked': tracked,
                              'modded': modded, 'slotModel': slot_model, 'owner': owner,
@@ -6591,6 +6750,9 @@ def read(b):
                              'upgradeEdit': bool(up) and not up['why'],
                              'upgradeWhy': (up or {'why': 'layout'})['why'],
                              'upgrades': {'installed': up['installed'], 'canAdd': up['canAdd'], 'blocked': up['blocked']} if up and not up['why'] else None,
+                             'protection': _read_protection(rwords),
+                             'protectionEdit': unshared_raw is not None and rwords is not None and (MODELS.get(mh_inv, {}).get('class') not in PROTECTION_SKIP_CLASSES),
+                             'protectionWhy': None if (unshared_raw is not None and rwords is not None and (MODELS.get(mh_inv, {}).get('class') not in PROTECTION_SKIP_CLASSES)) else ('vehicle_class' if MODELS.get(mh_inv, {}).get('class') in PROTECTION_SKIP_CLASSES else 'shared' if (rk and key_uses.get(rk, 0) > 1) else 'no_record'),
                              'installedParts': installed_parts,
                              # its visible mods (MODS; EXPERIMENTAL): whether the mod editor can change them, why not
                              # (not_parked, no_record, shared, street_record, layout or no_slots) and, when it can, the
