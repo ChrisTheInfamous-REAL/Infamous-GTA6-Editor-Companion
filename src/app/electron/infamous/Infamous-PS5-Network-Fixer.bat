@@ -157,7 +157,7 @@ function Add-ScopedRule($name, $params) {
             Direction     = 'Inbound'
             Action        = 'Allow'
             Profile       = 'Private'
-            RemoteAddress = 'LocalSubnet'
+            RemoteAddress = @('LocalSubnet', 'fe80::/10')
             Enabled       = 'True'
             ErrorAction   = 'Stop'
         }

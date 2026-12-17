@@ -11,6 +11,7 @@ const { pipeline } = require('node:stream/promises');
 const { isIP } = require('node:net');
 const { runLocalWorkerJob } = require('./local_worker.cjs');
 const { fetchRemote, requestRemote } = require('./proxy.cjs');
+const { getVelocityConfig, runVelocitySaveJob } = require('./velocity_bridge.cjs');
 const i18n = require('./i18n.js');
 const { SaveTemps } = require('./save_temps.cjs');
 const { prepareDecryptedSave, inspectExternalWorkspace } = require('./external_save.cjs');
@@ -697,6 +698,45 @@ async function pollHostedJob(options, created, operation, remoteSignal, emit) {
   }
 
 }
+// Function = Prepare GTA VI PS5 Workspace (JB keystone, ASAV header time/checksum, roomy chives.dat, SAVEDATA_BLOCKS)
+async function prepareGta6Ps5Workspace(python, resourceRoot, cwd, srcDir, dstDir, accountId, signal, emit) {
+  checkCanceled(signal);
+  const script = path.join(resourceRoot, 'infamous', 'engine', 'jb_prep.py');
+  if (!fs.existsSync(script)) return srcDir;
+  return new Promise((resolve, reject) => {
+    const args = [script, srcDir, dstDir];
+    if (accountId && /^[0-9a-fA-F]{16}$/.test(accountId)) args.push(workerAccountId(accountId.toLowerCase(), 'ps5'));
+    const child = spawn(python, args, {
+      cwd,
+      env: { ...process.env, PYTHONPATH: resourceRoot },
+    });
+    let stdout = '';
+    let stderr = '';
+    const canceled = () => { try { child.kill(); } catch {} reject(abortError()); };
+    signal?.addEventListener('abort', canceled, { once: true });
+    child.stdout.on('data', chunk => { stdout += chunk.toString('utf8'); });
+    child.stderr.on('data', chunk => { stderr += chunk.toString('utf8'); });
+    child.on('error', err => {
+      signal?.removeEventListener('abort', canceled);
+      reject(err);
+    });
+    child.on('close', code => {
+      signal?.removeEventListener('abort', canceled);
+      let parsed = null;
+      try { parsed = JSON.parse(stdout.trim()); } catch {}
+      if (code === 0 && parsed?.ok) {
+        if (parsed.gta6 && Array.isArray(parsed.notes) && emit) {
+          for (const note of parsed.notes) emit('log', { message: `[ps5-prep] ${note}` });
+        }
+        resolve(dstDir);
+      } else {
+        const msg = parsed?.error || stderr.trim() || stdout.trim() || `PS5 save pre-encrypt check failed (exit ${code}).`;
+        reject(new Error(msg));
+      }
+    });
+  });
+}
+
 // Function Batch Encryption
 async function runBatchSaveJob(options, saves, temporary, temps, emit) {
   const { signal, accountId, targetTitleId = '', output, workspace } = options;
@@ -738,14 +778,38 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
     }
     for (const [index, group] of groups.entries()) {
       checkCanceled(signal);
+      let savesForManifest = group.saves;
+      if (options.jbMode === true) {
+        const preparedSaves = [];
+        for (const [sIdx, save] of group.saves.entries()) {
+          const prepDir = path.join(temporary.directory, `jb-prep-${index}-${sIdx}`);
+          const root = await prepareGta6Ps5Workspace(
+            options.python, options.resourceRoot, options.workDir, save.root, prepDir, group.owner, signal, emit
+          );
+          preparedSaves.push({ ...save, root });
+        }
+        savesForManifest = preparedSaves;
+      }
       const manifest = path.join(temporary.directory, `hosted-${index}.json`);
       const input = path.join(temporary.directory, `hosted-${index}.zip`);
       const result = path.join(temporary.directory, `hosted-result-${index}.zip`);
       const normalized = path.join(temporary.directory, `hosted-normalized-${index}.zip`);
-      await fsPromises.writeFile(manifest, JSON.stringify({ saves: group.saves }));
+      await fsPromises.writeFile(manifest, JSON.stringify({ saves: savesForManifest }));
       await runZip(options.python, options.resourceRoot, options.workDir, 'hosted-pack', manifest, input, { signal });
       emit('status', { message: `Encrypting batch ${index + 1} of ${groups.length} (${group.saves.length} saves)…` });
+      const velBatch = getVelocityConfig();
       const id = await withRemoteDeadline({ signal, timeoutMs: options.timeoutMs ?? 3600000, operation: 'encrypt' }, async remoteSignal => {
+        if (velBatch.active) {
+          const completed = await runVelocitySaveJob({
+            url: velBatch.url, operation: 'encrypt', platform: 'ps5',
+            accountId: workerAccountId(group.owner, 'ps5'), inputs: [input],
+            resultPath: result, proxyUrl: options.proxyUrl, signal: remoteSignal,
+            onLog: (message) => emit('log', { message }),
+            onStatus: (message) => emit('status', { message }),
+          });
+          emit('job', { jobId: completed.jobId, operation: 'encrypt' });
+          return completed.jobId;
+        }
         const created = await createRemoteJob({ ...options, operation: 'encrypt', platform: 'ps5',
           accountId: workerAccountId(group.owner, 'ps5'), inputs: [input], signal: remoteSignal });
         if (!created.job_id) throw new Error('GarlicSaves did not return a job ID. Check the dashboard before retrying.');
@@ -848,11 +912,12 @@ async function runSaveJob(options, trustedInspection) {
     throw new Error('Choose a target PPSA and the destination region\'s PS5 keystone before using GarlicWorker ReRegion.');
   }
   const localHost = String(oracleHost || '').trim();
+  const velocity = !local ? getVelocityConfig() : { active: false };
   if (local) {
     if (!isIP(localHost)) throw new Error('enter a valid local oracle IP in Settings');
     if (!['ps4', 'ps5'].includes(platform)) throw new Error('unsupported local save platform');
     if (typeof ensureLocalWorker !== 'function') throw new Error('the local save helper is not available; restart InfamousGTA6 Editor');
-  } else if (!String(workerKey || '').trim()) {
+  } else if (!velocity.active && !String(workerKey || '').trim()) {
     if (sender && !sender.isDestroyed()) sender.send('device:event', { type: 'required' });
     throw new Error('Authorize the app first!');
   }
@@ -918,6 +983,11 @@ async function runSaveJob(options, trustedInspection) {
           targetTitleId, replacementKeystone: options.replacementKeystone, signal, sourceScan: scan,
         });
       }
+      if (platform === 'ps5' && options.jbMode === true) {
+        workspace = await prepareGta6Ps5Workspace(
+          python, resourceRoot, workDir, workspace, path.join(uploadRoot, 'jb-prep-workspace'), accountId, signal, emit
+        );
+      }
     }
     let jobId;
     if (local) {
@@ -951,6 +1021,24 @@ async function runSaveJob(options, trustedInspection) {
         uploadInputs = [archive];
       }
       await withRemoteDeadline({ signal, timeoutMs, operation }, async remoteSignal => {
+        if (velocity.active) {
+          emit('status', { message: `Uploading ${operation === 'decrypt' ? 'encrypted save' : 'save files'} to Velocity…` });
+          const completed = await runVelocitySaveJob({
+            url: velocity.url,
+            operation,
+            platform,
+            accountId: operation === 'decrypt' ? '' : workerAccountId(accountId, platform),
+            inputs: uploadInputs,
+            resultPath,
+            proxyUrl: options.proxyUrl,
+            signal: remoteSignal,
+            onLog: (message) => emit('log', { message }),
+            onStatus: (message) => emit('status', { message }),
+          });
+          jobId = completed.jobId;
+          emit('job', { jobId, operation });
+          return;
+        }
         emit('status', { message: `Uploading ${operation === 'decrypt' ? 'encrypted save' : 'save files'}…` });
         const created = await createRemoteJob({
           serverUrl, workerKey, proxyUrl: options.proxyUrl, operation,
@@ -1020,7 +1108,7 @@ async function planLocalFolderSaves(workspace, options, signal) {
     const platform = titlePlatform(sfo.titleId);
     if (!platform) throw new Error('The decrypted param.sfo needs a valid PPSA/CUSA Game ID.');
     const accountId = options.useCurrentAccount === true ? sfo.accountId : options.accountId;
-    if (!/^[0-9a-f]{16}$/i.test(accountId || '') || /^0+$/.test(accountId)) throw new Error('Choose a valid 16-digit target Account ID.');
+    if (!/^[0-9a-f]{16}$/i.test(accountId || '')) throw new Error('Choose a valid 16-digit target Account ID (use 0000000000000000 for an unactivated JB profile).');
     let filename = candidates.length === 1 && !/\.zip$/i.test(options.filename) ? options.filename : path.basename(root);
     try {
       const metadata = await readChivesFile(scan, path.join(root, 'chives.json'));
@@ -1637,7 +1725,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
     if (!pcStore || !['pc', 'localfolder'].includes(options?.localSource)) throw new Error('Choose a save from Save storage.');
     if (typeof options.storageRoot !== 'string' || !options.storageRoot) throw new Error('Refresh Save storage before resigning the save.');
     const accountId = String(options.accountId || '').trim().toLowerCase();
-    if (!/^[0-9a-f]{16}$/.test(accountId) || /^0+$/.test(accountId)) throw new Error('Choose a valid 16-digit target Account ID.');
+    if (!/^[0-9a-f]{16}$/.test(accountId)) throw new Error('Choose a valid 16-digit target Account ID (use 0000000000000000 for an unactivated JB profile).');
     const selected = await inspectSaveSelection(options, paths, signal, true);
     const settings = { ...options, accountId, useCurrentAccount: false,
       targetTitleId: typeof options.targetTitleId === 'string' ? options.targetTitleId.trim().toUpperCase() : options.targetTitleId };
@@ -1832,6 +1920,7 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
           oracleHost: options.oracleHost, operation: 'encrypt', platform: 'ps5', workspace,
           output, accountId, useCurrentAccount: useCurrent, targetTitleId,
           replacementKeystone: options.replacementKeystone,
+          jbMode: options.jbMode === true,
           batchSaveName: batch ? undefined : first.encryptedName,
         }, signal), inspected);
         const images = path.join(temp.directory, 'images');

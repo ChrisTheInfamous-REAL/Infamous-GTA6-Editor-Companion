@@ -189,5 +189,14 @@ contextBridge.exposeInMainWorld('infamous',{
   studio:(id,n)=>callInf('studio',id,n,window.localStorage.getItem('extraArt')!=='no'),
   credits:()=>callInf('credits'),
   notices:()=>callInf('notices'),
+  velocity:req=>callInf('velocity',req),
+  pickNpcFolder:()=>callInf('pickNpcFolder'),
+  openExternal:url=>callInf('openExternal',url),
+  discordSignIn:opts=>callInf('discordSignIn',opts),
+  discordCheck:opts=>callInf('discordCheck',opts),
+  gistAdminLoad:opts=>callInf('gistAdminLoad',opts),
+  gistAdminSave:opts=>callInf('gistAdminSave',opts),
+  discordDefaults:()=>callInf('discordDefaults'),
+  npcBuilder:()=>callInf('npcBuilder'),
   revision:cb=>{ipcRenderer.on('inf:revision',(_,copy)=>cb(copy))}
 });

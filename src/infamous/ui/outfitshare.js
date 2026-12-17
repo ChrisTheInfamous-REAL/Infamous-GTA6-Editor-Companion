@@ -184,11 +184,107 @@
     }
     return x;
   }
-  function parseFile(text) {
+  const DEFAULT_STATE = '44e21c90';
+  function xmlHash32(v) {
+    if (v == null) return null;
+    const s = String(v).trim();
+    if (!s) return null;
+    let sl = s.toLowerCase();
+    if (sl.startsWith('$0x')) sl = sl.slice(3);
+    else if (sl.startsWith('0x')) sl = sl.slice(2);
+    else if (sl.startsWith('$')) sl = sl.slice(1);
+    if (HEX8.test(sl)) return parseInt(sl, 16) >>> 0;
+    if (/^-?\d+$/.test(s)) {
+      const n = Number(s);
+      if (Number.isInteger(n) && n >= -0x80000000 && n <= 0xffffffff) return n >>> 0;
+    }
+    return null;
+  }
+  function xmlWho(v, defaultWho) {
+    const s = String(v || '').trim().toLowerCase();
+    if (!s) return LETTER[defaultWho] ? defaultWho : 'lucia';
+    if (['lucia', 'l', 'female', 'f', 'woman', 'cs_lucia', 'player_one', 'ig_lucia', 'mp_f_freemode_01'].includes(s) || s.includes('lucia')) return 'lucia';
+    if (['jason', 'j', 'male', 'm', 'man', 'cs_jason', 'player_zero', 'ig_jason', 'mp_m_freemode_01'].includes(s) || s.includes('jason')) return 'jason';
+    return LETTER[defaultWho] ? defaultWho : 'lucia';
+  }
+  function parseXml(text, defaultWho) {
+    if (/<!(?:DOCTYPE|ENTITY)\b/i.test(text)) throw fail('share_bad_file', 'XML entities not allowed');
+    if (typeof DOMParser === 'undefined') throw fail('share_bad_file', 'XML parser unavailable');
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.querySelector('parsererror') || !doc.documentElement) throw fail('share_bad_file', 'bad XML');
+    const tagOf = el => String(el.localName || el.tagName || '').toLowerCase();
+    const getVal = (el, names) => {
+      const want = new Set(names.map(x => x.toLowerCase()));
+      for (const a of [...(el.attributes || [])]) if (want.has(a.name.toLowerCase()) && a.value.trim()) return a.value.trim();
+      for (const ch of [...(el.children || [])]) {
+        if (want.has(tagOf(ch))) {
+          for (const ak of ['value', 'hash', 'id', 'name']) { const av = ch.getAttribute(ak); if (av && av.trim()) return av.trim(); }
+          const txt = (ch.textContent || '').trim();
+          if (txt) return txt;
+        }
+      }
+      return null;
+    };
+    const root = doc.documentElement, rtag = tagOf(root);
+    const outfitTags = new Set(['outfit', 'wardrobeoutfit', 'pedoutfit', 'coutfit', 'outfitslot']);
+    let nodes = [];
+    if (outfitTags.has(rtag)) nodes = [root];
+    else {
+      nodes = [...root.children].filter(ch => outfitTags.has(tagOf(ch)));
+      if (!nodes.length) nodes = [...root.querySelectorAll('*')].filter(el => outfitTags.has(tagOf(el)));
+      if (!nodes.length) nodes = [root];
+    }
+    if (nodes.length > MAX_OUTFITS) throw fail('share_too_big');
+    const kitTags = new Set(['kit', 'item', 'piece', 'garment', 'component', 'outfitkit', 'part']);
+    const contTags = new Set(['kits', 'items', 'pieces', 'garments', 'components', 'outfitkits', 'parts']);
+    const defState = parseInt(DEFAULT_STATE, 16) >>> 0, defLabel = parseInt(GENERIC, 16) >>> 0;
+    return nodes.map((node, i) => {
+      const where = `outfit ${i + 1}`;
+      const who = xmlWho(getVal(node, ['character', 'who', 'ped', 'pedmodel', 'model', 'gender']), defaultWho);
+      const rawLab = getVal(node, ['label', 'wardrobename', 'labelhash', 'namehash']);
+      const label = (rawLab ? xmlHash32(rawLab) : null) ?? defLabel;
+      const rawFlag = getVal(node, ['flag', 'flags', 'outfitflag']);
+      let flag = rawFlag && /^\d+$/.test(rawFlag) ? Number(rawFlag) : 0;
+      if (!Number.isInteger(flag) || flag < 0 || flag > 999) flag = 0;
+      const rawName = (getVal(node, ['name', 'title', 'labelname', 'displayname']) || '').replace(CTRL_ALL, ' ').trim().slice(0, MAX_NAME);
+      let kNodes = [];
+      for (const ch of [...node.children]) {
+        const tg = tagOf(ch);
+        if (kitTags.has(tg)) kNodes.push(ch);
+        else if (contTags.has(tg)) for (const sub of [...ch.children]) kNodes.push(sub);
+      }
+      if (!kNodes.length) kNodes = [...node.querySelectorAll('*')].filter(el => kitTags.has(tagOf(el)));
+      const seen = new Set(), ks = [], pieces = {};
+      for (const kn of kNodes) {
+        let rawG = getVal(kn, ['garment', 'garmenthash', 'id', 'hash', 'itemhash', 'kithash', 'item', 'value']);
+        if (!rawG && (kn.textContent || '').trim()) rawG = kn.textContent.trim();
+        const g = xmlHash32(rawG);
+        if (!g || seen.has(g)) continue;
+        const rawS = getVal(kn, ['state', 'statename', 'wearstate', 'statehash', 'wearstatehash']);
+        const st = (rawS ? xmlHash32(rawS) : null) || defState;
+        seen.add(g); ks.push([g, st]);
+        const pnm = getVal(kn, ['name', 'label', 'displayname']);
+        if (pnm && xmlHash32(pnm) == null) {
+          const cleanNm = pnm.replace(CTRL_ALL, ' ').trim().slice(0, MAX_NAME);
+          if (cleanNm) pieces[hex(g)] = cleanNm;
+        }
+        if (ks.length >= MAX_KITS) break;
+      }
+      if (!ks.length) throw fail('share_bad_file', where + ': no garments in XML');
+      checkOutfit(ks, label, flag, 'share_bad_file');
+      const x = {character: who, label: hex(label), flag, kits: ks.map(([g, s]) => [hex(g), hex(s)])};
+      if (rawName) x.name = rawName;
+      if (Object.keys(pieces).length) x.pieces = pieces;
+      return x;
+    });
+  }
+  function parseFile(text, defaultWho) {
     if (typeof text !== 'string') throw fail('share_bad_file');
     if (new TextEncoder().encode(text).length > MAX_FILE) throw fail('share_too_big');
+    const cleanText = text.replace(/^\uFEFF/, '');
+    if (cleanText.trimStart().startsWith('<')) return parseXml(cleanText, defaultWho);
     let obj;
-    try { obj = JSON.parse(text.replace(/^﻿/, '')); } catch { throw fail('share_bad_file', 'not JSON'); }
+    try { obj = JSON.parse(cleanText); } catch { throw fail('share_bad_file', 'not JSON or XML'); }
     if (!isObj(obj)) throw fail('share_bad_file');
     if (obj.format === LEGACY) {                       // the Outfit editor's earlier export (1.51.0): one outfit
       const extra = Object.keys(obj).some(k => !['format', 'version', 'character', 'slot', 'label', 'labelName', 'flag', 'kits'].includes(k));

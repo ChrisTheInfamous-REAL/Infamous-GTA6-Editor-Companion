@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves, showcase, backends
 import winfirewall
 import models3d
+import npcbuilder
 
 MAX_RECOVERY = 32 * 1024 * 1024
 
@@ -101,9 +102,9 @@ GTA_TITLES = list(gtatitles.KNOWN)      # GTA VI title IDs (regions); PPSA29660:
 # (strength, cardio and focus), growth.py (the four capacity bars), fog.py (the map), and teleport.py (where the player
 # loads in, the Teleport tab) while savedit.TELEPORT is on (held back from 1.49.0, on in 1.50.0); 1.55.0: radio.py (story-gated
 # radio tracks turned on) and phonecontacts.py (phone contacts put back or added), both experimental
-WORLD_KEYS = ('time', 'health', 'armour', 'lucia', 'jason', 'relationship', 'relationshipForce',
+WORLD_KEYS = ('time', 'weather', 'health', 'armour', 'lucia', 'jason', 'relationship', 'relationshipForce',
               'relationshipLevel', 'relationshipRaiseCap', 'levels', 'growth',
-              'fog', 'radio', 'contacts', 'charstate', 'worldstate', 'phone', 'npcswap') + (('teleport',) if savedit.TELEPORT else ())
+              'fog', 'radio', 'contacts', 'charstate', 'worldstate', 'phone', 'npcswap', 'gameMode') + (('teleport',) if savedit.TELEPORT else ())
 NOWIN = 0x08000000 if os.name == 'nt' else 0
 PY = sys.executable
 LAST_SEEN = {'t': time.time()}
@@ -323,6 +324,50 @@ def has_key_backend():
     """Whether at least one PS5 transfer-key (ppr_derive) backend is configured right now."""
     rt = BACKENDS_RT
     return bool(G.key) or bool(rt and rt['key_fallback'] is not None)
+
+
+def _fresh_infamous_cfg():
+    """Read latest infamousFeatures from config.json so Settings unlock takes effect immediately."""
+    try:
+        p = DATA / 'config.json'
+        if p.is_file():
+            d = json.loads(p.read_text('utf-8'))
+            if isinstance(d, dict):
+                return d
+    except Exception:
+        pass
+    return CFG
+
+
+def _npc_apply_save(slot_file, b64_data):
+    """Write edited JSAV bytes returned by Infamous's Custom NPC Builder back into Studio's active slot."""
+    import base64
+    slot = slot_by_file(slot_file) if STATE.get('session') else None
+    if not slot:
+        raise Fail('no_slot', 'No active save slot is open in Studio.')
+    raw = base64.b64decode(str(b64_data or ''))
+    if len(raw) < 16 or len(raw) > 8 * 1024 * 1024 or raw[:4] != b'JSAV':
+        raise Fail('bad_request', 'Edited save from Custom NPC Builder is not a valid JSAV file.')
+    sess = Path(STATE['session'])
+    if STATE.get('localEdit'):
+        ed_dir = sess / 'edited'
+        ed_dir.mkdir(parents=True, exist_ok=True)
+        (ed_dir / slot['inner']).write_bytes(raw)
+    else:
+        mod_dir = sess / 'mod' / Path(slot['dir']).name
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        (mod_dir / slot['inner']).write_bytes(raw)
+    # Also update working copy in slot['dir'] so all Studio tabs read the updated NPC immediately
+    (Path(slot['dir']) / slot['inner']).write_bytes(raw)
+    with LOCK:
+        CACHE.clear()
+        slot['edited'] = True
+        chg = list(slot.get('changes') or [])
+        if "Infamous's Custom NPC Builder" not in chg:
+            chg.append("Infamous's Custom NPC Builder")
+        slot['changes'] = chg
+    record_recent_slot(slot, action='npc_builder', mirror_downloads=False)
+    return {'ok': True, 'file': slot['file'], 'bytes': len(raw)}
 
 
 def backend_state():
@@ -1840,6 +1885,18 @@ def is_ps5_session():
     return str(plat.get('source') or 'ps5').lower() == 'ps5'
 
 
+def _read_explore_pack(b):
+    """Summary of the Exploration / True 100% Pack status on this save (standouts, WAiNK gate, fishing log)."""
+    from contrib import standout_discovery, waink_scans, fishing_log
+    out = {}
+    for key, mod in (('standouts', standout_discovery), ('waink', waink_scans), ('fishing', fishing_log)):
+        try:
+            out[key] = mod.read(b)
+        except Exception as e:
+            out[key] = {'error': repr(e)[:120]}
+    return out
+
+
 def completion_readers(b, parts=None):
     """(key, reader) for every part of the Completion tab. The checklist comes last: run in order with parts = the dict
     the results go into, it checks each line against the other parts' items (itemsAgree) without reading them again."""
@@ -1853,6 +1910,7 @@ def completion_readers(b, parts=None):
                ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
                ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
                ('cheats', lambda: challenges.read_cheats(b)),
+               ('explorePack', lambda: _read_explore_pack(b)),
                ('sidemissions', lambda: sidemissions.read(b))]
     readers.append(('checklist', lambda: checklist.read(b, parts=parts)))
     return readers
@@ -4194,10 +4252,69 @@ def b2_request_type(line):
         return None
 
 
-def prepare_overwrite_upload(meta_db, manifest_path, now=None):
-    """Experimental overwrite test: update the temporary upload catalogue and GFP5 file headers so the outgoing save
-    carries a non-future timestamp strictly newer than the console's existing save, clears PS Plus cloud auto-sync
-    flags, and assigns a fresh source device ID. Leaves the downloaded library's metadata.db and manifests untouched."""
+OVERWRITE_MODES = ('default', 'keep_app', 'flags_1', 'keep_dev', 'sfo_only')
+
+
+def _copy_app_tables(src_db_path, dst_db):
+    """Best-effort copy of app_info_tbl / app_service_* rows from downloaded metadata.db into generated-metadata.db."""
+    copied = 0
+    if not src_db_path or not Path(src_db_path).is_file():
+        return 0
+    src = sqlite3.connect(str(src_db_path))
+    try:
+        for tbl in ('app_info_tbl', 'app_service_ac_tbl', 'app_service_fgc_tbl'):
+            try:
+                rows = src.execute(f'SELECT * FROM {tbl}').fetchall()
+                if not rows:
+                    continue
+                placeholders = ','.join('?' * len(rows[0]))
+                dst_db.execute(f'DELETE FROM {tbl}')
+                dst_db.executemany(f'INSERT INTO {tbl} VALUES ({placeholders})', rows)
+                if tbl == 'app_info_tbl':
+                    copied = len(rows)
+            except sqlite3.Error:
+                continue
+    finally:
+        src.close()
+    return copied
+
+
+def _snapshot_catalogue(meta_db):
+    """Redacted one-line summary of generated-metadata.db for PS5 Overwrite Lab diagnostics (no PII)."""
+    try:
+        db = sqlite3.connect(str(meta_db))
+        try:
+            dev = db.execute('SELECT platform, device_id, device_model FROM device_info_tbl LIMIT 1').fetchone()
+            usr = db.execute('SELECT savedata_auto_upload, savedata_auto_sync, online_user, target_owner FROM user_info_tbl LIMIT 1').fetchone()
+            sd = db.execute('SELECT title_id, size, format_type, upload_setting, already_exists, last_modified_time FROM users_savedata_tbl LIMIT 1').fetchone()
+            de = db.execute('SELECT id, target_type, target_subtype, actual_size FROM dir_entry_info_tbl LIMIT 1').fetchone()
+            apps = db.execute('SELECT COUNT(*) FROM app_info_tbl').fetchone()[0]
+            return {
+                'platform': dev[0] if dev else None,
+                'device_id_prefix': (str(dev[1])[:8] + '...') if dev and dev[1] else None,
+                'auto_upload': usr[0] if usr else None,
+                'auto_sync': usr[1] if usr else None,
+                'title_id': sd[0] if sd else None,
+                'size': sd[1] if sd else None,
+                'format_type': sd[2] if sd else None,
+                'upload_setting': sd[3] if sd else None,
+                'already_exists': sd[4] if sd else None,
+                'last_modified_time': sd[5] if sd else None,
+                'dir_id': de[0] if de else None,
+                'target_type': de[1] if de else None,
+                'target_subtype': de[2] if de else None,
+                'app_info_rows': apps,
+            }
+        finally:
+            db.close()
+    except Exception as exc:
+        return {'snapshot_error': repr(exc)}
+
+
+def prepare_overwrite_upload(meta_db, manifest_path, now=None, mode='default', source_meta=None):
+    """Experimental overwrite lab: prepare temporary upload catalogue and GFP5 headers using one of 5 isolated modes.
+    Leaves the downloaded library's metadata.db and manifests untouched."""
+    mode = mode if mode in OVERWRITE_MODES else 'default'
     now_ts = int(time.time() if now is None else now)
     meta_db = Path(meta_db)
     manifest_path = Path(manifest_path)
@@ -4235,15 +4352,31 @@ def prepare_overwrite_upload(meta_db, manifest_path, now=None):
     if new_ts >= savetimes.LATEST:
         new_ts = savetimes.LATEST - 1
 
+    app_rows = 0
     db = sqlite3.connect(str(meta_db))
     try:
         db.execute('PRAGMA journal_mode = DELETE')
-        db.execute(
-            'UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0, upload_setting = 0',
-            (new_ts,),
-        )
-        db.execute('UPDATE user_info_tbl SET savedata_auto_upload = 0, savedata_auto_sync = 0')
-        db.execute('UPDATE device_info_tbl SET device_id = ?', (secrets.token_hex(16),))
+        if mode == 'default':
+            db.execute('UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0, upload_setting = 0', (new_ts,))
+            db.execute('UPDATE user_info_tbl SET savedata_auto_upload = 0, savedata_auto_sync = 0')
+            db.execute('UPDATE device_info_tbl SET device_id = ?', (secrets.token_hex(16),))
+        elif mode == 'keep_app':
+            app_rows = _copy_app_tables(source_meta, db)
+            db.execute('UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0, upload_setting = 0', (new_ts,))
+            db.execute('UPDATE user_info_tbl SET savedata_auto_upload = 0, savedata_auto_sync = 0')
+            db.execute('UPDATE device_info_tbl SET device_id = ?', (secrets.token_hex(16),))
+        elif mode == 'flags_1':
+            app_rows = _copy_app_tables(source_meta, db)
+            db.execute('UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 1, upload_setting = 1', (new_ts,))
+            db.execute('UPDATE user_info_tbl SET savedata_auto_upload = 0, savedata_auto_sync = 0')
+            db.execute('UPDATE device_info_tbl SET device_id = ?', (secrets.token_hex(16),))
+        elif mode == 'keep_dev':
+            app_rows = _copy_app_tables(source_meta, db)
+            db.execute('UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0, upload_setting = 1', (new_ts,))
+            db.execute('UPDATE user_info_tbl SET savedata_auto_upload = 0, savedata_auto_sync = 0')
+        elif mode == 'sfo_only':
+            app_rows = _copy_app_tables(source_meta, db)
+            db.execute('UPDATE users_savedata_tbl SET last_modified_time = ?, already_exists = 0, upload_setting = 1', (new_ts,))
         db.commit()
     finally:
         db.close()
@@ -4277,7 +4410,7 @@ def prepare_overwrite_upload(meta_db, manifest_path, now=None):
     return old_max or None, new_ts, updated_headers
 
 
-def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
+def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False, overwrite_mode='default'):
     """Send the session's saves back to the PS5: to the account they came from, or, with target (another user on this PS5,
     an 8-hex user ID), as that account's saves, signed for it first (copy_to_user)."""
     c = STATE['console']; sess = Path(STATE['session']); lib = sess / 'lib'; up = sess / 'upload'; up.mkdir(exist_ok=True)
@@ -4287,15 +4420,23 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
     user, entry_id = STATE['user'], STATE['entryId']
     if target and target.lower() != str(user['id']).lower():
         entry_id, user = copy_to_user(sess, lib, entry_id, target.lower())
+    src_meta = lib / 'Transfer-Metadata' / 'metadata.db'
     run_tool(['poc.dt_metadata', '--output', str(up / 'generated-metadata.db'), '--user-id', user['id'], '--assets', str(lib),
               '--user-name', user['name'], '--manifest-output', str(up / 'generated-upload-manifest.json'),
-              '--source', str(lib / 'Transfer-Metadata' / 'metadata.db'), '--entry-id', str(entry_id)])
+              '--source', str(src_meta), '--entry-id', str(entry_id)])
+    overwrite_mode = overwrite_mode if overwrite_mode in OVERWRITE_MODES else 'default'
+    cat_snap = None
     if overwrite:
-        old_ts, new_ts, hdr_count = prepare_overwrite_upload(
-            up / 'generated-metadata.db', up / 'generated-upload-manifest.json'
-        )
-        log('Replace without deleting is on (Experimental): stamped current time %s (was %s), cleared auto-sync flags, and updated %d file headers with a fresh source device ID.'
-            % (savetimes.iso(new_ts) or str(new_ts), savetimes.iso(old_ts) or 'none', hdr_count))
+        try:
+            old_ts, new_ts, hdr_count = prepare_overwrite_upload(
+                up / 'generated-metadata.db', up / 'generated-upload-manifest.json',
+                mode=overwrite_mode, source_meta=src_meta,
+            )
+            cat_snap = _snapshot_catalogue(up / 'generated-metadata.db')
+            log('[PS5-OVERWRITE-LAB] mode=%s ts=%s (was %s) headers=%d catalogue=%s'
+                % (overwrite_mode, savetimes.iso(new_ts) or str(new_ts), savetimes.iso(old_ts) or 'none', hdr_count, json.dumps(cat_snap, sort_keys=True)))
+        except Exception as exc:
+            log('[PS5-OVERWRITE-LAB] mode=%s prepare_error=%r (falling back to standard catalogue)' % (overwrite_mode, exc))
     manifest = json.loads((up / 'generated-upload-manifest.json').read_text('utf-8'))
     expected = {(str(key), row['path']): int(row['size']) for key, entry in manifest.items() for row in entry['files']}
     total = len(expected)
@@ -4333,8 +4474,13 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
     catalogue_sent = False
     stat_seen = False
     transfer_logged = False
+    wire_trace = []
     for line in upload_lines(p.stdout, lambda: drain_until):
         line = line.rstrip(); low = line.lower()
+        if overwrite and len(wire_trace) < 60:
+            m_cmd = re.search(r'(?:cmd=0x[0-9a-f]+|response complete cmd=0x[0-9a-f]+|gfp5 id=\d+ type=\d+)', low)
+            if m_cmd:
+                wire_trace.append(m_cmd.group(0))
         if low.startswith('[data] cmd='):
             pending_b2 = low.startswith('[data] cmd=0xb2 ')
         elif pending_b2 and low.startswith('[data] body ('):
@@ -4450,6 +4596,9 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
                 if not network_hint:
                     if overwrite and not unsupported and (catalogue_sent or stat_seen):
                         hint_code = 'upload_overwrite_rejected'
+                        verdict = 'STOPPED_AFTER_HEADERS' if stat_seen else 'STOPPED_AFTER_CATALOGUE'
+                        log('[PS5-OVERWRITE-LAB] verdict=%s mode=%s files=0/%d wire=%s'
+                            % (verdict, overwrite_mode, total, ' -> '.join(wire_trace) or 'none'))
                         if stat_seen:
                             log('Replace without deleting: the PS5 read the catalogue and save headers, then stopped before transferring files (0 of %d).' % total)
                         else:
@@ -4471,6 +4620,9 @@ def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):
         elif 'traceback' in low or 'error' in low:
             log(line)
         if closed and finished and files == total:
+            if overwrite:
+                log('[PS5-OVERWRITE-LAB] verdict=SUCCESS mode=%s files=%d/%d wire=%s'
+                    % (overwrite_mode, files, total, ' -> '.join(wire_trace) or 'none'))
             break
     if files and (files != total or not finished or not closed):
         # Every file arrived whole (each receipt is checked against the manifest) but the PS5 never sent its finish or
@@ -4590,6 +4742,7 @@ def public_state(polling=False):
         s['encryptedCrypto'] = enc_crypto_ready()      # an encrypted PS5 save can be opened and exported (sign-in or worker)
         s['backupService'] = backup_state()
         s['backends'] = backend_state()
+        s['infamousFeatures'] = npcbuilder.public_state(_fresh_infamous_cfg())
         s['streamerMode'] = streamer_state()
         s['recentSavesCount'] = len(recentsaves.list_entries(DATA))
         fo = failover_state()
@@ -5640,6 +5793,33 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, out)
         if path == '/api/backend/settings':            # sanitized PS5 failover backend settings & chain (no secrets)
             return self._send(200, backend_state())
+        if path == '/api/npcbuilder/status':
+            return self._send(200, npcbuilder.public_state(_fresh_infamous_cfg()))
+        if path == '/api/npcbuilder/current-save':
+            import base64
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
+            if not slot:
+                return self._send(404, {'ok': False, 'error': 'no_slot'})
+            raw = slot_latest_bytes(slot)
+            return self._send(200, {'ok': True, 'file': slot['file'], 'name': slot['inner'], 'data': base64.b64encode(raw).decode('ascii')})
+        if path == '/npcbuilder' or path.startswith('/npcbuilder/'):
+            cfg_now = _fresh_infamous_cfg()
+            if not npcbuilder.read_config(cfg_now)['npcBuilderUnlocked']:
+                return self._send(403, {'error': 'locked', 'detail': 'Unlock Infamous Features in Settings first.'})
+            try:
+                npcbuilder.ensure_running(cfg_now)
+            except Exception as e:
+                return self._send(503, {'error': 'npcbuilder_unavailable', 'detail': str(e)})
+            sub = path[len('/npcbuilder'):] or '/'
+            st_code, ctype, raw = npcbuilder.proxy_request(sub, method='GET', query=url.query)
+            return self._send(st_code, raw=raw, ctype=ctype, headers={'Cache-Control': 'no-store'})
+        if path.startswith(('/data/', '/ex/', '/gen/', '/tex/', '/web/')):
+            cfg_now = _fresh_infamous_cfg()
+            if npcbuilder.read_config(cfg_now)['npcBuilderUnlocked'] and npcbuilder._port_open():
+                st_code, ctype, raw = npcbuilder.proxy_request(path, method='GET', query=url.query)
+                cc = 'private, max-age=3600' if path.startswith(('/tex/', '/gen/', '/ex/', '/data/thumbs/')) else 'no-store'
+                return self._send(st_code, raw=raw, ctype=ctype, headers={'Cache-Control': cc})
         if path == '/api/update/notes':                # the latest release's notes, as plain text, for the update prompt
             return self._send(200, UPDATER.notes())
         if path == '/api/state':
@@ -5669,7 +5849,7 @@ class H(BaseHTTPRequestHandler):
             if not slot:
                 return self._send(404, {'error': 'no_slot'})
             try:
-                import world, player, levels, growth, fog, discovery, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap
+                import world, player, levels, growth, fog, discovery, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap, gamemodes
                 b = slot_bytes(slot)
                 out = world.read(b)
             except Exception as e:
@@ -5677,7 +5857,7 @@ class H(BaseHTTPRequestHandler):
             out['errors'] = {}
             mods = (('player', player), ('levels', levels), ('growth', growth), ('fog', fog), ('discovery', discovery),
                     ('radio', radio), ('contacts', phonecontacts), ('charstate', charstate), ('worldstate', worldstate),
-                    ('phone', phonecustom), ('npcswap', npcswap)) \
+                    ('phone', phonecustom), ('npcswap', npcswap), ('gameModes', gamemodes)) \
                 + ((('teleport', teleport),) if savedit.TELEPORT else ())
             for key, mod in mods:   # each on its own: one that can't be read leaves the rest working
                 try:
@@ -5969,6 +6149,28 @@ class H(BaseHTTPRequestHandler):
         LAST_SEEN['t'] = time.time()
         try:
             n = int(self.headers.get('Content-Length') or 0)
+            if urlsplit(self.path).path == '/api/npcbuilder/start':
+                cfg_now = _fresh_infamous_cfg()
+                try:
+                    info = npcbuilder.ensure_running(cfg_now)
+                    return self._send(200, info)
+                except Exception as e:
+                    return self._send(400, {'ok': False, 'error': 'npcbuilder_unavailable', 'detail': str(e)})
+            if urlsplit(self.path).path == '/api/npcbuilder/apply-save':
+                body = self._json_body(n, limit=16 * 1024 * 1024)
+                return self._send(200, _npc_apply_save(body.get('file') or '', body.get('data') or ''))
+            if urlsplit(self.path).path.startswith('/npcbuilder/'):
+                cfg_now = _fresh_infamous_cfg()
+                if not npcbuilder.read_config(cfg_now)['npcBuilderUnlocked']:
+                    return self._send(403, {'error': 'locked'})
+                raw_body = self.rfile.read(n) if n > 0 else b''
+                sub = urlsplit(self.path).path[len('/npcbuilder'):] or '/'
+                st_code, ctype, raw = npcbuilder.proxy_request(
+                    sub, method='POST', body=raw_body,
+                    content_type=self.headers.get('Content-Type') or 'application/json',
+                    query=urlsplit(self.path).query,
+                )
+                return self._send(st_code, raw=raw, ctype=ctype, headers={'Cache-Control': 'no-store'})
             if urlsplit(self.path).path.startswith('/api/xbox-cloud/'):
                 if urlsplit(self.path).path == '/api/xbox-cloud/prepared':
                     raw = self._octets(n, limit=xboxsave.MAX_FILE)
@@ -6450,7 +6652,10 @@ class H(BaseHTTPRequestHandler):
                 ipv4 = isinstance(body, dict) and body.get('ipv4') is True     # IPv4 send-back (issue #48)
                 global_ipv6 = isinstance(body, dict) and body.get('globalIpv6') is True  # global IPv6 send-back (issue #56)
                 overwrite = isinstance(body, dict) and body.get('overwrite') is True     # experimental overwrite-without-deleting test
-                return self._send(200, {'job': start_job('upload', lambda: job_upload(to, ipv4, global_ipv6, overwrite))})
+                overwrite_mode = body.get('overwriteMode') if isinstance(body, dict) and isinstance(body.get('overwriteMode'), str) else 'default'
+                if overwrite_mode not in OVERWRITE_MODES:
+                    overwrite_mode = 'default'
+                return self._send(200, {'job': start_job('upload', lambda: job_upload(to, ipv4, global_ipv6, overwrite, overwrite_mode))})
             self._send(404, {'error': 'not_found'})
         except Fail as e:
             self._send(409, {'error': e.code, 'detail': str(e.detail)})

@@ -46,7 +46,7 @@ $firewallWorker = {
             $rules += New-NetFirewallRule -PolicyStore PersistentStore -Name $name -Group $group `
                 -DisplayName "InfamousGTA6 Editor temporary access ($protocol)" -Protocol $protocol `
                 -Direction Inbound -Action Allow -Enabled True -Profile Any -LocalPort $ports[$protocol] `
-                -RemoteAddress LocalSubnet -EdgeTraversalPolicy Block
+                -RemoteAddress @('LocalSubnet', 'fe80::/10') -EdgeTraversalPolicy Block
         }
         [void]$ready.Set()
         while (!$app.WaitForExit(2000) -and !$supervisor.HasExited) {}

@@ -212,16 +212,22 @@ class _State:
             raise fl.FeatureError('consumables_layout' if str(e) == 'guns_layout' else str(e)) from e
         qty = guns._column(inv[money.K_MAIN][Q], False)
         self.rows = {}                                           # item -> {'pos', 'guid', 'qty'}
+        self.other_owned = set()                                 # items already owned in list!=1 (e.g. list=3 gear tools) or non-root container
         for r in self.view['rows']:
             if r['item'] not in MOST or r['slot'] != SLOT_OF.get(r['item'], POCKET):
                 continue                                         # other items, and a consumable kept elsewhere (the safehouse)
-            if r['list'] != 1 or r['parent_guid'] != self.view['root'] or r['item'] in self.rows or qty[r['pos']] < 1:
+            if r['list'] != 1 or r['parent_guid'] != self.view['root']:
+                self.other_owned.add(r['item'])
+                continue
+            if r['item'] in self.rows or qty[r['pos']] < 1:
                 raise fl.FeatureError('consumables_layout')
             self.rows[r['item']] = {'pos': r['pos'], 'guid': r['guid'], 'qty': qty[r['pos']]}
 
     def value(self, h):
         row = self.rows.get(h)
-        return row['qty'] if row else 0
+        if row:
+            return row['qty']
+        return 1 if h in self.other_owned else 0
 
 
 # ---------------------------------------------------------------- read
@@ -370,6 +376,8 @@ def apply(b, choice):
         expect = {}                                              # h -> final qty expected
         for h, target, mode in wanted:
             cur = st.value(h)
+            if h in st.other_owned and h not in st.rows:
+                continue                                         # gear/container-owned tool (list!=1): keep untouched
             if mode == 'max':
                 if h not in st.rows:
                     add_.append((h, target))

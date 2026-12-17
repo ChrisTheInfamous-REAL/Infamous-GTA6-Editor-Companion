@@ -536,6 +536,12 @@ def _resolve_xml_model(raw_model, words, model_override=None):
             if HEX8.fullmatch(hx) and int(hx, 16) in g.MODELS:
                 return hx
             if len(hx) == 16 and re.fullmatch(r'[0-9a-f]{16}', hx):
+                # Known 64-bit Leonida community XML model hashes mapped to their retail 32-bit chassis
+                known64 = {
+                    '6c0088be0b1440a1': '50a8bee2',  # Hope again (Jet Bus) -> Bison 3800 (matches 60/92 record words; Nimbus jet crashes)
+                }
+                if hx in known64 and int(known64[hx], 16) in g.MODELS:
+                    return known64[hx]
                 for part in (hx[8:], hx[:8]):
                     if int(part, 16) in g.MODELS:
                         return part

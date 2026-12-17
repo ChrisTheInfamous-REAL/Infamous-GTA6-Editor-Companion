@@ -514,6 +514,7 @@ def apply(b, edits):
     if comp:
         import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep
         import collectibles2 as collectibles
+        from contrib import standout_discovery, stunt_completion, waink_scans, activities_complete, fishing_log, explore_unlock
         steps = [('compendium', compendium.apply), ('discovery', discovery.apply), ('challenges', challenges.apply),
                  ('cheats', challenges.apply_cheats), ('awards', challenges.apply_awards), ('gyms', gyms.apply),
                  ('activities', activities.apply), ('robberies', robberies.apply), ('fencing', fencing.apply),
@@ -523,7 +524,10 @@ def apply(b, edits):
                  ('gangs', gangs.apply), ('collectibles', collectibles.apply), ('tasks', tasks.apply),
                  ('sidemissions', sidemissions.apply),
                  ('missedEvents', socialposts.apply), ('storyFixes', storyfixes.apply),
-                 ('hideoutWatches', hideoutwatches.apply), ('heistPrep', heistprep.apply)]
+                 ('hideoutWatches', hideoutwatches.apply), ('heistPrep', heistprep.apply),
+                 ('standoutDiscovery', standout_discovery.apply), ('stuntsPack', stunt_completion.apply),
+                 ('wainkScans', waink_scans.apply), ('activitiesComplete', activities_complete.apply),
+                 ('fishingLog', fishing_log.apply), ('exploreUnlock', explore_unlock.apply)]
         steps = [(k, fn, comp.get(k)) for k, fn in steps]
         if comp.get('stuntDiscovery'):         # the stunt categories in the map's Discovery section follow the stunts
             try:
@@ -579,6 +583,10 @@ def apply(b, edits):
             if choice:
                 b, plog = _step(part, mod.apply, b, choice)
                 log += plog
+        if w.get('gameMode'):
+            import gamemodes
+            b, gmlog = _step('world.gameMode', gamemodes.apply, b, w['gameMode'])
+            log += gmlog
     if saved_outfits and log:                        # saved outfits an earlier version offered, picked then: left out, said so
         import outfits                               # (only next to real changes: on their own they change nothing)
         for who, names in outfits.retired_picks(saved_outfits).items():
@@ -888,7 +896,7 @@ STUNT_GROUPS = (
 )
 STUNTS_FOR_100 = 300            # the 100% checklist asks for any 300 of the game's 397 stunts
 COMPLETION_PARTS = ('compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles',
-                    'tasks', 'gangs', 'sidemissions')       # tasks and gangs: counter-only experiments (tasks.apply, gangs.apply);
+                    'tasks', 'gangs', 'sidemissions', 'standoutDiscovery', 'stuntsPack', 'wainkScans', 'activitiesComplete', 'fishingLog', 'exploreUnlock')       # tasks and gangs: counter-only experiments (tasks.apply, gangs.apply);
 # gangs also takes {'clear_found': [ids] | 'all', 'experimental': True}: operations already found cleared in all three
 # places (gangs.py THE SAFE SUBSET, experimental, tested on a PS5 by NexusRisen); it runs before 'hideoutWatches', which
 # then has nothing to do at a hideout whose watch the clear took (issue #116), and since 1.55.0 before 'collectibles',

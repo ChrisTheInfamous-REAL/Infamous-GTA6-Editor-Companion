@@ -20,6 +20,18 @@ SIMPLE, PERSIST, SPAWN, PED, LOOKS = 0x765fb4e3, 0x5399d3f4, 0xec2a7ce9, 0xe528f
 K = {'hour': '$0xc8893d05', 'minute': '$0xfb8c5018', 'second': '$0xae65d6cb', 'day': '$0xdbcb068b', 'month': '$0xbb64a995',
      'year': '$0x9ebbbabf'}
 WEATHER_CYCLE, WEATHER_SEASON = '$0x48981adb', '$0xd0186cd3'
+# Verified GTA VI 01.002.001 story season & weather cycle pairs (joaat hashes of season & cycle names,
+# cross-checked against ps5-gta6-weather, mod-weather-fix, VI-Patch, and real PS5 SARC0000 saves).
+WEATHER_PRESETS = (
+    ('winter1', 'Winter — Clear & Mild (Ch. 1)',    0x3eac282a, 0xd74c17e3),
+    ('spring0', 'Spring — Breezy & Showers (Ch. 2)', 0x6a4fdbc9, 0x011cfbc6),
+    ('spring1', 'Spring — Active Weather (Ch. 3)',   0x6a4fdbc9, 0x6f9d6d8a),
+    ('summer0', 'Summer — Tropical Storms (Ch. 4)',  0x91f6d955, 0xe402eeea),
+    ('autumn0', 'Autumn — Hurricane Season (Ch. 5)', 0x6c51f409, 0xb0f34e0c),
+)
+WEATHER_BY_ID = {pid: (lbl, sn, cy) for pid, lbl, sn, cy in WEATHER_PRESETS}
+WEATHER_BY_PAIR = {(sn, cy): (pid, lbl) for pid, lbl, sn, cy in WEATHER_PRESETS}
+SEASON_NAMES = {0x3eac282a: 'Winter', 0x6a4fdbc9: 'Spring', 0x91f6d955: 'Summer', 0x6c51f409: 'Autumn'}
 SPAWN_DATA, LAST_TIME = '$0xdee94c27', '$0x98775f68'
 HEALTH, MAX_HEALTH = '$0x0834e1d0', '$0x4802abf7'
 OUTFITS, ARMOUR_PARTS, ARMOUR, MAX_ARMOUR = '$0x32fe6867', '$0x5e8a4ee1', '$0x45b925e3', '$0x9f8e2fa0'
@@ -70,6 +82,14 @@ def read(b):
         weather['cycle'] = wc
     if ws is not None:
         weather['season'] = ws
+    if isinstance(ws, int) and isinstance(wc, int):
+        hit = WEATHER_BY_PAIR.get((ws & 0xffffffff, wc & 0xffffffff))
+        if hit:
+            weather['preset'], weather['label'] = hit
+        else:
+            sn = SEASON_NAMES.get(ws & 0xffffffff, 'Custom')
+            weather['label'] = '%s (0x%08x / 0x%08x)' % (sn, ws & 0xffffffff, wc & 0xffffffff)
+        weather['presets'] = [{'id': pid, 'label': lbl, 'season': sn, 'cycle': cy} for pid, lbl, sn, cy in WEATHER_PRESETS]
     ped = sec(PED)
     health = _num(je.get(ped, _code(PED) + [HEALTH]))
     looks = sec(LOOKS)
@@ -139,6 +159,28 @@ def apply(b, edit):
             log.append({'what': 'world', 'label': 'Time of day',
                         'from': '%02d:%02d' % (now['hour'], now['minute']),
                         'to': '%02d:%02d' % (h, m)})
+    if edit.get('weather') is not None:
+        we = edit['weather']
+        if isinstance(we, str) and we in WEATHER_BY_ID:
+            to_lbl, new_season, new_cycle = WEATHER_BY_ID[we]
+        elif isinstance(we, dict) and isinstance(we.get('season'), int) and isinstance(we.get('cycle'), int):
+            new_season, new_cycle = we['season'] & 0xffffffff, we['cycle'] & 0xffffffff
+            hit = WEATHER_BY_PAIR.get((new_season, new_cycle))
+            to_lbl = hit[1] if hit else ('0x%08x / 0x%08x' % (new_season, new_cycle))
+        else:
+            raise WorldError('bad_weather')
+        old_s = _opt_raw(secs[i_simple], _code(SIMPLE) + [WEATHER_SEASON])
+        old_c = _opt_raw(secs[i_simple], _code(SIMPLE) + [WEATHER_CYCLE])
+        if old_s is None or old_c is None:
+            raise WorldError('bad_weather')
+        if old_s != new_season or old_c != new_cycle:
+            t = secs[i_simple]
+            t = je.put(t, _code(SIMPLE) + [WEATHER_SEASON], je.fmt_int(new_season))
+            t = je.put(t, _code(SIMPLE) + [WEATHER_CYCLE], je.fmt_int(new_cycle))
+            secs[i_simple] = t
+            old_hit = WEATHER_BY_PAIR.get((old_s & 0xffffffff, old_c & 0xffffffff)) if isinstance(old_s, int) and isinstance(old_c, int) else None
+            from_lbl = old_hit[1] if old_hit else ('0x%08x / 0x%08x' % (old_s & 0xffffffff, old_c & 0xffffffff) if isinstance(old_s, int) and isinstance(old_c, int) else str(old_s))
+            log.append({'what': 'world', 'label': 'Weather season & cycle', 'from': from_lbl, 'to': to_lbl})
     if edit.get('health') is not None:
         v = float(edit['health'])
         if not 1 <= v <= HEALTH_MAX:

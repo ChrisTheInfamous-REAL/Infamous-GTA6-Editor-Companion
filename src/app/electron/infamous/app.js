@@ -11,7 +11,7 @@ const hub=$('infhub'),side=$('infside'),bar=$('infbar');
 const btn=(a,label,icon,cls='')=>`<button class="if-btn ${cls}" data-do="${a}" type="button">${ic(icon)}${label}</button>`;
 const ib=(a,label,icon)=>`<button type="button" class="if-icon" title="${label}" aria-label="${label}" data-do="${a}">${ic(icon)}</button>`;
 const links=[
- ['Workspace'],['home','Overview','layout-dashboard'],['vault','Save vault','archive'],
+ ['Workspace'],['home','Overview','layout-dashboard'],['vault','Save vault','archive'],['npcBuilder','Custom NPC Builder','user-round'],
  ['Games'],['vi','GTA VI Studio','car-front'],['v','GTA V','car'],
  ['PS5 transfer'],['console','My console','gamepad-2'],['download','Pull saves','arrow-down-to-line'],['upload','Return saves','arrow-up-from-line'],['library','Save library','library-big'],['cryptoTools','Save tools','key-round'],['history','Activity','history'],
  ['Preferences'],['settings','Settings','settings'],['checkUpdates','Check for updates','arrow-down-to-line'],['help','Help & support','circle-question-mark']
@@ -20,8 +20,8 @@ const actions=[...links.filter(x=>x.length>1),['files','Open a file or ZIP','fil
 const label=k=>actions.find(x=>x[0]===k)?.[1]||'Overview';
 let active='home',rows=[],detail=null,selected=0,paused=localStorage.getItem('infMotion')==='off'||(!localStorage.getItem('infMotion')&&matchMedia('(prefers-reduced-motion: reduce)').matches),busy=false;
 side.innerHTML=`<button type="button" class="if-logo" data-do="home"><img alt="" src="infamous/skull.png"><span>Infamous<small>GTA6 EDITOR</small></span></button>
-<nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}">${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
-doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.4</span></button>`);
+<nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}"${k==='npcBuilder'?' hidden':''}>${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
+doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.5</span></button>`);
 bar.innerHTML=`<div class="if-crumb"><span id="if-title">Overview</span><span id="if-busy" role="status" hidden>Working…</span></div>
 <button data-do="search" class="if-search" type="button">${ic('search')}Search tools and saves<kbd>Ctrl K</kbd></button>
 <div class="if-navright"><span id="if-live"><i></i>Local mode</span>${ib('motion','Pause motion','pause')}${btn('auth','Connect GarlicSaves','fingerprint','if-login')}</div>`;
@@ -46,7 +46,13 @@ async function task(text,fn){
   try{return await fn()}catch(err){say(String(err?.message||err).replace(/^Error invoking remote method .*?: (?:Error: )?/,'').slice(0,240),true)}
   finally{busy=false;$('if-busy').hidden=true}
 }
+let velActive=false;
 function signed(){
+  if(velActive){
+    $('if-live').innerHTML=`<i></i>Velocity`;
+    bar.querySelector('[data-do="auth"]').innerHTML=ic('badge-check')+'Velocity (api.vty.dev)';
+    return;
+  }
   const on=!!$('installationId')?.value;
   $('if-live').innerHTML=`<i></i>${on?'Authorized':'Local mode'}`;
   bar.querySelector('[data-do="auth"]').innerHTML=ic(on?'badge-check':'fingerprint')+(on?'GarlicSaves':'Connect GarlicSaves');
@@ -177,7 +183,7 @@ function syncPipeline(k=active){
 function setSettingsTab(tab){
   const page=$('settingsPage');
   if(!page)return;
-  const key=['general','storage','oracle','advanced'].includes(tab)?tab:'general';
+  const key=['general','storage','oracle','advanced','secret'].includes(tab)?tab:'general';
   page.querySelectorAll('.inf-stab').forEach(b=>b.classList.toggle('active',b.dataset.stab===key));
   page.querySelectorAll('.inf-spanel').forEach(p=>{const on=p.dataset.spanel===key;p.classList.toggle('active',on);p.hidden=!on});
   try{localStorage.setItem('infSettingsTab',key)}catch{}
@@ -202,6 +208,7 @@ function leave(k){
 }
 window.infNav={leave,syncPipeline,setSettingsTab,openFixer};
 function go(k){
+  if(k==='npcBuilder'){task("Starting Infamous's Custom NPC Builder…",()=>api.npcBuilder());return}
   if(k==='checkUpdates'){go('settings');setSettingsTab('general');requestAnimationFrame(()=>{$('updateCheckBtn')?.scrollIntoView({block:'center'});$('updateCheckBtn')?.click()});return}
   if(['home','vi','v','vault','cryptoTools'].includes(k)){open(k);return}
   if(['download','console','upload','library','settings','help','history'].includes(k)){
@@ -348,6 +355,260 @@ doc.addEventListener('click',e=>{
   const stab=e.target.closest('.inf-stab[data-stab]');
   if(stab){setSettingsTab(stab.dataset.stab);return}
 });
+function renderSecretToggle(st){
+  velActive=Boolean(st&&st.primary==='velocity');
+  signed();
+  if(!$('velUnlockedCard'))return;
+  const isVel=velActive;
+  $('velUseGarlicBtn')?.classList.toggle('btn-primary',!isVel);
+  $('velUseVelocityBtn')?.classList.toggle('btn-primary',isVel);
+  const badge=$('velActiveBadge');
+  if(badge)badge.textContent=isVel
+    ? 'Active PS5 backend: Velocity ('+(st.url||'https://api.vty.dev')+') — active across Pairing, Download, Upload, Browse Saves & GTA VI Studio.'
+    : 'Active PS5 backend: GarlicSaves (Default) — click Velocity above to switch all PS5 transfer & save tools.';
+}
+async function refreshSecretToggle(){
+  if(!api.velocity)return;
+  try{renderSecretToggle(await api.velocity({action:'state'}))}catch{}
+}
+if($('velUseVelocityBtn')){
+  const doSwitch=async to=>{
+    const msg=$('velStatus');
+    if(msg)msg.textContent='Switching backend…';
+    try{
+      const st=await api.velocity({action:'switch',primary:to});
+      renderSecretToggle(st);
+      if(msg)msg.textContent=to==='velocity'?'Switched to Velocity (https://api.vty.dev).':'Switched back to GarlicSaves.';
+    }catch(e){
+      if(msg)msg.textContent=e.message||'Could not switch backend.';
+    }
+  };
+  $('velUseGarlicBtn').onclick=()=>doSwitch('garlic');
+  $('velUseVelocityBtn').onclick=()=>doSwitch('velocity');
+  $('velTestBtn').onclick=async()=>{
+    const msg=$('velStatus');
+    if(msg)msg.textContent='Testing https://api.vty.dev…';
+    try{
+      const r=await api.velocity({action:'test'});
+      if(msg)msg.textContent=r.detail||(r.ok?'Velocity online.':'Velocity unreachable.');
+    }catch(e){
+      if(msg)msg.textContent=e.message||'Velocity test failed.';
+    }
+  };
+  refreshSecretToggle();
+}
+function renderNpcFeatures(st){
+  const unlocked=$('npcFeatUnlockedCard');
+  const open=Boolean(st&&st.npcBuilderUnlocked);
+  const navBtn=side.querySelector('[data-go="npcBuilder"]');
+  if(navBtn)navBtn.hidden=!open;
+  if(!unlocked)return;
+  unlocked.hidden=!open;
+  if(open){
+    const inp=$('npcFeatPathInput'), badge=$('npcFeatDetectBadge');
+    if(inp)inp.value=st.npcBuilderPath||'';
+    if(badge){
+      if(st.ready)badge.textContent='Local Custom NPC Builder detected and ready at: '+st.detectedRoot;
+      else if(st.found)badge.textContent='Found Custom-Build at '+st.detectedRoot+', but gta6-extract/sixng_out/clothes2 is missing next to it.';
+      else badge.textContent='Not found yet — move your "Custom NPC Builder" folder into the InfamousGTA6 Editor install folder or pick it below.';
+    }
+  }
+}
+async function refreshNpcFeatures(){
+  if(!api.velocity)return;
+  try{renderNpcFeatures(await api.velocity({action:'npc_state'}))}catch{}
+}
+if($('npcFeatBrowseBtn')){
+  $('npcFeatBrowseBtn').addEventListener('click',async()=>{
+    if(!api.pickNpcFolder)return;
+    const picked=await api.pickNpcFolder();
+    if(picked&&$('npcFeatPathInput'))$('npcFeatPathInput').value=picked;
+  });
+  $('npcFeatSavePathBtn')?.addEventListener('click',async()=>{
+    const msg=$('npcFeatStatus'), p=($('npcFeatPathInput')?.value||'').trim();
+    if(msg)msg.textContent='Checking folder…';
+    try{
+      const st=await api.velocity({action:'npc_set_path',path:p});
+      renderNpcFeatures(st);
+      if(msg)msg.textContent=st.ready?'Saved and verified!':'Folder saved (check gta6-extract next to Custom-Build).';
+    }catch(e){
+      if(msg)msg.textContent=e.message||'Invalid folder.';
+    }
+  });
+  $('npcFeatResetPathBtn')?.addEventListener('click',async()=>{
+    const msg=$('npcFeatStatus');
+    try{
+      const st=await api.velocity({action:'npc_set_path',path:''});
+      renderNpcFeatures(st);
+      if(msg)msg.textContent='Reset to auto-detect inside the InfamousGTA6 Editor install folder.';
+    }catch(e){
+      if(msg)msg.textContent=e.message||'Could not reset folder.';
+    }
+  });
+}
+// Standalone EXE-only Discord Sign-In & live JSON allowlist sync
+const DISCORD_TOKEN_KEY='infDiscordToken', DISCORD_USER_KEY='infDiscordUser', DISCORD_CID_KEY='infDiscordClientId', DISCORD_ALLOW_KEY='infDiscordAllowlistUrl', OWNER_GIST_TOKEN_KEY='infOwnerGistToken';
+const OWNER_ID='818129246102355998';
+let ownerEntries=[];
+function renderOwnerAllowlist(){
+  const tbody=$('ownerAllowlistRows');
+  if(!tbody)return;
+  if(!ownerEntries.length){
+    tbody.innerHTML='<tr><td colspan="3" class="hint">No Discord IDs in allowlist.json yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML=ownerEntries.map(e=>{
+    const isMe=e.id===OWNER_ID;
+    const escId=String(e.id).replace(/[<>&"]/g,'');
+    const escNote=String(e.note||'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    return `<tr><td><code>${escId}</code></td><td>${escNote||(isMe?'Owner':'')}</td><td>${isMe?'<span class="hint">Owner</span>':`<button type="button" data-owner-del="${escId}">Revoke</button>`}</td></tr>`;
+  }).join('');
+}
+function renderDiscordState(user){
+  const badge=$('discordUserBadge'), inBtn=$('discordSignInBtn'), refBtn=$('discordRefreshBtn'), outBtn=$('discordSignOutBtn'), adminCard=$('ownerAdminCard');
+  if(!badge)return;
+  if(user&&user.id){
+    badge.textContent=`Signed in as ${user.displayName||user.username} (@${user.username} · ID ${user.id})`;
+    if(inBtn)inBtn.hidden=true;
+    if(refBtn)refBtn.hidden=false;
+    if(outBtn)outBtn.hidden=false;
+    if(adminCard)adminCard.hidden=String(user.id)!==OWNER_ID;
+  }else{
+    badge.textContent='Sign in with your Discord account to link your profile.';
+    if(inBtn)inBtn.hidden=false;
+    if(refBtn)refBtn.hidden=true;
+    if(outBtn)outBtn.hidden=true;
+    if(adminCard)adminCard.hidden=true;
+  }
+}
+async function syncDiscordAccess(silent=false){
+  const token=localStorage.getItem(DISCORD_TOKEN_KEY)||'';
+  const allowlistUrl=($('discordAllowlistInput')?.value||localStorage.getItem(DISCORD_ALLOW_KEY)||'').trim();
+  const msg=$('discordStatus');
+  if(!token){
+    renderDiscordState(null);
+    if(api.velocity){try{renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:false}))}catch{}}
+    return;
+  }
+  if(!api.discordCheck){
+    try{renderDiscordState(JSON.parse(localStorage.getItem(DISCORD_USER_KEY)||'null'))}catch{}
+    refreshNpcFeatures();
+    return;
+  }
+  try{
+    const res=await api.discordCheck({token,allowlistUrl});
+    if(res&&res.user){
+      localStorage.setItem(DISCORD_USER_KEY,JSON.stringify(res.user));
+      renderDiscordState(res.user);
+      if(api.velocity)renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:Boolean(res.features&&res.features.npcBuilder)}));
+      if(!silent&&msg)msg.textContent='Access refreshed.';
+    }
+  }catch(e){
+    const errText=String(e?.message||e||'');
+    if(/expired/i.test(errText)){
+      localStorage.removeItem(DISCORD_TOKEN_KEY);localStorage.removeItem(DISCORD_USER_KEY);
+      renderDiscordState(null);
+      if(api.velocity)try{renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:false}))}catch{}
+      if(!silent&&msg)msg.textContent='Discord session expired — please sign in again.';
+      return;
+    }
+    try{renderDiscordState(JSON.parse(localStorage.getItem(DISCORD_USER_KEY)||'null'))}catch{}
+    refreshNpcFeatures();
+    if(!silent&&msg)msg.textContent=errText;
+  }
+}
+if($('discordSignInBtn')){
+  if($('discordClientIdInput'))$('discordClientIdInput').value=localStorage.getItem(DISCORD_CID_KEY)||'';
+  if($('discordAllowlistInput'))$('discordAllowlistInput').value=localStorage.getItem(DISCORD_ALLOW_KEY)||'';
+  $('discordClientIdInput')?.addEventListener('change',e=>localStorage.setItem(DISCORD_CID_KEY,(e.target.value||'').trim()));
+  $('discordAllowlistInput')?.addEventListener('change',e=>localStorage.setItem(DISCORD_ALLOW_KEY,(e.target.value||'').trim()));
+  if(api.discordDefaults){
+    api.discordDefaults().then(d=>{
+      if(d&&d.hasClientId&&d.hasAllowlist&&$('discordConfigRow'))$('discordConfigRow').hidden=true;
+    }).catch(()=>{});
+  }
+  $('discordSignInBtn').onclick=async()=>{
+    const msg=$('discordStatus');
+    const clientId=($('discordClientIdInput')?.value||localStorage.getItem(DISCORD_CID_KEY)||'').trim();
+    const allowlistUrl=($('discordAllowlistInput')?.value||localStorage.getItem(DISCORD_ALLOW_KEY)||'').trim();
+    if(clientId)localStorage.setItem(DISCORD_CID_KEY,clientId);
+    if(allowlistUrl)localStorage.setItem(DISCORD_ALLOW_KEY,allowlistUrl);
+    if(msg)msg.textContent='Opening Discord in your browser…';
+    try{
+      const res=await api.discordSignIn({clientId,allowlistUrl});
+      localStorage.setItem(DISCORD_TOKEN_KEY,res.token);
+      localStorage.setItem(DISCORD_USER_KEY,JSON.stringify(res.user||{}));
+      renderDiscordState(res.user);
+      if(api.velocity)renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:Boolean(res.features&&res.features.npcBuilder)}));
+      if(msg)msg.textContent='Signed in with Discord!';
+    }catch(e){
+      if(msg)msg.textContent=String(e?.message||e||'Discord sign-in failed.').replace(/^Error invoking remote method .*?: (?:Error: )?/,'');
+    }
+  };
+  $('discordRefreshBtn')?.addEventListener('click',()=>{
+    if($('discordStatus'))$('discordStatus').textContent='Refreshing access…';
+    syncDiscordAccess(false);
+  });
+  $('discordSignOutBtn')?.addEventListener('click',async()=>{
+    localStorage.removeItem(DISCORD_TOKEN_KEY);
+    localStorage.removeItem(DISCORD_USER_KEY);
+    renderDiscordState(null);
+    if(api.velocity)try{renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:false}))}catch{}
+    if($('discordStatus'))$('discordStatus').textContent='Signed out.';
+  });
+  // Owner-only GitHub Gist allowlist controls
+  if($('ownerGistTokenInput')){
+    $('ownerGistTokenInput').value=localStorage.getItem(OWNER_GIST_TOKEN_KEY)||'';
+    const cleanErr=e=>String(e?.message||e||'Request failed.').replace(/^Error invoking remote method .*?: (?:Error: )?/,'');
+    const loadGist=async()=>{
+      const tok=($('ownerGistTokenInput').value||'').trim(), msg=$('ownerAdminStatus');
+      if(!tok){if(msg)msg.textContent='Paste your GitHub Gist token first.';return}
+      localStorage.setItem(OWNER_GIST_TOKEN_KEY,tok);
+      if(msg)msg.textContent='Loading allowlist.json from GitHub Gist…';
+      try{
+        const res=await api.gistAdminLoad({token:tok});
+        ownerEntries=res.entries||[];
+        renderOwnerAllowlist();
+        if($('ownerAdminBody'))$('ownerAdminBody').hidden=false;
+        if(msg)msg.textContent=`Loaded ${ownerEntries.length} allowed user(s).`;
+      }catch(e){
+        if(msg)msg.textContent=cleanErr(e);
+      }
+    };
+    const saveGist=async(nextEntries,okMsg)=>{
+      const tok=($('ownerGistTokenInput').value||'').trim(), msg=$('ownerAdminStatus');
+      if(!tok){if(msg)msg.textContent='Paste your GitHub Gist token first.';return}
+      if(msg)msg.textContent='Saving to GitHub Gist…';
+      try{
+        const res=await api.gistAdminSave({token:tok,entries:nextEntries});
+        ownerEntries=res.entries||nextEntries;
+        renderOwnerAllowlist();
+        if(msg)msg.textContent=okMsg||'Saved to GitHub Gist!';
+      }catch(e){
+        if(msg)msg.textContent=cleanErr(e);
+      }
+    };
+    $('ownerAdminLoadBtn')?.addEventListener('click',loadGist);
+    $('ownerAddUserBtn')?.addEventListener('click',()=>{
+      const id=($('ownerAddIdInput')?.value||'').trim();
+      const note=($('ownerAddNoteInput')?.value||'').trim().slice(0,60);
+      const msg=$('ownerAdminStatus');
+      if(!/^\d{17,22}$/.test(id)){if(msg)msg.textContent='Discord User ID must be a 17–22 digit number.';return}
+      const next=[{id,note},...ownerEntries.filter(e=>e.id!==id)];
+      if($('ownerAddIdInput'))$('ownerAddIdInput').value='';
+      if($('ownerAddNoteInput'))$('ownerAddNoteInput').value='';
+      saveGist(next,`Added ${id} to allowlist.json!`);
+    });
+    $('ownerAllowlistRows')?.addEventListener('click',ev=>{
+      const id=ev.target?.dataset?.ownerDel;
+      if(!id||id===OWNER_ID)return;
+      saveGist(ownerEntries.filter(e=>e.id!==id),`Revoked ${id} from allowlist.json.`);
+    });
+  }
+  syncDiscordAccess(true);
+}else{
+  refreshNpcFeatures();
+}
 setSettingsTab(localStorage.getItem('infSettingsTab')||'general');
 api.revision(d=>{view(d);say('GTA VI revision saved to your vault.')});
 motion();

@@ -3,14 +3,14 @@ const { archiveFileName } = window.ArchiveName;
 const myControls = {};
 for (const id of [
   'mySavesTab', 'mySavesSearch', 'mySavesSearchCount', 'localUserSelect',
-  'refreshMySavesBtn', 'decryptExternalBtn', 'encryptExternalBtn', 'selectedSavePanel',
+  'refreshMySavesBtn', 'decryptExternalBtn', 'encryptExternalBtn', 'encryptJbExternalBtn', 'selectedSavePanel',
   'selectedSaveName', 'selectedSaveDetails', 'mySaveDecryptBtn', 'mySaveResignBtn', 'mySaveExportBtn',
   'saveMoreBtn', 'saveMoreOptions', 'decryptExportBtn', 'saveEncryptFileBtn',
   'uploadSaveBtn', 'uploadEncryptedBtn', 'workspaceMoreBtn', 'workspaceMoreOptions', 'fileMoreBtn', 'fileMoreOptions',
   'mySaveImportBtn', 'resignDialog', 'resignForm', 'resignAccountSelect', 'resignAccountId', 'confirmResignBtn',
   'resignHeading', 'resignAccountInputLabel', 'resignError', 'resignStatus', 'cancelResignBtn', 'readyResignDialog',
   'resignResultSummary', 'resignResultError', 'resignExportBtn', 'resignMoveBtn', 'cancelResignResultBtn', 'workspacePanel',
-  'workspaceSummary', 'closeWorkspaceBtn', 'exportDecryptedBtn', 'addFilesBtn', 'encryptSaveBtn',
+  'workspaceSummary', 'closeWorkspaceBtn', 'exportDecryptedBtn', 'addFilesBtn', 'encryptSaveBtn', 'encryptJbSaveBtn',
   'workspaceCounts', 'workspaceGameId', 'workspaceGameName', 'workspaceBatchWarning',
   'workspaceAccountControls', 'workspaceCurrentAccount', 'workspaceAccountSlot', 'workspaceAccountId', 'workspaceBatchAccountId', 'addCurrentAccountBtn', 'reRegionScope',
   'encryptPanel', 'encryptAccountId', 'confirmEncryptBtn', 'workspaceFiles', 'fileEditorPanel',
@@ -917,6 +917,7 @@ function updateMyFileActions() {
   }
   updateLibrarySteps();
   myControls.encryptExternalBtn.disabled = blocked;
+  if (myControls.encryptJbExternalBtn) myControls.encryptJbExternalBtn.disabled = blocked;
   const readOnly = Boolean(selectedWorkspaceFile?.readOnly);
   const editable = !blocked && selectedWorkspaceFile && !readOnly;
   const encryptionBlocked = blocked || !decryptedWorkspace || Boolean(workspaceDetails?.batchError);
@@ -928,6 +929,7 @@ function updateMyFileActions() {
   myControls.saveFileBtn.disabled = !editable || selectedFileBytes === null;
   myControls.saveEncryptFileBtn.disabled = myControls.saveFileBtn.disabled || encryptionBlocked;
   myControls.encryptSaveBtn.disabled = encryptionBlocked;
+  if (myControls.encryptJbSaveBtn) myControls.encryptJbSaveBtn.disabled = encryptionBlocked;
   myControls.confirmEncryptBtn.disabled = encryptionBlocked;
   myControls.downloadFileBtn.disabled = blocked || !selectedWorkspaceFile;
   if (myControls.replaceFileBtn) myControls.replaceFileBtn.disabled = !editable;
@@ -1497,7 +1499,7 @@ async function openSaveWorkspace(pending, { external = false, saveToStorage = fa
 }
 
 // Function = Open Decrypted Save
-async function openExternalEncrypt(droppedPath) {
+async function openExternalEncrypt(droppedPath, jbHint = false) {
   const opened = await runMyOperation(async () => {
     const cancellation = myCancellationSequence;
     const input = droppedPath || await window.saveEditor.chooseSaveZip();
@@ -1508,13 +1510,16 @@ async function openExternalEncrypt(droppedPath) {
     myStatus(uiText('Opening decrypted save…'));
     const result = await openSaveWorkspace(window.saveEditor.prepareExternalEncrypt(input), { external: true, saveToStorage: true });
     if (!result) return false;
-    myStatus(uiText('Edit your save, then use Save & encrypt to write it to Save storage.'));
+    myStatus(jbHint
+      ? uiText('Jailbroken PS5 workspace ready. Click Encrypt for JB PS5 to validate keystone, stamp chives.dat, and encrypt.')
+      : uiText('Edit your save, then use Save & encrypt to write it to Save storage.'));
     return true;
   });
-  if (opened) myControls.encryptSaveBtn.focus();
+  if (opened) (jbHint && myControls.encryptJbSaveBtn ? myControls.encryptJbSaveBtn : myControls.encryptSaveBtn).focus();
 }
 
-myControls.encryptExternalBtn.addEventListener('click', () => openExternalEncrypt());
+myControls.encryptExternalBtn.addEventListener('click', () => openExternalEncrypt(undefined, false));
+myControls.encryptJbExternalBtn?.addEventListener('click', () => openExternalEncrypt(undefined, true));
 myControls.refreshMySavesBtn.addEventListener('click', () => runMyOperation(async () => {
   await loadSaveStorage();
   myStatus(mySaves.length ? uiText`Found ${mySaves.length} local save file(s).` : emptyLocalMessage());
@@ -1606,8 +1611,9 @@ window.GarlicUiActions.register('encrypt-current-save', () => themeSaveAction(()
 // Function = Save Drop Targets
 {
   const zones = [
-    [document.getElementById('decryptExternalDropZone'), true],
-    [document.getElementById('encryptExternalDropZone'), false],
+    [document.getElementById('decryptExternalDropZone'), 'decrypt'],
+    [document.getElementById('encryptExternalDropZone'), 'encrypt'],
+    [document.getElementById('encryptJbExternalDropZone'), 'jb-encrypt'],
   ];
   const fileDrag = event => {
     const transfer = event.dataTransfer;
@@ -1619,8 +1625,10 @@ window.GarlicUiActions.register('encrypt-current-save', () => themeSaveAction(()
     activeZone?.classList.remove('drag-active');
     activeZone = null; dragDepth = 0;
   };
-  for (const [zone, decrypt] of zones) {
+  for (const [zone, mode] of zones) {
     if (!zone) continue;
+    const decrypt = mode === 'decrypt';
+    const jbHint = mode === 'jb-encrypt';
     const highlight = event => {
       const files = Array.from(event.dataTransfer.files || []);
       const items = Array.from(event.dataTransfer.items || []).filter(item => item.kind === 'file');
@@ -1665,7 +1673,7 @@ window.GarlicUiActions.register('encrypt-current-save', () => themeSaveAction(()
         return;
       }
       if (decrypt) void decryptAnotherSave(file.path);
-      else void openExternalEncrypt(file.path);
+      else void openExternalEncrypt(file.path, jbHint);
     });
   }
   document.addEventListener('dragover', event => {
@@ -2053,7 +2061,8 @@ myControls.addFilesBtn.addEventListener('click', () => runMyOperation(async () =
   }
 }));
 
-myControls.encryptSaveBtn.addEventListener('click', () => runMyOperation(encryptWorkspace));
+myControls.encryptSaveBtn.addEventListener('click', () => runMyOperation(() => encryptWorkspace(false)));
+myControls.encryptJbSaveBtn?.addEventListener('click', () => runMyOperation(() => encryptWorkspace(true)));
 
 // Function = Storage Encryption
 async function encryptExternalToStorage(accountOptions) {
@@ -2104,7 +2113,8 @@ async function publishLocalFolderSave(operation, accountOptions) {
   return result;
 }
 
-async function encryptWorkspace() {
+async function encryptWorkspace(jbMode = false) {
+  const isJb = jbMode === true;
   if (!decryptedWorkspace || workspaceDetails?.batchError) return null;
   await savedAccounts?.waitForChanges();
   const saves = workspaceSaves();
@@ -2123,11 +2133,11 @@ async function encryptWorkspace() {
     myStatus(uiText('Enter a 16-digit hexadecimal account ID before encrypting.'));
     return null;
   }
-  if (encryptToSaveStorage) return encryptExternalToStorage({ accountId, useCurrentAccount, targetTitleId, ...(replacementKeystone ? { replacementKeystone } : {}) });
-  if (localFolderSave()) return publishLocalFolderSave('encrypt', { accountId, useCurrentAccount, targetTitleId,
+  if (encryptToSaveStorage) return encryptExternalToStorage({ accountId, useCurrentAccount, targetTitleId, jbMode: isJb, ...(replacementKeystone ? { replacementKeystone } : {}) });
+  if (localFolderSave()) return publishLocalFolderSave('encrypt', { accountId, useCurrentAccount, targetTitleId, jbMode: isJb,
     ...(replacementKeystone ? { replacementKeystone } : {}) });
   myStatus(batch && controls.useRemoteOracle.checked ? uiText`Encrypting ${saves.length} saves, in batches…`
-    : batch ? uiText`Encrypting ${saves.length} saves…` : uiText('Encrypting your edited save…'));
+    : batch ? uiText`Encrypting ${saves.length} saves…` : isJb ? uiText('Running Jailbroken PS5 prep & encrypting…') : uiText('Encrypting your edited save…'));
   let result;
   const declaredAccount = selectedLocalSave?.entry.accountId || (selectedLocalSave?.entry.localSource === 'pc' ? selectedLocalSave.entry.owner : '');
   const sameOwner = !/^[0-9a-f]{16}$/i.test(declaredAccount) || useCurrentAccount
@@ -2142,6 +2152,7 @@ async function encryptWorkspace() {
       workspace: decryptedWorkspace, accountId, platform: workspacePlatform(),
       ...saveJobOptions(),
       useCurrentAccount,
+      jbMode: isJb,
     });
     if (!result) return null;
     try {
@@ -2161,6 +2172,7 @@ async function encryptWorkspace() {
       operation: 'encrypt', workspace: decryptedWorkspace, accountId, output, platform: workspacePlatform(),
       ...saveJobOptions(),
       useCurrentAccount,
+      jbMode: isJb,
       ...(targetTitleId ? { targetTitleId } : {}),
       ...(replacementKeystone ? { replacementKeystone } : {}),
     });

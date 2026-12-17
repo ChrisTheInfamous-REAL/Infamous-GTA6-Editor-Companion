@@ -2187,6 +2187,54 @@ export class Showroom extends Viewer {
     if (draw) this.render();
     return n > 0;
   }
+  // Apply a real GTA VI body paint finish (Chrome, Brushed Metal, Solid Matte, Satin, Metallic, Gloss, Flip/Chameleon)
+  // directly on top of the current body paint colour without replacing the colour itself.
+  setPaintFinish(finishName, draw = true) {
+    if (!this.vehicle) return false;
+    const nm = String(finishName || '').toLowerCase();
+    let p = {metalness: 0.32, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.04, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1.05};
+    if (/chrome/.test(nm)) {
+      p = {metalness: 0.98, roughness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1.45};
+    } else if (/brushed/.test(nm)) {
+      p = {metalness: 0.92, roughness: 0.28, clearcoat: 0.35, clearcoatRoughness: 0.24, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1.25};
+    } else if (/matte metallic/.test(nm)) {
+      p = {metalness: 0.58, roughness: 0.62, clearcoat: 0.08, clearcoatRoughness: 0.55, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 0.85};
+    } else if (/solid matte|matte/.test(nm)) {
+      p = {metalness: 0.04, roughness: 0.82, clearcoat: 0.0, clearcoatRoughness: 0.8, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 0.65};
+    } else if (/satin metallic/.test(nm)) {
+      p = {metalness: 0.62, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.28, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1.0};
+    } else if (/solid satin|satin/.test(nm)) {
+      p = {metalness: 0.14, roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.35, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 0.85};
+    } else if (/flip|shift|pearl/.test(nm)) {
+      p = {metalness: 0.55, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.03, iridescence: 0.95, iridescenceIOR: 2.2, envMapIntensity: 1.25};
+    } else if (/glitter/.test(nm)) {
+      p = {metalness: 0.68, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.03, iridescence: 0.35, iridescenceIOR: 1.6, envMapIntensity: 1.25};
+    } else if (/metallic/.test(nm)) {
+      p = {metalness: 0.64, roughness: 0.24, clearcoat: 1.0, clearcoatRoughness: 0.04, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1.2};
+    } else if (/smooth gloss|gloss/.test(nm)) {
+      p = {metalness: 0.12, roughness: 0.16, clearcoat: 1.0, clearcoatRoughness: 0.02, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1.15};
+    }
+    let n = 0;
+    this.vehicle.root.traverse(o => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) {
+        if (m.userData.sixPaint || m.userData.sgPaint) {
+          if ('metalness' in m) m.metalness = p.metalness;
+          if ('roughness' in m) m.roughness = p.roughness;
+          if ('clearcoat' in m) m.clearcoat = p.clearcoat;
+          if ('clearcoatRoughness' in m) m.clearcoatRoughness = p.clearcoatRoughness;
+          if ('iridescence' in m) m.iridescence = p.iridescence;
+          if ('iridescenceIOR' in m) m.iridescenceIOR = p.iridescenceIOR;
+          if ('envMapIntensity' in m) m.envMapIntensity = p.envMapIntensity;
+          m.needsUpdate = true;
+          n++;
+        }
+      }
+    });
+    this.vehicle.paintFinish = finishName ?? null;
+    if (draw) this.render();
+    return n > 0;
+  }
   clear() {
     if (this.sirens) this.setSirenAudio('off');
     if (this.mirror) { this.floor.remove(this.mirror); this.mirror = null; }

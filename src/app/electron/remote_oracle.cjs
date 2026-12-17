@@ -1,5 +1,6 @@
 const net = require('node:net');
 const { fetchRemote } = require('./proxy.cjs');
+const { deriveKeys: velocityDeriveKeys } = require('./velocity_bridge.cjs');
 
 function apiBase(serverUrl) {
   return serverUrl.replace(/\/+$/, '');
@@ -73,7 +74,7 @@ async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, pr
   ]);
 }
 
-async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog }) {
+async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, velocity, address, onLog }) {
   const sockets = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     sockets.add(socket);
@@ -87,6 +88,18 @@ async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog }) {
       const clientValue = input.subarray(0, 16).toString('hex');
       const serverValue = input.subarray(16, 32).toString('hex');
       (async () => {
+        if (velocity && velocity.active) {
+          const result = await velocityDeriveKeys({
+            url: velocity.url,
+            clientValue,
+            serverValue,
+            address: address || '192.168.1.50',
+            proxyUrl,
+            onLog,
+          });
+          socket.end(result);
+          return;
+        }
         const { jobId, jobToken } = await submitDerivation(serverUrl, workerKey, clientValue, serverValue, proxyUrl);
         onLog(`[oracle] submitted PPR job ${jobId}`);
         const result = await derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl);

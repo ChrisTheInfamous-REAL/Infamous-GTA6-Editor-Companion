@@ -745,6 +745,7 @@ def _held_list(inv, view, who):
             'location': lk,
             'locationLabel': loc_names[lk],
             'attach': attach,
+            'attachCode': av if av in (2, 3, 9, 10) else -1,
             'locHex': fl.hexid(lv),
             'slotHex': fl.hexid(sv),
             'attachHex': fl.hexid(av),
@@ -841,11 +842,16 @@ def read(b):
     cands = _weapon_candidates()
     disc = None if found is None else {'missing': sum(1 for h, g in cands.items() if g == 'seen' and h not in found),
                                        'missingNamedFinishes': sum(1 for h, g in cands.items() if g == 'named-finish' and h not in found)}
+    import weaponmods
+    try:
+        wmods = weaponmods.read(b)
+    except Exception:
+        wmods = None
     return {'feature': FEATURE, 'characters': chars, 'discover': disc, 'itemLimit': ITEM_LIMIT, 'itemReserve': ITEM_RESERVE, 'itemMax': ITEM_MAX,
             'notOffered': {who: [dict(zip(('label', 'kind'), _label(sp)), id=fl.hexid(J(sp))) for sp in gundata.NOT_OFFERED[who]]
                            for who, _, _ in CHARACTERS},
             'legendaryWorking': LEGENDARY_WORKING, 'addWorking': ADD_WORKING, 'addedTo': ADDED_TO, 'risk': 'experimental',
-            'standout': _standout_read(b, views, invs)}
+            'standout': _standout_read(b, views, invs), 'weaponMods': wmods}
 
 
 # ---------------------------------------------------------------- standout weapons (1.53.1): written the way a pickup is
@@ -1705,7 +1711,116 @@ def _remove_guns(b, remove_req):
 
 
 # ---------------------------------------------------------------- finishes (variants) and extra parts, on guns a character has
-EXTRA_KEYS = ('variants', 'mods', 'named', 'discover', 'complete', 'legendary', 'standout', 'remove')
+EXTRA_KEYS = ('variants', 'mods', 'named', 'discover', 'complete', 'legendary', 'standout', 'remove', 'loadout', 'weaponMods')
+
+_ATTACH_MAP = {'holster1': 2, 'holster2': 3, 'back1': 9, 'back2': 10, 'pocket': -1}
+
+
+def _parse_loadout(raw):
+    """Parse per-weapon loadout moves: [{who, id, location: 'wheel'|'armory', attach?: 'holster1'|'holster2'|'back1'|'back2'|'pocket'}]."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise fl.FeatureError('bad_request')
+    out, seen = [], set()
+    for x in raw:
+        if not isinstance(x, dict) or set(x) - {'who', 'id', 'location', 'attach'}:
+            raise fl.FeatureError('bad_request')
+        who = x.get('who')
+        if who not in NTH:
+            raise fl.FeatureError('bad_request')
+        m = _HEX.fullmatch(x.get('id') or '') if isinstance(x.get('id'), str) else None
+        if not m:
+            raise fl.FeatureError('bad_request')
+        h = int(m.group(1), 16)
+        if h == UNARMED:
+            raise fl.FeatureError('not_offered', 'Unarmed (fists) loadout cannot be edited')
+        loc = x.get('location')
+        if loc not in ('wheel', 'armory'):
+            raise fl.FeatureError('bad_request')
+        att_key = x.get('attach') or ('pocket' if loc == 'armory' else 'pocket')
+        if att_key not in _ATTACH_MAP:
+            raise fl.FeatureError('bad_request')
+        if (who, h) in seen:
+            raise fl.FeatureError('bad_request')
+        seen.add((who, h))
+        out.append({'who': who, 'id': h, 'location': loc, 'attach': _ATTACH_MAP[att_key], 'attachKey': att_key})
+    return out
+
+
+def _wcol_span(txt, nth, col_key):
+    """Inner [ ... ] byte span of a typed array column inside the nth character's K_WEAPONS table."""
+    s, _ = fl.walk(txt, fl.CODE, fl.key(SEC), K_INVS)
+    inv = fl.elements(txt, s)[nth][0]
+    wt, _ = fl.member(txt, inv, K_WEAPONS)
+    col, _ = fl.member(txt, wt, col_key)
+    arr, arr_end = fl.member(txt, col, '$data')
+    return arr + 1, arr_end - 1
+
+
+def _apply_loadout(b, loadout):
+    """Move owned weapons between Weapon Wheel and Armory/Car Trunk and update AttachPoints in place."""
+    if not loadout:
+        return b, []
+    s = fl.Save(b)
+    t = s.text(SEC)
+    _, invs = _inventories(t)
+    t2 = t
+    log = []
+    checks = []
+    for item in loadout:
+        who = item['who']
+        nth = NTH[who]
+        inv = invs[nth]
+        wt = inv[K_WEAPONS]
+        items_col = _column(wt[I], False)
+        guids_col = _column(wt[G], False)
+        parents_col = _column(wt[P], False)
+        slots_col = _column(wt[S], False)
+        locs_col = _column(wt[LOCATIONS], False)
+        atts_col = _column(wt[ATTACH], False)
+        guid_set = set(guids_col)
+        # Find top-level weapon row(s) matching item['id']
+        idxs = [i for i in range(len(items_col))
+                if (items_col[i] & M32) == item['id'] and parents_col[i] not in guid_set and (slots_col[i] & M32) != TOOL_SLOT]
+        if not idxs:
+            continue
+        idx = idxs[0]
+        old_loc = locs_col[idx]
+        old_att = atts_col[idx]
+        # Preserve signed vs unsigned integer representation used in this save's LOCATIONS / ATTACH columns
+        loc_unsigned = any(v > 0x7fffffff for v in locs_col)
+        att_unsigned = any(v > 0x7fffffff for v in atts_col)
+        if item['location'] == 'wheel':
+            raw_loc = INVENTORY_ID[who]
+            new_loc = raw_loc if loc_unsigned else (raw_loc - 0x100000000 if raw_loc >= 0x80000000 else raw_loc)
+            raw_att = item['attach']
+            new_att = (raw_att & M32) if att_unsigned else raw_att
+        else:
+            new_loc = 0
+            new_att = 0xffffffff if att_unsigned else -1
+        if old_loc == new_loc and old_att == new_att:
+            continue
+        if old_loc != new_loc:
+            t2 = money._set(t2, _wcol_span(t2, nth, LOCATIONS), idx, str(old_loc), str(new_loc))
+        if old_att != new_att:
+            t2 = money._set(t2, _wcol_span(t2, nth, ATTACH), idx, str(old_att), str(new_att))
+        checks.append((nth, idx, new_loc, new_att))
+        lbl = _what(item['id'])
+        to_txt = ('Weapon Wheel (%s)' % item['attachKey']) if item['location'] == 'wheel' else 'Armory / Car Trunk'
+        log.append({'what': 'guns', 'step': 'loadout', 'character': who, 'id': fl.hexid(item['id']),
+                    'from': 'wheel' if (old_loc & M32) == INVENTORY_ID[who] else 'armory', 'to': to_txt,
+                    'label': 'Weapon loadout (%s, %s): %s' % (NAME[who], lbl, to_txt)})
+    if not checks:
+        return b, log
+    s.set_text(SEC, t2)
+    out = s.build()
+    _, invs2 = _inventories(fl.Save(out).text(SEC))
+    for nth, idx, exp_loc, exp_att in checks:
+        wt2 = invs2[nth][K_WEAPONS]
+        if _column(wt2[LOCATIONS], False)[idx] != exp_loc or _column(wt2[ATTACH], False)[idx] != exp_att:
+            raise fl.FeatureError('verify_failed')
+    return out, log
 
 
 def _parse_owned(want):
@@ -1727,7 +1842,7 @@ def _extras(choice):
     """{'variants': {who: 'all' | {hashes}}, 'mods': {...}, 'named': bool, 'discover': bool, 'remove': {who: [hashes]}} from the choice's extra keys.
     'complete': true is all of it for both characters (every gun, every finish, every extra part, everything discovered);
     'named': true also adds the finishes the game names that no save shows yet (not seen in any save)."""
-    out = {'variants': {}, 'mods': {}, 'named': False, 'discover': False, 'legendary': {}, 'remove': {}}
+    out = {'variants': {}, 'mods': {}, 'named': False, 'discover': False, 'legendary': {}, 'remove': {}, 'loadout': []}
     if not isinstance(choice, dict):
         raise fl.FeatureError('bad_request')
     for k in ('named', 'discover', 'complete'):
@@ -1749,6 +1864,8 @@ def _extras(choice):
         for who in NTH:
             if sub.get(who) is not None:
                 out['remove'][who] = _parse_remove(sub[who])
+    if choice.get('loadout') is not None:
+        out['loadout'] = _parse_loadout(choice['loadout'])
     out['named'] = bool(choice.get('named'))
     out['discover'] = bool(choice.get('discover'))
     if choice.get('complete'):
@@ -1991,6 +2108,13 @@ def apply(b, choice):
     log += xlog
     out, slog, picked_up, s_off = _standout(out, standout)          # after the guns above, so a gun added here can take one
     log += slog
+    out, ldlog = _apply_loadout(out, extra['loadout'])
+    log += ldlog
+    wm_flipped = {}
+    if choice.get('weaponMods'):
+        import weaponmods
+        out, wmlog, wm_flipped = weaponmods.apply(out, choice['weaponMods'])
+        log += wmlog
     for who, guids in s_off.items():
         unequipped.setdefault(who, set()).update(guids)
     legend = sorted({k for kits in extra['legendary'].values() for k in kits})
@@ -2009,5 +2133,9 @@ def apply(b, choice):
         for g in guids:                             # exactly those kits may change, and only their equipped flag
             if g in before.get(who, {}):
                 before[who][g] = before[who][g][:5] + (False,)
+    for who, guids in wm_flipped.items():
+        for g, new_flag in guids.items():
+            if g in before.get(who, {}):
+                before[who][g] = before[who][g][:5] + (new_flag,)
     check_kept(before, held_weapons(out))           # nothing a character held is lost, moved, re-slotted or re-equipped
     return out, log

@@ -540,7 +540,7 @@ def page_csp(html, cfg):
         if o not in img:
             img.append(o)                       # the catalogue's garment pictures, hosted with the models
     return '; '.join([
-        "default-src 'self'", 'script-src ' + ' '.join(["'self'"] + hashes),
+        "default-src 'self'", "frame-src 'self'", 'script-src ' + ' '.join(["'self'"] + hashes),
         "style-src 'self' 'unsafe-inline'", 'img-src ' + ' '.join(img), "font-src 'self'",
         'connect-src ' + ' '.join(connect), "media-src 'self'", "worker-src 'none'", "object-src 'none'", "base-uri 'none'",
         "form-action 'self'", "frame-ancestors 'none'"])

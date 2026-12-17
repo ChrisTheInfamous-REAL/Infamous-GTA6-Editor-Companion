@@ -858,6 +858,7 @@ import featurelib as fl
 import gamenames
 import garagedata as gd
 import garagemods as gmods
+import garagepaint as gpaint
 import garagepartswap as gps
 import garagepolice as gp
 import garagepolicekit as gpk
@@ -1256,6 +1257,13 @@ SLOT_CARS = frozenset(mh for mh, m in MODELS.items()
                       if m['tag'] == 'garage_seen' and m['class'] != 'Bikes' and m['item'] and mh not in HELD_BACK
                       and mh not in EDITIONS)
 SLOT_DEFAULT = 0xc1e908d2                                # the Banshee, the slot the PS5 test used
+# All valid vehicle spec hashes (<model>_base_spec and <model>_police_spec) so Merge Lab spec-swapped cars
+# (e.g. Emerus + buzzard_base_spec or police_spec) remain 100% editable in Mod Shop, Plates, and Paint Finishes.
+ALL_VALID_SPECS = frozenset(
+    J(m['name'] + suf) & M32
+    for m in MODELS.values() if m.get('name')
+    for suf in ('_base_spec', '_police_spec')
+)
 PROPERTIES = {p[0]: dict(zip(('id', 'kind', 'name', 'label', 'storage', 'containers', 'layout', 'section', 'state', 'counted',
                               'sold', 'storyGiven'), p)) for p in gd.PROPERTIES}
 UPGRADES_NOTE = ('Turbo, transmission and nitrous work on parked garage cars, confirmed on a PS5. Engine stages, '
@@ -1879,9 +1887,14 @@ def _plates(v, recs):
             continue
         car['index'] = i = by_id[key][0]
         raw = _record_raw(recs[i])
-        m = next((m for m in MODELS.values() if m['item'] == r['item']), None)
+        rec_mh = _record_model(raw) if raw is not None else None
+        m = MODELS.get(rec_mh) if rec_mh is not None else None
+        if m is None:
+            m = next((m for m in MODELS.values() if m['item'] == r['item']), None)
         p = record_plate(raw) if raw is not None else None
-        if p is None or m is None or not m['name'] or struct.unpack_from('<I', raw, 16)[0] != J(m['name'] + '_base_spec'):
+        spec_w = struct.unpack_from('<I', raw, 16)[0] if raw is not None and len(raw) >= 24 else None
+        spec_ok = (m is not None and m['name'] and spec_w is not None and spec_w != 0)
+        if p is None or m is None or not m['name'] or not spec_ok:
             car['why'] = 'not_parked' if outside_garage else 'layout'
             continue
         form, car['offset'], car['old'] = p
@@ -2073,8 +2086,12 @@ def _car_mods(v, recs, cars=None):
         if why is not None:
             continue
         raw = _record_raw(recs[car['index']])
+        rec_mh = _record_model(raw) if raw is not None else None
+        if rec_mh is not None and rec_mh in MODELS:
+            m = MODELS[rec_mh]
+            st['model'] = m['hash']
         words = record_words(raw) if raw is not None else None
-        if words is None or m is None or not m['name'] or _record_model(raw) != m['hash']:
+        if words is None or m is None or not m['name'] or rec_mh != m['hash']:
             st['why'] = 'layout'
             continue
         if not gmods.slots(m['hash']):
@@ -2250,6 +2267,184 @@ def _apply_mods(b, req):
         if swapped:                                     # PARTS FROM OTHER CARS: each part's grade, as the page showed it
             log[-1]['partSwaps'] = {sl: {'part': fl.hexid(p['want'][sl][0]), 'grade': partswap_grade(mh, p['want'][sl][0])[0]}
                                     for sl in swapped}
+    return out, log
+
+
+def _car_paint_finishes(v, recs):
+    """Per-vehicle real body Paint Finish (paint1_type, paint2_type, paint3_type) state."""
+    by_id = {}
+    for i, rec in enumerate(recs):
+        if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
+            by_id.setdefault(rec[K_REC_ID] & M32, []).append(i)
+    key_uses = Counter(r['cols'][V_KEY] & M32 for r in v['vehicles'] if r['cols'][V_KEY])
+    out = {}
+    for r in v['vehicles']:
+        rk = r['cols'][V_KEY] & M32
+        mh = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
+        mname = MODELS[mh]['name'] if mh in MODELS else None
+        if not rk or rk not in by_id or len(by_id[rk]) != 1:
+            out[r['guid']] = {'why': 'no_record', 'item': None, 'name': None}
+            continue
+        idx = by_id[rk][0]
+        raw = _record_raw(recs[idx])
+        words = record_words(raw) if raw is not None else None
+        if words is None:
+            out[r['guid']] = {'why': 'paint_layout', 'item': None, 'name': None}
+            continue
+        layer_pos = {}
+        layer_fin = {}
+        bad_dup = False
+        for wi, w in enumerate(words):
+            if w in gpaint.PART_LAYER:
+                li = gpaint.PART_LAYER[w]
+                if li in layer_pos:
+                    bad_dup = True
+                layer_pos[li] = wi
+                layer_fin[li] = gpaint.PART_ITEM[w]
+        slot_pt = J(f'slotid_vmod_{mname}_base_manufacturer_paint_type') if mname else None
+        slot_pns = J(f'slotid_vmod_{mname}_base_paynspray_paint') if mname else None
+        kids = v['kids'].get(r['guid'], ())
+        pt_rows = [k for k in kids if slot_pt is not None and k['slot'] == slot_pt]
+        pns_rows = [k for k in kids if slot_pns is not None and k['slot'] == slot_pns]
+        cur_item = None
+        if len(layer_fin) == 3 and len(set(layer_fin.values())) == 1:
+            cur_item = layer_fin[0]
+        elif pt_rows and pt_rows[0]['item'] in gpaint.FINISHES:
+            cur_item = pt_rows[0]['item']
+        why = None
+        if key_uses.get(rk, 0) > 1:
+            why = 'record_shared'
+        elif bad_dup or len(layer_pos) != 3:
+            why = 'paint_layout'
+        elif pns_rows:
+            why = 'paint_pns'
+        elif len(pt_rows) > 1 or any(v['kids'].get(k['guid']) for k in pt_rows):
+            why = 'mod_slot_locked'
+        elif slot_pt is None:
+            why = 'paint_layout'
+        out[r['guid']] = {
+            'why': why,
+            'key': rk,
+            'index': idx,
+            'model': mh,
+            'words': list(words),
+            'layer_pos': layer_pos,
+            'slot_pt': slot_pt,
+            'pt_rows': pt_rows,
+            'item': cur_item,
+            'name': gpaint.finish_label(cur_item) if cur_item is not None else None,
+        }
+    return out
+
+
+def _paint_finish_view(st):
+    if not st:
+        return {'item': None, 'name': None, 'edit': False, 'why': 'no_record'}
+    fid = st.get('item')
+    info = gpaint.FINISHES.get(fid) if fid is not None else None
+    return {
+        'item': fl.hexid(fid) if fid is not None else None,
+        'name': st.get('name'),
+        'shift': bool(info['shift']) if info else False,
+        'shop': bool(info['shop']) if info else False,
+        'edit': st.get('why') is None,
+        'why': st.get('why'),
+    }
+
+
+def _apply_paint_finishes(b, req):
+    """Apply real body Paint Type finishes (paint1_type, paint2_type, paint3_type) in place."""
+    s = fl.Save(b)
+    t = s.text(SEC_INV)
+    v = _view(t)
+    try:
+        recs = fl.payload(s.text(SEC_VEH), SEC_VEH)[K_RECORDS]
+        if not isinstance(recs, list):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        raise fl.FeatureError('garage_layout')
+    states = _car_paint_finishes(v, recs)
+    by_key = {st['key']: (r, st) for r in v['vehicles'] for st in (states.get(r['guid']),) if st and st.get('key')}
+    plan = []
+    for e in req['finishes']:
+        hit = by_key.get(e['key'])
+        if hit is None:
+            raise fl.FeatureError('stale_item')
+        r, st = hit
+        if st['why'] is not None:
+            raise fl.FeatureError(st['why'])
+        fid = e['finish']
+        info = gpaint.FINISHES.get(fid)
+        if info is None:
+            raise fl.FeatureError('paint_unknown')
+        new_words = list(st['words'])
+        for li in range(3):
+            new_words[st['layer_pos'][li]] = info['parts'][li]
+        want_row = [(fid, st['slot_pt'])] if info['shop'] else []
+        cur_row = [(k['item'], k['slot']) for k in st['pt_rows']]
+        if new_words == st['words'] and cur_row == want_row:
+            continue
+        plan.append({
+            'row': r,
+            'guid': r['guid'],
+            'state': st,
+            'finish': fid,
+            'words': new_words,
+            'remove': list(st['pt_rows']),
+            'add': want_row,
+        })
+    if not plan:
+        return b, []
+    removed = [k for p in plan for k in p['remove']]
+    if removed:
+        lay = _remove_layout(v, removed)
+        t2 = _remove_inventory(t, v, lay)
+        _verify_inventory(t2, v, _expected_after_remove(v, lay))
+        s.set_text(SEC_INV, t2)
+        t, v = t2, _view(t2)
+    new_rows = [(p['guid'], item, slot) for p in plan for item, slot in p['add']]
+    if new_rows:
+        if len(v['items']) + len(new_rows) > ITEM_BUDGET:
+            raise fl.FeatureError('item_limit')
+        guids = _Guids(_context(s, v)['guids'], v['own_hi'])
+        block = guids.block(len(new_rows))
+        rows = [_main_row(g, pg, item, slot) for g, (pg, item, slot) in zip(block, new_rows)]
+        t2, new_parents, items, main, veh = _write_inventory(t, v, rows)
+        _verify_inventory(t2, v, _expected_inventory(v, main, veh, new_parents, items))
+        s.set_text(SEC_INV, t2)
+    vt = s.text(SEC_VEH)
+    whole = fl.payload(vt, SEC_VEH)
+    old = whole[K_RECORDS]
+    sets = [{'index': p['state']['index'], 'words': p['words']} for p in plan if p['words'] != p['state']['words']]
+    if sets:
+        vt2, edited = _write_record_edits(vt, old, [], [], sets=sets)
+        whole2 = fl.payload(vt2, SEC_VEH)
+        expect = list(old)
+        for idx, (raw_bytes, crc) in edited.items():
+            expect[idx] = dict(old[idx], **{K_REC_CRC: _s32(crc) if old[idx][K_REC_CRC] < 0 else crc,
+                                            K_REC_BYTES: {'$content': 'char_array', '$data': list(raw_bytes)}})
+        if whole2[K_RECORDS] != expect or set(edited) != {x['index'] for x in sets} or \
+                {k: x for k, x in whole2.items() if k != K_RECORDS} != {k: x for k, x in whole.items() if k != K_RECORDS}:
+            raise fl.FeatureError('verify_failed')
+        s.set_text(SEC_VEH, vt2)
+    out = s.build()
+    s2 = fl.Save(out)
+    v2 = _view(s2.text(SEC_INV))
+    recs2 = fl.payload(s2.text(SEC_VEH), SEC_VEH)[K_RECORDS]
+    after = _car_paint_finishes(v2, recs2)
+    log = []
+    for p in plan:
+        r, st = p['row'], p['state']
+        st2 = after.get(r['guid'])
+        if st2 is None or st2['why'] is not None or list(st2['words']) != list(p['words']):
+            raise fl.FeatureError('verify_failed')
+        mh = st['model']
+        log.append({'what': 'garage', 'step': 'paint_finish', 'key': fl.hexid(st['key']),
+                    'model': fl.hexid(mh) if mh is not None else None,
+                    'label': model_label(mh) if mh is not None else fl.hexid(r['item']),
+                    'finish': fl.hexid(p['finish']),
+                    'finishName': gpaint.finish_label(p['finish']),
+                    'experimental': True, 'tested': False})
     return out, log
 
 
@@ -3271,8 +3466,8 @@ def _choice(choice):
     if set(choice) & UPGRADE_KEYS_TOP:
         raise fl.FeatureError('not_supported_yet')
     if set(choice) - {'add', 'properties', 'plates', 'upgrades', 'remove', 'replace', 'untag', 'untrack', 'tracker', 'experimental',
-                      'autosave', 'mods', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel',
-                      'condition', 'radios', 'fleet', 'protection'}:
+                      'autosave', 'mods', 'finishes', 'partSwaps', 'sirens', 'owners', 'shared', 'moves', 'specs', 'trunks', 'stance', 'fuel',
+                      'condition', 'radios', 'renames', 'fleet', 'protection', 'merges', 'bring'}:
         raise fl.FeatureError('bad_request')
     # untrack: the record ids of parked cars whose tracker to take out (REMOVE TRACKER, _plan_untrack)
     untrack_raw = choice.get('untrack')
@@ -3657,6 +3852,11 @@ def _choice(choice):
         import vehicleshare
         for x in shared_raw:
             sh = vehicleshare.prepare(x)
+            # Aircraft / Jet shared XMLs (e.g. Jet Bus) use a ScooterBrothers road-car slot (Banshee) so they
+            # can be called cleanly on regular non-jailbroken PS5s without clipping/exploding in a garage door.
+            auto_slot = 0xc1e908d2 if (sh['model'] in CALLABLE and 0xc1e908d2 in SLOT_CARS) else None
+            if auto_slot:
+                sh['slot_model'] = auto_slot
             kind, val = sh['target']
             if kind == 'replace':
                 rk, rv = _remove_ident(val)
@@ -3665,7 +3865,7 @@ def _choice(choice):
                     raise fl.FeatureError('bad_request')
                 tids.add(tid)
                 replace.append({'tid': tid, 'target': {'kind': rk, 'val': rv}, 'model': sh['model'], 'record': 'shared',
-                                'plate': sh['plate'], 'shared': sh})
+                                'plate': sh['plate'], 'shared': sh, **({'slot_model': auto_slot} if auto_slot else {})})
                 continue
             spot = None
             if kind == 'spot':
@@ -3674,7 +3874,8 @@ def _choice(choice):
                     raise fl.FeatureError('bad_spot')
                 spot = (int(m.group(1), 16), bool(m.group(2)), None if m.group(3) is None else int(m.group(3)))
             out.append({'model': sh['model'], 'edition': False, 'record': 'auto', 'spot': spot, 'plate': sh['plate'],
-                        'police': False, 'variant': None, 'mods': [], 'siren': None, 'owner': 0, 'shared': sh})
+                        'police': False, 'variant': None, 'mods': [], 'siren': None, 'owner': 0, 'shared': sh,
+                        **({'slot_model': auto_slot} if auto_slot else {})})
     # moves: parked cars into other spots of the garages the save owns (MOVING CARS in the module notes), EXPERIMENTAL
     moves_raw = choice.get('moves')
     moves_raw = [] if moves_raw is None else moves_raw
@@ -3850,13 +4051,128 @@ def _choice(choice):
             if sh not in CAR_RADIO_BY_HASH:
                 raise fl.FeatureError('bad_request')
             fleet['radioAll'] = sh
-    if (protection or fleet.get('bulletproofAll') or fleet.get('megaTrunkAll')
+    # merges: cross-class vehicle morphs & Frankenstein mod-word merges (Plane/Heli/Boat <-> Car, donor word stack/replace, custom word injection)
+    merges_raw = choice.get('merges')
+    merges_raw = [] if merges_raw is None else merges_raw
+    if not isinstance(merges_raw, list):
+        raise fl.FeatureError('bad_request')
+    merges, merge_seen = [], set()
+    MERGE_CATS = {'paint', 'wheels', 'body', 'livery', 'perf', 'siren', 'stance', 'protection', 'other'}
+    for x in merges_raw:
+        if not isinstance(x, dict) or 'key' not in x or set(x) - {'key', 'model', 'syncSpec', 'specModel', 'armed', 'donorKey', 'donorModel', 'mode', 'categories', 'addWords', 'dropWords', 'plate', 'copyPlate'}:
+            raise fl.FeatureError('bad_request')
+        key = _hexid(x['key'], 'bad_request')
+        if not key or key in merge_seen:
+            raise fl.FeatureError('bad_request')
+        mh_new = _hexid(x['model'], 'bad_request') if x.get('model') is not None else None
+        if mh_new == 0:
+            raise fl.FeatureError('bad_request')
+        sync_spec = bool(x.get('syncSpec', False))
+        spec_model = _hexid(x['specModel'], 'bad_request') if x.get('specModel') is not None else None
+        armed_mh = _hexid(x['armed'], 'bad_request') if x.get('armed') is not None else None
+        if armed_mh is not None and armed_mh not in garm.ARMED:
+            raise fl.FeatureError('no_armed_build')
+        donor_key = _hexid(x['donorKey'], 'bad_request') if x.get('donorKey') is not None else None
+        donor_model = _hexid(x['donorModel'], 'bad_request') if x.get('donorModel') is not None else None
+        mode = x.get('mode') or 'stack'
+        if mode not in ('stack', 'replace'):
+            raise fl.FeatureError('bad_request')
+        cats = x.get('categories')
+        if cats is not None:
+            if not isinstance(cats, list) or any(c not in MERGE_CATS for c in cats):
+                raise fl.FeatureError('bad_request')
+            cats = tuple(dict.fromkeys(cats))
+        add_w = []
+        for w in (x.get('addWords') or ()):
+            wh = _hexid(w, 'bad_request')
+            if not wh or wh in TRACKER_WORDS:
+                raise fl.FeatureError('mod_tracker' if wh in TRACKER_WORDS else 'bad_request')
+            if wh not in add_w:
+                add_w.append(wh)
+        drop_w = []
+        for w in (x.get('dropWords') or ()):
+            wh = _hexid(w, 'bad_request')
+            if not wh:
+                raise fl.FeatureError('bad_request')
+            if wh not in drop_w:
+                drop_w.append(wh)
+        mplate = None
+        if x.get('plate') is not None:
+            if not isinstance(x['plate'], str):
+                raise fl.FeatureError('bad_request')
+            mplate = plate_bytes(x['plate'], allow_blank=True)
+        copy_plate = bool(x.get('copyPlate', False))
+        if mh_new is None and spec_model is None and armed_mh is None and donor_key is None and donor_model is None and not add_w and not drop_w and mplate is None and not copy_plate:
+            continue
+        merge_seen.add(key)
+        merges.append({'key': key, 'model': mh_new, 'syncSpec': sync_spec, 'specModel': spec_model, 'armed': armed_mh,
+                       'donorKey': donor_key, 'donorModel': donor_model,
+                       'mode': mode, 'categories': cats, 'addWords': tuple(add_w), 'dropWords': tuple(drop_w),
+                       'plate': mplate, 'copyPlate': copy_plate})
+    # bring: move loose / outside vehicles to the player's current world position in ScriptVehicleTracking ($0xe2508dec)
+    bring_raw = choice.get('bring')
+    bring_raw = [] if bring_raw is None else bring_raw
+    if not isinstance(bring_raw, list):
+        raise fl.FeatureError('bad_request')
+    bring = []
+    for x in bring_raw:
+        if not isinstance(x, str):
+            raise fl.FeatureError('bad_request')
+        hx = x[5:] if x.startswith('guid:') else x
+        if not re.fullmatch(r'(?:0x)?[0-9a-fA-F]{8,16}', hx):
+            raise fl.FeatureError('bad_request')
+        norm = hx.lower().removeprefix('0x')
+        if norm not in bring:
+            bring.append(norm)
+    # finishes: real body Paint Type (paint1_type, paint2_type, paint3_type)
+    fin_raw = choice.get('finishes')
+    fin_raw = [] if fin_raw is None else fin_raw
+    if not isinstance(fin_raw, list):
+        raise fl.FeatureError('bad_request')
+    finishes = []
+    fin_seen = set()
+    for x in fin_raw:
+        if not isinstance(x, dict) or 'key' not in x or 'finish' not in x:
+            raise fl.FeatureError('bad_request')
+        key = _hexid(x['key'], 'bad_request')
+        fid = _hexid(x['finish'], 'paint_unknown')
+        if not key or fid not in gpaint.FINISHES:
+            raise fl.FeatureError('paint_unknown')
+        if key in fin_seen:
+            raise fl.FeatureError('bad_request')
+        fin_seen.add(key)
+        finishes.append({'key': key, 'finish': fid})
+    # renames: Scooter Bros two-word vehicle nicknames (NameOptions1 / NameOptions2: V_B3, V_A5)
+    ren_raw = choice.get('renames')
+    ren_raw = [] if ren_raw is None else ren_raw
+    if not isinstance(ren_raw, list):
+        raise fl.FeatureError('bad_request')
+    renames, ren_seen = [], set()
+    for x in ren_raw:
+        if not isinstance(x, dict) or 'guid' not in x or set(x) - {'guid', 'n1', 'n2'}:
+            raise fl.FeatureError('bad_request')
+        raw_g = x['guid']
+        if isinstance(raw_g, str) and raw_g.startswith('guid:'):
+            raw_g = raw_g[5:]
+        if not isinstance(raw_g, str) or not re.fullmatch(r'[0-9a-fA-F]{16}', raw_g):
+            raise fl.FeatureError('bad_request')
+        g64 = int(raw_g, 16)
+        if g64 in ren_seen:
+            raise fl.FeatureError('bad_request')
+        n1 = _hexid(x.get('n1') or '00000000', 'bad_request') if x.get('n1') not in (None, '', 0, '0') else 0
+        n2 = _hexid(x.get('n2') or '00000000', 'bad_request') if x.get('n2') not in (None, '', 0, '0') else 0
+        if (n1 and n1 not in vn.BY_HASH) or (n2 and n2 not in vn.BY_HASH):
+            raise fl.FeatureError('bad_request')
+        ren_seen.add(g64)
+        renames.append({'guid': g64, 'n1': n1, 'n2': n2})
+    if (protection or merges or bring or finishes or fleet.get('bulletproofAll') or fleet.get('megaTrunkAll')
             or any(t.get('size') == 16 for t in trunks)) and not exp:
         raise fl.FeatureError('experimental_only')
     return {'add': out, 'give': gives, 'ledger': ledger, 'experimental': exp, 'autosave': autosave, 'plates': edits,
             'upgrades': upgrades, 'remove': remove, 'replace': replace, 'untag': untag, 'untrack': untrack, 'tracker': tracker,
-            'mods': mods, 'sirens': sirens, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks,
-            'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'fleet': fleet, 'protection': protection}
+            'mods': mods, 'finishes': finishes, 'sirens': sirens, 'owners': owners, 'moves': moves, 'specs': specs, 'trunks': trunks,
+            'stance': stance, 'fuel': fuel, 'condition': condition, 'radios': radios, 'renames': renames, 'fleet': fleet,
+            'protection': protection, 'merges': merges, 'bring': bring}
 
 
 def _variant_of(a, mh, police, exp):
@@ -4764,7 +5080,8 @@ def _build(v, ctx, gives, adds, upgrades=()):
             key = _fresh32('sgarage/record/%08x/%d' % (mh, block[0] & M32), key_taken)
             records.append((key, rec_src, a['plate']))
         if sh:
-            root = _vehicle_row(block[0], gguid, MODELS[mh]['item'], SPOT[k], SPOT[k], serial, key, PARKED_BITS, g['pid'], preset)
+            inv_mh = a.get('slot_model') or mh
+            root = _vehicle_row(block[0], gguid, MODELS[inv_mh]['item'], SPOT[k], SPOT[k], serial, key, PARKED_BITS, g['pid'], preset)
             root.update({V_B3: _s32(sh['n1']), V_A5: _s32(sh['n2'])})
             rows.append(root)
             for idx, (item, slot_h, eq, qty) in enumerate(sh['rows'], 1):
@@ -6017,6 +6334,56 @@ def _apply_radios(b, radios, radio_all=None):
     return out, log
 
 
+def _apply_renames(b, renames):
+    """Set Scooter Bros vehicle nickname columns NameOptions1 (V_B3) and NameOptions2 (V_A5) in place."""
+    if not renames:
+        return b, []
+    s = fl.Save(b)
+    t = s.text(SEC_INV)
+    v = _view(t)
+    by_guid = {r['guid'] & M64: r for r in v['vehicles']}
+    plan1, plan2, log = [], [], []
+    for item in renames:
+        r = by_guid.get(item['guid'])
+        if r is None:
+            continue
+        old1, old2 = r['cols'][V_B3], r['cols'][V_A5]
+        new1 = 0 if item['n1'] == 0 else _s32(item['n1'])
+        new2 = 0 if item['n2'] == 0 else _s32(item['n2'])
+        if old1 == new1 and old2 == new2:
+            continue
+        if old1 != new1:
+            plan1.append((r, old1, new1))
+        if old2 != new2:
+            plan2.append((r, old2, new2))
+        mh_inv = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
+        lbl = model_label(mh_inv) if mh_inv in MODELS else fl.hexid(r['item'])
+        from_txt = vn.text(old1, old2) or lbl
+        to_txt = vn.text(new1, new2) or lbl
+        log.append({'what': 'garage', 'step': 'rename', 'guid': '%016x' % (r['guid'] & M64),
+                    'from': from_txt, 'to': to_txt,
+                    'label': 'Scooter Bros name (%s): %s' % (lbl, to_txt)})
+    if not plan1 and not plan2:
+        return b, log
+    t2 = t
+    if plan1:
+        t2, _ = _write_veh_col(t2, v, V_B3, plan1)
+        v = _view(t2)
+    if plan2:
+        plan2_v = [(v['by_guid'][r['guid']], o, n) for r, o, n in plan2]
+        t2, _ = _write_veh_col(t2, v, V_A5, plan2_v)
+    s.set_text(SEC_INV, t2)
+    out = s.build()
+    v3 = _view(fl.Save(out).text(SEC_INV))
+    for r, _o, new_val in plan1:
+        if v3['by_guid'][r['guid']]['cols'][V_B3] != new_val:
+            raise fl.FeatureError('verify_failed')
+    for r, _o, new_val in plan2:
+        if v3['by_guid'][r['guid']]['cols'][V_A5] != new_val:
+            raise fl.FeatureError('verify_failed')
+    return out, log
+
+
 def _fleet_condition_list(b, fleet, explicit_conds):
     """Merge fleet repairAll/refuelAll/cleanAll across every unshared street-form record with explicit per-car edits."""
     by_key = {c['key']: dict(c) for c in explicit_conds}
@@ -6162,6 +6529,258 @@ def _apply_protection(b, edits, bulletproof_all=False):
     return s.build(), log
 
 
+def _classify_merge_word(w):
+    """Classify a u32 vehicle record mod word into a Merge Lab category for selective merging."""
+    w = w & M32
+    if w in PROTECTION_ALL_WORDS or w in PROTECTION_LOWER_BODY:
+        return 'protection'
+    if w in _STANCE_BY_WORD:
+        return 'stance'
+    if w in gpk.SIREN_SOUNDS or w in gpk.BARS or w in gpk.LIGHTS:
+        return 'siren'
+    slot = _swap_slot_of().get(w) or gmods.LOOSE_SLOT.get(w)
+    if slot:
+        if slot.startswith('respray_') or slot == 'light_tint_front':
+            return 'paint'
+        if slot in ('rims', 'wheel_rim_size'):
+            return 'wheels'
+        if slot == 'livery':
+            return 'livery'
+        if slot in ('engine', 'transmission', 'boost', 'exhaust_vfx'):
+            return 'perf'
+        if slot in ('lights_roof',):
+            return 'siren'
+        return 'body'
+    name = (gmods.NAME.get(w) or '').lower()
+    if any(k in name for k in ('paint', 'respray', 'tint', 'finish', 'caliper', 'stitch')):
+        return 'paint'
+    if any(k in name for k in ('rim', 'wheel', 'tyre', 'tire')):
+        return 'wheels'
+    if 'livery' in name:
+        return 'livery'
+    if any(k in name for k in ('siren', 'lightbar', 'police', 'beacon')):
+        return 'siren'
+    if any(k in name for k in ('engine', 'turbo', 'nitro', 'trans', 'boost', 'flame')):
+        return 'perf'
+    return 'other'
+
+
+def _donor_model_words(mh):
+    """Return (spec_hash_or_None, tuple_of_u32_words) for any catalogue model hash from gs.STOCK/gd.DONORS/gvar.GAME_STOCK/gp.POLICE."""
+    d = gs.STOCK.get(mh) or gd.DONORS.get(mh) or gvar.GAME_STOCK.get(mh) or gp.POLICE.get(mh)
+    if d is not None:
+        return (d.get('spec'), tuple(w & M32 for w in _build_words(d) if (w & M32) not in TRACKER_WORDS))
+    return (None, ())
+
+
+def _apply_merges(b, req):
+    """Apply cross-class vehicle merges & Frankenstein mod-word transplants to parked vehicle records with full CRC-32 verification."""
+    merges = req.get('merges') or ()
+    if not merges:
+        return b, []
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    vt = s.text(SEC_VEH)
+    try:
+        whole = fl.payload(vt, SEC_VEH)
+        recs = whole[K_RECORDS]
+        if not isinstance(recs, list):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        raise fl.FeatureError('garage_layout')
+    by_id = {}
+    for idx, rec in enumerate(recs):
+        raw = _record_raw(rec)
+        if raw is not None:
+            by_id[rec[K_REC_ID] & M32] = (idx, raw)
+    veh_keys = {r['cols'][V_KEY] & M32 for r in v['vehicles'] if r['cols'][V_KEY]}
+    raws, log = [], []
+    for m in merges:
+        key = m['key']
+        if key not in by_id or key not in veh_keys:
+            raise fl.FeatureError('stale_item')
+        idx, raw = by_id[key]
+        words = record_words(raw)
+        if words is None:
+            raise fl.FeatureError('read_only')
+        out_ba = bytearray(raw)
+        old_mh = _record_model(raw)
+        new_mh = m['model'] if m['model'] is not None else old_mh
+        if m['model'] is not None:
+            struct.pack_into('<I', out_ba, 20, new_mh & M32)
+            if m['syncSpec'] and m.get('specModel') is None:
+                spec_h, _ = _donor_model_words(new_mh)
+                if not spec_h and new_mh in garm.ARMED:
+                    spec_h = garm.ARMED[new_mh].get('spec')
+                if spec_h:
+                    struct.pack_into('<I', out_ba, 16, spec_h & M32)
+        if m.get('specModel') is not None:
+            smh = m['specModel']
+            spec_h = garm.ARMED[smh].get('spec') if smh in garm.ARMED else _donor_model_words(smh)[0]
+            if spec_h:
+                struct.pack_into('<I', out_ba, 16, spec_h & M32)
+        donor_words = []
+        donor_plate = None
+        if m.get('armed') is not None and m['armed'] in garm.ARMED:
+            ad = garm.ARMED[m['armed']]
+            for w in ad.get('weapons') or ():
+                if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
+                    donor_words.append(w & M32)
+            if m['model'] == m['armed']:
+                for w in _build_words(ad):
+                    if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
+                        donor_words.append(w & M32)
+                if m['syncSpec'] and ad.get('spec'):
+                    struct.pack_into('<I', out_ba, 16, ad['spec'] & M32)
+        if m['donorKey'] is not None:
+            if m['donorKey'] not in by_id:
+                raise fl.FeatureError('stale_item')
+            _, draw = by_id[m['donorKey']]
+            dw = record_words(draw)
+            if dw is not None:
+                donor_words.extend(w & M32 for w in dw if (w & M32) not in TRACKER_WORDS)
+            dp = record_plate(draw)
+            if dp is not None:
+                donor_plate = dp[2]
+        if m['donorModel'] is not None:
+            _, mw = _donor_model_words(m['donorModel'])
+            for w in mw:
+                if w not in donor_words:
+                    donor_words.append(w)
+        cats = set(m['categories']) if m['categories'] else None
+        if cats is not None and donor_words:
+            donor_words = [w for w in donor_words if _classify_merge_word(w) in cats]
+        if donor_words:
+            if m['mode'] == 'replace':
+                # keep tracker words if any existed on target, replace non-tracker words with donor_words
+                kept_trackers = [w for w in words if (w & M32) in TRACKER_WORDS]
+                new_words = list(kept_trackers)
+                for w in donor_words:
+                    if w not in new_words:
+                        new_words.append(w)
+            else:
+                new_words = list(words)
+                for w in donor_words:
+                    if w not in new_words:
+                        new_words.append(w)
+        else:
+            new_words = list(words)
+        for w in m['addWords']:
+            if (w & M32) not in new_words and (w & M32) not in TRACKER_WORDS:
+                new_words.append(w & M32)
+        if m['dropWords']:
+            drop_s = set(m['dropWords'])
+            new_words = [w for w in new_words if (w & M32) not in drop_s]
+        if not new_words:
+            new_words = list(words)
+        try:
+            res, _ = record_set_words(bytes(out_ba), new_words)
+        except Exception:
+            raise fl.FeatureError('read_only')
+        plate_to_write = m['plate'] if m['plate'] is not None else (donor_plate if m['copyPlate'] else None)
+        if plate_to_write is not None and len(plate_to_write) == PLATE_LEN:
+            p2 = record_plate(res)
+            if p2 is not None and p2[1] + PLATE_LEN <= len(res):
+                res_ba = bytearray(res)
+                res_ba[p2[1]:p2[1] + PLATE_LEN] = plate_to_write
+                res = bytes(res_ba)
+        if res != raw:
+            raws.append({'index': idx, 'raw': res})
+            log.append({
+                'what': 'garage', 'step': 'merge', 'key': fl.hexid(key),
+                'fromModel': model_label(old_mh) if old_mh is not None else '',
+                'toModel': model_label(new_mh) if new_mh is not None else fl.hexid(new_mh),
+                'mode': m['mode'], 'words': len(new_words),
+            })
+    if not raws:
+        return b, []
+    vt2, edited = _write_record_edits(vt, recs, [], [], raws=raws)
+    whole2 = fl.payload(vt2, SEC_VEH)
+    expect = list(recs)
+    for idx, (raw_bytes, crc) in edited.items():
+        expect[idx] = dict(recs[idx], **{K_REC_CRC: _s32(crc) if recs[idx][K_REC_CRC] < 0 else crc,
+                                         K_REC_BYTES: {'$content': 'char_array', '$data': list(raw_bytes)}})
+    if whole2[K_RECORDS] != expect or set(edited) != {x['index'] for x in raws}:
+        raise fl.FeatureError('verify_failed')
+    s.set_text(SEC_VEH, vt2)
+    return s.build(), log
+
+
+def _apply_bring(b, req):
+    """Move requested vehicles' world spawn coordinates in ScriptVehicleTracking ($0xe2508dec) right next to the player."""
+    bring = req.get('bring') or ()
+    if not bring:
+        return b, []
+    import math, teleport
+    try:
+        tp = teleport.read(b)
+    except Exception:
+        raise fl.FeatureError('garage_layout')
+    pos = (tp or {}).get('position') or (tp or {}).get('ped')
+    if not pos or not all(isinstance(pos.get(k), (int, float)) and math.isfinite(pos[k]) for k in ('x', 'y', 'z')):
+        raise fl.FeatureError('garage_layout')
+    s = fl.Save(b)
+    v = _view(s.text(SEC_INV))
+    try:
+        t_trk = s.text(SEC_TRACK)
+        doc = json.loads(t_trk)
+        sec_k = fl.key(SEC_TRACK)
+        wrap = doc[SCRIPT][sec_k][K_TRACK_WRAP]
+        world_arr = wrap.get(K_TRACK_WORLD)
+        if not isinstance(world_arr, list):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, money.SaveError):
+        raise fl.FeatureError('garage_layout')
+    targets = []
+    for ident in bring:
+        hit = None
+        for r in v['vehicles']:
+            g_hex = '%016x' % (r['guid'] & M64)
+            k_hex = '%08x' % (r['cols'][V_KEY] & M32) if r['cols'][V_KEY] else ''
+            if ident == g_hex or (k_hex and ident == k_hex):
+                hit = r
+                break
+        if hit is None:
+            raise fl.FeatureError('stale_item')
+        serial = hit['cols'][V_SERIAL]
+        if not serial:
+            continue
+        mh = next((m['hash'] for m in MODELS.values() if m['item'] == hit['item']), None)
+        targets.append((serial, mh))
+    if not targets:
+        return b, []
+    new_world = copy.deepcopy(world_arr)
+    req_serials = {sr & M32 for sr, _ in targets}
+    log = []
+    for idx_t, (serial, mh) in enumerate(targets):
+        tx = round(float(pos['x']) + 6.0 + 4.5 * idx_t, 6)
+        ty = round(float(pos['y']) + 4.0, 6)
+        tz = round(float(pos['z']) + 0.6, 6)
+        found = None
+        for entry in new_world:
+            sv = entry.get(K_TRACK_SERIAL) if isinstance(entry, dict) else None
+            if isinstance(sv, int) and not isinstance(sv, bool) and (sv & M32) == (serial & M32):
+                found = entry
+                break
+        if found is not None:
+            found['$0x0c928991'] = {'$x': tx, '$y': ty, '$z': tz}
+        else:
+            new_entry = {'$0x0c928991': {'$x': tx, '$y': ty, '$z': tz}, '$0xe8abc762': 0.0, K_TRACK_SERIAL: serial}
+            if len(new_world) >= 5:
+                rep_i = next((i for i, e in enumerate(new_world) if (e.get(K_TRACK_SERIAL, 0) & M32) not in req_serials), 0)
+                new_world[rep_i] = new_entry
+            else:
+                new_world.append(new_entry)
+        log.append({'what': 'garage', 'step': 'bring', 'model': model_label(mh) if mh else '', 'x': tx, 'y': ty, 'z': tz})
+    a, z = fl.walk(t_trk, SCRIPT, sec_k, K_TRACK_WRAP, K_TRACK_WORLD)
+    encoded = json.dumps(new_world, separators=(',', ':')).encode('ascii')
+    t_new = t_trk[:a] + encoded + t_trk[z:]
+    if json.loads(t_new)[SCRIPT][sec_k][K_TRACK_WRAP][K_TRACK_WORLD] != new_world:
+        raise fl.FeatureError('verify_failed')
+    s.set_text(SEC_TRACK, t_new)
+    return s.build(), log
+
+
 def _apply(b, req):
     """apply() less the tracker removal: _apply_main, then trunks (including fleet biggerTrunkAll),
     then condition (repair/refuel/clean + fleet), then radios (per-car + fleet radioAll)."""
@@ -6197,6 +6816,15 @@ def _apply(b, req):
     if radios or 'radioAll' in fleet:
         b, rlog = _apply_radios(b, radios, radio_all=fleet.get('radioAll'))
         log += rlog
+    if req.get('renames'):
+        b, rnlog = _apply_renames(b, req['renames'])
+        log += rnlog
+    if req.get('merges'):                               # cross-class vehicle merges & mod-word transplants (run after plates/mods/upgrades so changed model/spec never triggers read_only)
+        b, mgl = _apply_merges(b, req)
+        log += mgl
+    if req.get('bring'):
+        b, blog = _apply_bring(b, req)
+        log += blog
     if req['autosave'] and len(b) > AUTOSAVE_MAX:
         raise fl.FeatureError('autosave_too_big')
     return b, log
@@ -6222,6 +6850,9 @@ def _apply_main(b, req):
     if req['mods']:                                     # the mods of parked cars (MODS; EXPERIMENTAL), in place
         b, mlog = _apply_mods(b, req)
         log += mlog
+    if req.get('finishes'):                             # real body Paint Type finishes (EXPERIMENTAL), in place
+        b, pflog = _apply_paint_finishes(b, req)
+        log += pflog
     if req.get('stance'):                               # wheel spacing, width, camber, size & suspension height
         b, stlog = _apply_stance(b, req)
         log += stlog
@@ -6535,7 +7166,8 @@ def _same_shared(v, ctx, row, sh):
     """True when a parked vehicle row is the shared car already: its model, preset, app name, rows, record words and
     plate as the share would write them (so applying the same edit again changes nothing)."""
     c = row['cols']
-    if row['item'] != MODELS[sh['model']]['item'] or c[V_PRESET] & M32 != sh['build']['preset'] or \
+    inv_mh = sh.get('slot_model') or sh['model']
+    if row['item'] != MODELS[inv_mh]['item'] or c[V_PRESET] & M32 != sh['build']['preset'] or \
             c[V_B3] & M32 != sh['n1'] or c[V_A5] & M32 != sh['n2'] or _shared_rows(v, row) != list(sh['rows']):
         return False
     entry = ctx['records'].get(c[V_KEY] & M32)
@@ -6563,7 +7195,8 @@ def _verify_shared(out, objects):
         raw = _record_raw(hits[0])
         p = record_plate(raw) if raw else None
         kids = sorted(v['kids'].get(r['guid'], ()), key=lambda x: x['guid'])
-        if r['item'] != MODELS[mh]['item'] or r['slot'] != SPOT[a['k']] or c[V_PARK] & M32 != SPOT[a['k']] or \
+        inv_mh = a.get('slot_model') or mh
+        if r['item'] != MODELS[inv_mh]['item'] or r['slot'] != SPOT[a['k']] or c[V_PARK] & M32 != SPOT[a['k']] or \
                 c[V_PROP] & M32 != a['garage']['pid'] or c[V_BITS] != PARKED_BITS or c[V_OWNER] != 0 or \
                 c[V_PRESET] & M32 != sh['build']['preset'] or c[V_B3] & M32 != sh['n1'] or c[V_A5] & M32 != sh['n2'] or \
                 any(k['list'] != 1 or v['kids'].get(k['guid']) for k in kids) or _shared_rows(v, r) != list(sh['rows']) or \
@@ -6636,10 +7269,11 @@ def read(b):
             ups = _upgrades(v, recs_list, cars)
             trackers = _car_trackers(v, recs_list)
             car_mods = _car_mods(v, recs_list, cars)
+            car_finishes = _car_paint_finishes(v, recs_list)
             car_sirens = _car_sirens(v, recs_list, cars)
             car_specs = _car_specs(v, recs_list, cars)
         except (KeyError, ValueError, TypeError, money.SaveError):
-            recs_list, cars, ups, trackers, car_mods, car_sirens, car_specs = [], {}, {}, {}, {}, {}, {}
+            recs_list, cars, ups, trackers, car_mods, car_finishes, car_sirens, car_specs = [], {}, {}, {}, {}, {}, {}, {}
         rec_by_id = {}
         for i, rec in enumerate(recs_list):
             if isinstance(rec, dict) and isinstance(rec.get(K_REC_ID), int):
@@ -6699,6 +7333,23 @@ def read(b):
                 'no_record' if not rk or rraw is None else 'shared' if key_uses.get(rk, 0) > 1 else \
                 'parked' if rtlvs is not None else 'layout'
             rwords = record_words(rraw) if rraw is not None else None
+            rword_set = {w & M32 for w in (rwords or ())}
+            cur_spec_w = struct.unpack_from('<I', rraw, 16)[0] if rraw is not None and len(rraw) >= 24 else None
+            cur_spec_mh = None
+            if cur_spec_w is not None:
+                for amh, ad in garm.ARMED.items():
+                    if ad.get('spec') and (ad['spec'] & M32) == cur_spec_w:
+                        cur_spec_mh = amh
+                        break
+                if cur_spec_mh is None:
+                    for mmh, mobj in MODELS.items():
+                        if mobj.get('name') and J(mobj['name'] + '_base_spec') == cur_spec_w:
+                            cur_spec_mh = mmh
+                            break
+            installed_armed = [
+                fl.hexid(amh) for amh, ad in garm.ARMED.items()
+                if ad.get('weapons') and all((w & M32) in rword_set for w in ad['weapons'])
+            ]
             rad_h = r['cols'][V_RADIO] & M32
             tv = _trunk_view(v, r)
             rcost = vst.repair_cost(r['cols'][V_REPAIR])
@@ -6718,6 +7369,8 @@ def read(b):
                              'label': label, 'where': where,
                              'storage': storage, 'guid': '%016x' % (r['guid'] & M64), 'tracked': tracked,
                              'modded': modded, 'slotModel': slot_model, 'owner': owner,
+                             'specModel': fl.hexid(cur_spec_mh) if cur_spec_mh is not None else None,
+                             'installedArmed': installed_armed,
                              'policeOf': fl.hexid(police_of) if police_of is not None else None,
                              # a police look (Police Tempesta, Police '19 Buffalo, or a police variant; POLICE LOOK)
                              'policeLook': pvar is not None or _is_police_look(r, recs_list, rec_by_id),
@@ -6751,8 +7404,12 @@ def read(b):
                              'upgradeWhy': (up or {'why': 'layout'})['why'],
                              'upgrades': {'installed': up['installed'], 'canAdd': up['canAdd'], 'blocked': up['blocked']} if up and not up['why'] else None,
                              'protection': _read_protection(rwords),
-                             'protectionEdit': unshared_raw is not None and rwords is not None and (MODELS.get(mh_inv, {}).get('class') not in PROTECTION_SKIP_CLASSES),
-                             'protectionWhy': None if (unshared_raw is not None and rwords is not None and (MODELS.get(mh_inv, {}).get('class') not in PROTECTION_SKIP_CLASSES)) else ('vehicle_class' if MODELS.get(mh_inv, {}).get('class') in PROTECTION_SKIP_CLASSES else 'shared' if (rk and key_uses.get(rk, 0) > 1) else 'no_record'),
+                             'protectionEdit': unshared_raw is not None and rwords is not None,
+                             'protectionWhy': None if (unshared_raw is not None and rwords is not None) else ('shared' if (rk and key_uses.get(rk, 0) > 1) else 'no_record'),
+                             'mergeEdit': unshared_raw is not None and rwords is not None,
+                             'bringEdit': bool(r['cols'][V_SERIAL]),
+                             'recordWords': [fl.hexid(w) for w in (rwords or ()) if (w & M32) not in TRACKER_WORDS],
+                             'recordSpec': fl.hexid(struct.unpack_from('<I', unshared_raw, 16)[0]) if unshared_raw is not None and len(unshared_raw) >= 24 else None,
                              'installedParts': installed_parts,
                              # its visible mods (MODS; EXPERIMENTAL): whether the mod editor can change them, why not
                              # (not_parked, no_record, shared, street_record, layout or no_slots) and, when it can, the
@@ -6761,6 +7418,7 @@ def read(b):
                              'modEdit': r['guid'] in car_mods and car_mods[r['guid']]['why'] is None,
                              'modWhy': (car_mods.get(r['guid']) or {'why': 'layout'})['why'],
                              'mods': _mods_view(car_mods.get(r['guid'])),
+                             'paintFinish': _paint_finish_view(car_finishes.get(r['guid'])),
                              'sirenEdit': r['guid'] in car_sirens and car_sirens[r['guid']]['why'] is None,
                              'sirenWhy': (car_sirens.get(r['guid']) or {'why': 'layout'})['why'],
                              'siren': _siren_view(car_sirens.get(r['guid'])),
@@ -6914,6 +7572,18 @@ def read(b):
                     # its edition garage holds only this car (EDITION_GARAGE_ONLY): the page warns before removing it
                     'garageOnly': mh in EDITION_GARAGE_ONLY})
     out['editionCars'] = eds
+    out['paintFinishes'] = [
+        {
+            'item': fl.hexid(fid),
+            'name': gpaint.finish_label(fid),
+            'shift': bool(gpaint.FINISHES[fid]['shift']),
+            'flakes': bool(gpaint.FINISHES[fid]['flakes']),
+            'film': gpaint.FINISHES[fid]['film'],
+            'shop': bool(gpaint.FINISHES[fid]['shop']),
+            'seen': list(gpaint.SEEN.get(fid, ())),
+        }
+        for fid in gpaint.OFFER
+    ]
     out['tags'] = dict(Counter(m['tag'] for m in MODELS.values()))
     out['tracker'] = gt.read(b)                          # TRACKER REMOVAL: 'available', 'unlocked', 'done', 'too_early' or 'layout'
     return out

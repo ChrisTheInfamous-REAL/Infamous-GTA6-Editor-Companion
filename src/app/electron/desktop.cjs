@@ -6,6 +6,7 @@ const { pathToFileURL }=require('node:url');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {resourceRoot,pythonBin}=require('./paths.cjs');
+const discordAuth=require('./discord_auth.cjs');
 const base=path.join(app.getPath('userData'),'Save vault');
 const icon=path.join(__dirname,'infamous','skull.png');
 const py=(file,params=[],env={})=>spawn(pythonBin(),['-B','-u',path.join(resourceRoot,file),...params],{
@@ -83,6 +84,88 @@ module.exports=function setup(win){
   });
   handler('credits',()=>shell.openExternal('https://github.com/NotHGM/save-garage'));
   handler('notices',()=>shell.openPath(path.join(resourceRoot,'licenses')));
+  const installDir=app.isPackaged?path.dirname(app.getPath('exe')):path.resolve(__dirname,'..','..','..');
+  handler('velocity',req=>new Promise((resolve,reject)=>{
+    const child=py('infamous/velocity_ctl.py',[],{SAVEGARAGE_DESKTOP:app.isPackaged?'1':'0',INFAMOUS_INSTALL_DIR:installDir});
+    let out='';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data',c=>{out+=c});
+    child.stderr.resume();
+    child.on('error',reject);
+    child.stdin.on('error',()=>{});
+    child.on('close',()=>{
+      let r;
+      try{r=JSON.parse(out)}catch{return reject(new Error('Could not read backend status.'))}
+      r.ok?resolve(r.value):reject(new Error(r.error||'Request failed.'));
+    });
+    child.stdin.end(JSON.stringify(req||{action:'state'}));
+  }));
+  handler('pickNpcFolder',async()=>{
+    const r=await dialog.showOpenDialog(win,{title:'Select your local Custom NPC Builder folder',properties:['openDirectory']});
+    return r.canceled||!r.filePaths.length?'':r.filePaths[0];
+  });
+  handler('openExternal',async url=>{
+    const u=String(url||'').trim();
+    if(/^https?:\/\//i.test(u))await shell.openExternal(u);
+    return true;
+  });
+  handler('discordSignIn',async opts=>discordAuth.signIn(opts||{}));
+  handler('discordCheck',async opts=>discordAuth.checkAccess(opts||{}));
+  handler('gistAdminLoad',async opts=>discordAuth.gistAdminLoad(opts||{}));
+  handler('gistAdminSave',async opts=>discordAuth.gistAdminSave(opts||{}));
+  handler('discordDefaults',()=>({
+    hasClientId:Boolean(discordAuth.DEFAULT_CLIENT_ID),
+    hasAllowlist:Boolean(discordAuth.DEFAULT_ALLOWLIST_URL),
+    ownerId:discordAuth.OWNER_DISCORD_ID,
+    redirectUri:discordAuth.REDIRECT_URI,
+  }));
+  let npcWin=null, npcLaunching=false;
+  handler('npcBuilder',async()=>{
+    if(npcLaunching)throw Error("Infamous's Custom NPC Builder is starting.");
+    if(npcWin&&!npcWin.win.isDestroyed()){
+      if(npcWin.win.isMinimized())npcWin.win.restore();
+      npcWin.win.show();npcWin.win.focus();
+      return true;
+    }
+    npcLaunching=true;
+    let child,nw;
+    try{
+      child=py('infamous/npc_standalone.py',[],{SAVEGARAGE_DESKTOP:app.isPackaged?'1':'0',INFAMOUS_INSTALL_DIR:installDir});
+      const port=await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{try{child.kill()}catch{}reject(Error("Infamous's Custom NPC Builder took too long to start."))},95000);
+        let buf='';
+        child.stdout.on('data',d=>{
+          buf=(buf+d.toString()).slice(-2000);
+          const errM=buf.match(/NPC_ERROR ([^\r\n]+)/);
+          if(errM){clearTimeout(timer);reject(Error(errM[1]));return}
+          const m=buf.match(/NPC_READY (\d+)\r?\n/);
+          if(m){clearTimeout(timer);resolve(Number(m[1]))}
+        });
+        child.stderr.resume();
+        child.on('error',e=>{clearTimeout(timer);reject(e)});
+        child.on('exit',()=>{clearTimeout(timer);reject(Error("Infamous's Custom NPC Builder could not start. Check your local Custom NPC Builder folder in Settings."))});
+      });
+      const origin='http://127.0.0.1:'+port;
+      nw=new BrowserWindow({parent:win,show:false,width:1470,height:975,minWidth:1024,minHeight:700,autoHideMenuBar:true,
+        backgroundColor:'#080506',title:"Infamous's Custom NPC Builder",icon,
+        webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,partition:'npc-'+port}});
+      const ses=nw.webContents.session;
+      ses.on('will-download',(_,item)=>{
+        let fn=path.basename(item.getFilename()||'SARC0000');
+        if(/^SARC\d{4}\.txt$/i.test(fn))fn=fn.slice(0,-4);
+        item.setSaveDialogOptions({title:'Save Custom NPC file',defaultPath:path.join(app.getPath('downloads'),fn),filters:[{name:'All Files',extensions:['*']}]});
+      });
+      nw.on('closed',()=>{try{child.stdin.end()}catch{}npcWin=null;focus()});
+      nw.once('ready-to-show',()=>nw.show());
+      npcWin={win:nw,child,origin};
+      await nw.loadURL(origin+'/');
+      return true;
+    }catch(e){
+      if(child)try{child.stdin.end()}catch{}
+      if(nw&&!nw.isDestroyed())nw.destroy();
+      throw e;
+    }finally{npcLaunching=false}
+  });
   handler('studio',async (id,index,art)=>{
     if(launching)throw Error('GTA VI Studio is starting.');
     if(studio){
@@ -101,7 +184,7 @@ module.exports=function setup(win){
       }
       const token=randomBytes(32).toString('hex');
       const allowArt=art!==false;
-      child=py('infamous/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:allowArt?'1':'0'});
+      child=py('infamous/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:allowArt?'1':'0',INFAMOUS_INSTALL_DIR:installDir});
       const port=await new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>{child.kill();reject(Error('The GTA VI engine took too long to start.'))},45000);
         let buffer='';
@@ -127,7 +210,11 @@ module.exports=function setup(win){
         return {action:'deny'};
       });
       page.on('will-navigate',(ev,url)=>{if(new URL(url).origin!==origin)ev.preventDefault()});
-      ses.on('will-download',(_,item)=>{item.setSaveDialogOptions({title:'Export a GTA VI copy',defaultPath:path.join(app.getPath('downloads'),path.basename(item.getFilename()))})});
+      ses.on('will-download',(_,item)=>{
+        let fn=path.basename(item.getFilename()||'SARC0000');
+        if(/^SARC\d{4}\.txt$/i.test(fn))fn=fn.slice(0,-4);
+        item.setSaveDialogOptions({title:'Export a GTA VI copy',defaultPath:path.join(app.getPath('downloads'),fn),filters:[{name:'All Files',extensions:['*']}]});
+      });
       editor.on('closed',()=>{child.stdin.end();studio=null;focus()});
       editor.once('ready-to-show',()=>editor.show());
       studio={win:editor,child,token,origin,id,index};

@@ -49,6 +49,7 @@ import base64
 import json
 import re
 import struct
+import xml.etree.ElementTree as ET
 import zlib
 
 import featurelib as fl
@@ -302,8 +303,169 @@ def _outfit(o, i):
     return x
 
 
-def parse_file(text):
-    """A file's text (str or bytes) -> [outfit] (hex, as decode's, with 'name' and 'pieces' when it has them)."""
+DEFAULT_STATE = '44e21c90'                                # standard worn state when XML omits StateName
+
+
+def _xml_hash32(v):
+    """Parse an 8-hex, 0x-hex, $0x-hex, or signed/unsigned 32-bit decimal hash string -> u32 int or None."""
+    if v is None:
+        return None
+    s = str(v).strip()
+    if not s:
+        return None
+    sl = s.lower()
+    if sl.startswith('$0x'):
+        sl = sl[3:]
+    elif sl.startswith('0x'):
+        sl = sl[2:]
+    elif sl.startswith('$'):
+        sl = sl[1:]
+    if HEX8.fullmatch(sl):
+        return int(sl, 16) & 0xffffffff
+    if re.fullmatch(r'-?\d+', s):
+        n = int(s, 10)
+        if -0x80000000 <= n <= 0xffffffff:
+            return n & 0xffffffff
+    return None
+
+
+def _xml_who(v, default_who=None):
+    s = (v or '').strip().lower()
+    if not s:
+        return default_who if default_who in LETTER else 'lucia'
+    if s in ('lucia', 'l', 'female', 'f', 'woman', 'cs_lucia', 'player_one', 'ig_lucia', 'mp_f_freemode_01'):
+        return 'lucia'
+    if s in ('jason', 'j', 'male', 'm', 'man', 'cs_jason', 'player_zero', 'ig_jason', 'mp_m_freemode_01'):
+        return 'jason'
+    if 'lucia' in s:
+        return 'lucia'
+    if 'jason' in s:
+        return 'jason'
+    return default_who if default_who in LETTER else 'lucia'
+
+
+def _xml_tag(el):
+    t = el.tag or ''
+    if '}' in t:
+        t = t.rsplit('}', 1)[1]
+    return t.lower()
+
+
+def _xml_get(el, *names):
+    want = {n.lower() for n in names}
+    for k, v in (el.attrib or {}).items():
+        if k.lower() in want and str(v).strip():
+            return str(v).strip()
+    for ch in el:
+        if _xml_tag(ch) in want:
+            if ch.attrib:
+                for ak in ('value', 'hash', 'id', 'name'):
+                    if ak in ch.attrib and str(ch.attrib[ak]).strip():
+                        return str(ch.attrib[ak]).strip()
+            txt = (ch.text or '').strip()
+            if txt:
+                return txt
+    return None
+
+
+def _parse_xml_outfit(node, i, default_who=None):
+    where = 'outfit %d' % (i + 1)
+    who = _xml_who(_xml_get(node, 'character', 'who', 'ped', 'pedmodel', 'model', 'gender'), default_who)
+    raw_label = _xml_get(node, 'label', 'wardrobename', 'labelhash', 'namehash')
+    label = _xml_hash32(raw_label) if raw_label else int(GENERIC, 16)
+    if label is None:
+        label = int(GENERIC, 16)
+    raw_flag = _xml_get(node, 'flag', 'flags', 'outfitflag')
+    flag = 0
+    if raw_flag is not None and re.fullmatch(r'\d+', raw_flag):
+        flag = int(raw_flag, 10)
+    if not 0 <= flag <= 999:
+        flag = 0
+    raw_name = _xml_get(node, 'name', 'title', 'labelname', 'displayname')
+    if raw_name:
+        raw_name = CTRL.sub(' ', raw_name).strip()[:MAX_NAME]
+
+    kit_tags = {'kit', 'item', 'piece', 'garment', 'component', 'outfitkit', 'part'}
+    containers = {'kits', 'items', 'pieces', 'garments', 'components', 'outfitkits', 'parts'}
+    kit_nodes = []
+    for ch in node:
+        tg = _xml_tag(ch)
+        if tg in kit_tags:
+            kit_nodes.append(ch)
+        elif tg in containers:
+            for sub in ch:
+                if _xml_tag(sub) in kit_tags or sub.attrib or (sub.text and sub.text.strip()):
+                    kit_nodes.append(sub)
+    if not kit_nodes:
+        for el in node.iter():
+            if el is not node and _xml_tag(el) in kit_tags:
+                kit_nodes.append(el)
+
+    seen = set()
+    ks = []
+    pieces = {}
+    def_state = int(DEFAULT_STATE, 16)
+    for kn in kit_nodes:
+        raw_g = _xml_get(kn, 'garment', 'garmenthash', 'id', 'hash', 'itemhash', 'kithash', 'item', 'value')
+        if raw_g is None and kn.text and kn.text.strip():
+            raw_g = kn.text.strip()
+        g = _xml_hash32(raw_g)
+        if not g or g in seen:
+            continue
+        raw_s = _xml_get(kn, 'state', 'statename', 'wearstate', 'statehash', 'wearstatehash')
+        st = _xml_hash32(raw_s) if raw_s else def_state
+        if not st:
+            st = def_state
+        seen.add(g)
+        ks.append((g, st))
+        pnm = _xml_get(kn, 'name', 'label', 'displayname')
+        if pnm and _xml_hash32(pnm) is None:
+            pnm = CTRL.sub(' ', pnm).strip()[:MAX_NAME]
+            if pnm:
+                pieces[_h(g)] = pnm
+        if len(ks) >= MAX_KITS:
+            break
+
+    if not ks:
+        raise _err('share_bad_file', where + ': no garments in XML')
+    _check_outfit(ks, label, flag, 'share_bad_file')
+    x = {'character': who, 'label': _h(label), 'flag': flag, 'kits': [[_h(g), _h(s)] for g, s in ks]}
+    if raw_name:
+        x['name'] = raw_name
+    if pieces:
+        x['pieces'] = pieces
+    return x
+
+
+def _parse_xml_outfits(text, default_who=None):
+    if re.search(r'<!(?:DOCTYPE|ENTITY)\b', text, re.I):
+        raise _err('share_bad_file', 'XML entities not allowed')
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        raise _err('share_bad_file', 'bad XML: %s' % e) from e
+    rtag = _xml_tag(root)
+    outfit_tags = {'outfit', 'wardrobeoutfit', 'pedoutfit', 'coutfit', 'outfitslot'}
+    nodes = []
+    if rtag in outfit_tags:
+        nodes = [root]
+    else:
+        for ch in root:
+            if _xml_tag(ch) in outfit_tags:
+                nodes.append(ch)
+        if not nodes:
+            for el in root.iter():
+                if el is not root and _xml_tag(el) in outfit_tags:
+                    nodes.append(el)
+        if not nodes:
+            nodes = [root]
+    if len(nodes) > MAX_OUTFITS:
+        raise _err('share_too_big')
+    return [_parse_xml_outfit(n, i, default_who=default_who) for i, n in enumerate(nodes)]
+
+
+def parse_file(text, default_who=None):
+    """A file's text (str or bytes; JSON or XML) -> [outfit] (hex, as decode's, with 'name' and 'pieces' when it has them)."""
     if isinstance(text, (bytes, bytearray)):
         if len(text) > MAX_FILE:
             raise _err('share_too_big')
@@ -315,11 +477,13 @@ def parse_file(text):
         raise _err('share_bad_file')
     if len(text.encode('utf-8')) > MAX_FILE:
         raise _err('share_too_big')
-    text = text.lstrip('﻿')
+    text = text.lstrip('\ufeff')
+    if text.lstrip().startswith('<'):
+        return _parse_xml_outfits(text, default_who=default_who)
     try:
         obj = json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
     except (ValueError, RecursionError) as e:
-        raise _err('share_bad_file', 'not JSON') from e
+        raise _err('share_bad_file', 'not JSON or XML') from e
     if not isinstance(obj, dict):
         raise _err('share_bad_file')
     if obj.get('format') == LEGACY_FORMAT:                # the editor's earlier export: one outfit
@@ -344,13 +508,14 @@ def parse_file(text):
 
 
 def read(body):
-    """POST /api/outfit-editor/import's {'code': text} or {'file': text} -> {'outfits': [...]}."""
+    """POST /api/outfit-editor/import's {'code': text} or {'file': text, 'who'?} -> {'outfits': [...]}."""
     if not isinstance(body, dict):
         raise _err('share_empty')
     if isinstance(body.get('code'), str):
         return {'outfits': [decode(body['code'])]}
     if isinstance(body.get('file'), str):
-        return {'outfits': parse_file(body['file'])}
+        dwho = body.get('who') if body.get('who') in LETTER else None
+        return {'outfits': parse_file(body['file'], default_who=dwho)}
     raise _err('share_empty')
 
 

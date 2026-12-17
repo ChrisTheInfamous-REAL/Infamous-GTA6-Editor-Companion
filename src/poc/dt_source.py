@@ -407,7 +407,7 @@ def serve_command(sock, oracle_host, oracle_port, prepare_ipv6=None):
                 if prepare_ipv6 is None:
                     raise ValueError("IPv6 data listener was not configured")
                 prepare_ipv6()
-                print("[compat] hardware 3: extended console info and IPv6 data", flush=True)
+                print(f"[compat] hardware 3: extended console info and IPv6 data ({ipaddress.IPv6Address(address)} port {DATA_PORT})", flush=True)
             else:
                 address = DATA_ADDRESS
             response_body = console_info(
@@ -586,7 +586,7 @@ def open_data_listener(family, bind_address, args):
     except OSError:
         listener.close()
         raise
-    listener.listen(1)
+    listener.listen(8)
     threading.Thread(target=data_server, args=(listener, args.oracle_host, args.oracle_port), daemon=True).start()
     return listener
 
@@ -644,7 +644,7 @@ def main():
     listener = socket.socket(family, socket.SOCK_STREAM)
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind((bind_address, args.port))
-    listener.listen(1)
+    listener.listen(8)
     threading.Thread(target=discovery_server, args=(args.discovery_port, args.ipv6), daemon=True).start()
     print(f"[tcp] source listening on {args.port}; select {HOST_NAME.decode()} on the PS5", flush=True)
     while True:

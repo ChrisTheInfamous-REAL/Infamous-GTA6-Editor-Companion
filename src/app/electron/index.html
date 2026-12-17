@@ -461,6 +461,7 @@
                   </div>
                   <div class="workspace-toolbar">
                     <button type="button" id="infCollect">Copy to vault</button><button id="encryptSaveBtn" class="btn-primary" type="button">Save &amp; encrypt</button>
+                    <button id="encryptJbSaveBtn" class="secondary" type="button" title="Jailbroken PS5 (FTP): verifies 96-byte sce_sys/keystone, supports unactivated 0000000000000000 Account IDs, stamps chives.dat time &amp; checksum, and normalizes SAVEDATA_BLOCKS.">Encrypt for JB PS5</button>
                     <button id="uploadEncryptedBtn" type="button">Upload to PS5</button>
                     <div class="dropdown" id="workspaceMoreMenu">
                       <button id="workspaceMoreBtn" type="button" aria-haspopup="true" aria-expanded="false">More ▾</button>
@@ -526,6 +527,13 @@
                   </div>
                   <button id="encryptExternalBtn" class="secondary" type="button" aria-describedby="encryptExternalDropHint">Encrypt save</button>
                 </div>
+                <div id="encryptJbExternalDropZone" class="decrypt-drop-zone inf-drop-altar" title="Jailbroken PS5 (FTP): drop a decrypted folder or ZIP to validate keystone, preserve 0000000000000000 IDs, stamp chives.dat, and encrypt.">
+                  <div class="inf-altar-copy">
+                    <span class="inf-dock-title">Jailbroken PS5 (FTP)</span>
+                    <span id="encryptJbExternalDropHint" class="hint">Keystone + chives.dat prep for JB saves</span>
+                  </div>
+                  <button id="encryptJbExternalBtn" class="secondary" type="button" aria-describedby="encryptJbExternalDropHint">JB Encrypt…</button>
+                </div>
               </div>
             </details>
 
@@ -567,6 +575,7 @@
             <button type="button" class="inf-stab" data-stab="storage"><strong>Storage &amp; Accounts</strong><span>Save folder &amp; PSN IDs</span></button>
             <button type="button" class="inf-stab" data-stab="oracle"><strong>GarlicSaves &amp; Queue</strong><span>Authorization &amp; priority</span></button>
             <button type="button" class="inf-stab" data-stab="advanced"><strong>Network &amp; Advanced</strong><span>Proxy &amp; transfer ports</span></button>
+            <button type="button" class="inf-stab" data-stab="secret"><strong>PS5 Backend (Velocity)</strong><span>GarlicSaves &amp; Velocity API</span></button>
           </nav>
 
           <div class="inf-settings-panels">
@@ -622,6 +631,62 @@
                   <p id="savedAccountStatus" class="hint" role="status" aria-live="polite"></p>
                 </div>
               </details>
+
+              <div class="card inf-xfer-card" style="margin-top:16px">
+                <div class="inf-dock-title">DISCORD ACCOUNT</div>
+                <h3>Sign in with Discord</h3>
+                <p id="discordUserBadge" class="card-hint">Sign in with your Discord account to link your profile.</p>
+                <div id="discordConfigRow" style="display:grid;gap:8px;margin-top:10px">
+                  <input id="discordClientIdInput" type="text" placeholder="Discord Client ID (from Discord Developer Portal → OAuth2)" autocomplete="off" spellcheck="false" aria-label="Discord Client ID">
+                  <input id="discordAllowlistInput" type="text" placeholder="Allowlist JSON URL (e.g. GitHub Gist raw URL)" autocomplete="off" spellcheck="false" aria-label="Allowlist JSON URL">
+                </div>
+                <div class="settings-actions" style="margin-top:10px">
+                  <button id="discordSignInBtn" class="btn-primary" type="button">Sign in with Discord</button>
+                  <button id="discordRefreshBtn" type="button" hidden>Refresh Access</button>
+                  <button id="discordSignOutBtn" type="button" hidden>Sign out</button>
+                  <p id="discordStatus" class="card-hint" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <div id="npcFeatUnlockedCard" class="card inf-xfer-card" style="margin-top:16px" hidden>
+                <div class="inf-dock-title">GRANTED VIA DISCORD · LOCAL VIEWER</div>
+                <h3>Infamous's Custom NPC Builder</h3>
+                <p class="card-hint">Unlocked in <strong>Workspace → Custom NPC Builder</strong>. Drop your <code>Custom NPC Builder</code> folder inside the InfamousGTA6 Editor install directory (auto-detected) or choose its folder below.</p>
+                <p id="npcFeatDetectBadge" class="card-hint" style="margin:10px 0"></p>
+                <div class="device-auth-copy-row" style="margin-top:8px">
+                  <input id="npcFeatPathInput" type="text" placeholder="Auto-detect in install folder (or pick custom folder…)" autocomplete="off" spellcheck="false" aria-label="Local Custom NPC Builder folder path">
+                  <button id="npcFeatBrowseBtn" type="button">Browse</button>
+                  <button id="npcFeatSavePathBtn" class="btn-primary" type="button">Save folder</button>
+                </div>
+                <div class="settings-actions" style="margin-top:12px">
+                  <button id="npcFeatResetPathBtn" type="button">Use Install Folder</button>
+                  <p id="npcFeatStatus" class="card-hint" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <div id="ownerAdminCard" class="card inf-xfer-card" style="margin-top:16px" hidden>
+                <div class="inf-dock-title">OWNER ADMIN PANEL · PRIVATE</div>
+                <h3>Custom NPC Builder Allowlist (GitHub Gist)</h3>
+                <p class="card-hint">Visible only to your Discord ID. Paste a GitHub Personal Access Token with the <code>gist</code> scope (saved strictly on your PC, never inside the EXE) to add or revoke Discord User IDs in <code>allowlist.json</code>.</p>
+                <div class="device-auth-copy-row" style="margin-top:10px">
+                  <input id="ownerGistTokenInput" type="password" placeholder="GitHub Token (gist scope only)…" autocomplete="off" spellcheck="false" aria-label="GitHub Gist Token">
+                  <button id="ownerAdminLoadBtn" class="btn-primary" type="button">Load List</button>
+                </div>
+                <div id="ownerAdminBody" style="margin-top:14px" hidden>
+                  <div class="device-auth-copy-row" style="margin-bottom:10px">
+                    <input id="ownerAddIdInput" type="text" placeholder="Discord User ID (17–22 digits)" autocomplete="off" spellcheck="false" aria-label="Discord User ID to allow">
+                    <input id="ownerAddNoteInput" type="text" placeholder="Name / note (optional)" autocomplete="off" spellcheck="false" aria-label="Note for Discord user">
+                    <button id="ownerAddUserBtn" class="btn-primary" type="button">Add User</button>
+                  </div>
+                  <div class="table-wrap inf-data-table" role="region" aria-label="Allowed Discord users" tabindex="0">
+                    <table aria-label="Allowed Discord users">
+                      <thead><tr><th scope="col">Discord ID</th><th scope="col">Note</th><th scope="col">Action</th></tr></thead>
+                      <tbody id="ownerAllowlistRows"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <p id="ownerAdminStatus" class="card-hint" role="status" aria-live="polite" style="margin-top:10px"></p>
+              </div>
             </div>
 
             <!-- Category: GarlicSaves & Queue -->
@@ -705,6 +770,24 @@
                 <p class="card-hint">InfamousGTA6 Editor is free. If it helps you, you can support its developers and the GarlicSaves hosting.</p>
                 <div id="supportLinks" class="support-links"></div>
                 <p id="supportStatus" class="card-hint" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+
+            <!-- Category: PS5 Backend (GarlicSaves <-> Velocity) -->
+            <div class="inf-spanel" data-spanel="secret" hidden>
+              <div id="velUnlockedCard" class="card inf-xfer-card">
+                <div class="inf-dock-title">PS5 SAVE-CRYPTO BACKEND</div>
+                <h3>PS5 Backend Switcher</h3>
+                <p class="card-hint">Switch your active PS5 save-crypto &amp; pairing-key backend between <strong>GarlicSaves</strong> and <strong>Velocity</strong> (<code>https://api.vty.dev</code>) — open to all users.</p>
+                <div style="display:flex;align-items:center;gap:12px;margin:14px 0;flex-wrap:wrap">
+                  <button id="velUseGarlicBtn" type="button" class="btn-primary">GarlicSaves (Default)</button>
+                  <button id="velUseVelocityBtn" type="button">Velocity (api.vty.dev)</button>
+                </div>
+                <p id="velActiveBadge" class="card-hint" style="margin-bottom:10px"></p>
+                <div class="settings-actions">
+                  <button id="velTestBtn" type="button">Test Velocity API</button>
+                  <p id="velStatus" class="card-hint" role="status" aria-live="polite"></p>
+                </div>
               </div>
             </div>
           </div>

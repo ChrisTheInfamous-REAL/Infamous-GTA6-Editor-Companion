@@ -12,6 +12,7 @@ const { pathToFileURL } = require('node:url');
 const { getNetworkStatus, openAdapterProperties, setNetworkProfile, runPowerShell, elevate } = require('./windows_network.cjs');
 const { allowFirewallAccess } = require('./windows_firewall.cjs');
 const { startRemoteOracle, stopRemoteOracle } = require('./remote_oracle.cjs');
+const { getVelocityConfig } = require('./velocity_bridge.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
 const { checkForUpdates, isUpdateUrl } = require('./updates.cjs');
@@ -203,7 +204,8 @@ function stopOracle() {
 
 async function ensureOracle(options, session) {
   if (options.useRemoteOracle) {
-    if (!options.workerKey) {
+    const velocity = getVelocityConfig();
+    if (!velocity.active && !options.workerKey) {
       if (window && !window.isDestroyed()) window.webContents.send('device:event', { type: 'required' });
       throw new Error('Authorize the app first!');
     }
@@ -211,13 +213,19 @@ async function ensureOracle(options, session) {
       serverUrl: options.serverUrl,
       workerKey: options.workerKey,
       proxyUrl: options.proxyUrl,
+      velocity,
+      address: options.host || options.consoleHost || '192.168.1.50',
       onLog: (message) => { if (!session || active === session) send('log', { message }); },
     });
     if (session && active !== session) { stopRemoteOracle(relay); return; }
     oracleRelay = relay;
     options.oracleHost = '127.0.0.1';
     options.oraclePort = oracleRelay.port;
-    send('log', { message: `[oracle] using volunteer workers through ${options.serverUrl}` });
+    send('log', {
+      message: velocity.active
+        ? `[oracle] using Velocity backend through ${velocity.url}`
+        : `[oracle] using volunteer workers through ${options.serverUrl}`,
+    });
     return;
   }
 
@@ -831,8 +839,12 @@ function startUpload(options) {
         }
         if (session.rebootRequested && line.toLowerCase().includes('response complete cmd=0x93')) {
           session.rebootAuthenticated = true;
-          send('status', { step: 3, message: 'Reboot authentication acknowledged. Finishing the transfer.' });
-          scheduleUploadComplete('Save upload and reboot authentication completed.');
+          if (session.transferFinished) {
+            send('status', { step: 3, message: 'Reboot authentication acknowledged. Finishing the transfer.' });
+            scheduleUploadComplete('Save upload and reboot authentication completed.');
+          } else {
+            send('status', { step: 3, message: 'Console reconnected after reboot. Waiting for PS5 to pull save data…' });
+          }
         }
         if (session.transferFinished && line.toLowerCase().includes('response complete cmd=0x94')) {
           send('status', { step: 3, message: 'Save data sent. Finishing transfer in 5 seconds…' });
