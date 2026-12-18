@@ -50,4 +50,14 @@ python3 -B qa/vault_checks.py
 
 ---
 
+## Credits & License
+
+**InfamousGTA6 Editor** is a modified version of **Save Garage** and is **not** the official Save Garage release. It is not made, checked, or supported by NotHGM.
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
+
+Distributed under the **GNU General Public License v3.0** (`LICENSE`), together with Save Garage's additional Section 7 terms in [`src/infamous/NOTICE`](src/infamous/NOTICE). See [`src/infamous/CREDITS.md`](src/infamous/CREDITS.md) and [`src/licenses/`](src/licenses/) for full upstream attributions.
+
+---
+
 *Forged by **ChrisTheInfamous**.*

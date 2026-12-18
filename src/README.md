@@ -1,6 +1,6 @@
 # InfamousGTA6 Editor 1.0.0
 
-Windows 10/11 x64 · Independent desktop edition · Unsigned
+Windows 10/11 x64 · Modified version of Save Garage (not official; not made, checked, or supported by NotHGM) · Unsigned
 
 ## Start with a copy
 

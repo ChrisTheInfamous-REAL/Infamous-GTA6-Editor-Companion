@@ -10663,7 +10663,7 @@
     }).filter(Boolean);
     const merges = Object.entries(g.merges || {}).map(([key, m]) => {
       if (!m) return null;
-      const o = {key};
+      const o = key.startsWith('spot:') ? {spot: key.slice(5)} : {key};
       if (m.model) o.model = m.model;
       if (m.syncSpec) o.syncSpec = true;
       if (m.specModel) o.specModel = m.specModel;
@@ -11929,27 +11929,27 @@
     { label: 'Max Chaos Stack (All Armor)', words: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
   ];
   const GA_MERGE_PRESETS = [
-    // Group 1: Working Hybrids & War Machines
-    { id: 'dodo-flying-boat', group: 'working', badge: 'Works · Flying Boat', label: 'Dodo Flying Boat', desc: 'Seaplane — floats on water AND takes off & flies', model: 'ca495705', specModel: 'ca495705', syncSpec: true, callable: true },
-    { id: 'armed-seasparrow', group: 'working', badge: 'Works · Water Heli', label: 'Armed Sea Sparrow', desc: 'Lands on water + flies + shoots heli weapons', model: 'd4ae63d9', specModel: 'd4ae63d9', armed: 'd4ae63d9', syncSpec: true, callable: true },
-    { id: 'armed-apc', group: 'working', badge: 'Works · Amphibious', label: 'Amphibious Armed APC', desc: 'Drives on road + swims on water + heavy cannon', model: '2189d250', specModel: '2189d250', armed: '2189d250', syncSpec: true, callable: true },
-    { id: 'lazer-jet-body', group: 'working', badge: 'Works · Fighter Jet', label: 'P-996 LAZER Fighter Jet', desc: 'Supersonic military jet parked in a car slot', model: 'b39b0ae6', specModel: 'b39b0ae6', syncSpec: true, callable: true },
-    { id: 'armed-buzzard', group: 'working', badge: 'Works · Armed Heli', label: 'Armed Buzzard', desc: 'Missiles + miniguns helicopter in a car slot', model: '2f03547b', specModel: '2f03547b', armed: '2f03547b', syncSpec: true, callable: true },
-    { id: 'armed-valkyrie', group: 'working', badge: 'Works · Gunship', label: 'Armed Valkyrie', desc: 'Nose cannon + side turrets gunship in a car slot', model: 'a09e15fd', specModel: 'a09e15fd', armed: 'a09e15fd', syncSpec: true, callable: true },
-    { id: 'rhino-tank', group: 'working', badge: 'Works · Heavy Tank', label: 'Rhino Tank + Max Armor', desc: 'Full military battle tank + bulletproof stack', model: '2ea68690', specModel: '2ea68690', syncSpec: true, callable: true, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
-    { id: 'cargobob', group: 'working', badge: 'Works · Twin-Rotor', label: 'Cargobob Heavy Lifter', desc: 'Giant military transport heli in a car slot', model: 'fcfcb68b', specModel: 'fcfcb68b', syncSpec: true, callable: true },
-    // Group 2: Meme & Chaos Garage Spawns
-    { id: 'flamingo-garage', group: 'chaos', badge: 'Chaos · Pool Float', label: 'Inflatable Flamingo', desc: 'Literal pool floatie parked in your garage', model: 'b91f76b2', specModel: '', syncSpec: false, callable: true },
-    { id: 'boat-car', group: 'chaos', badge: 'Chaos · Swamp Boat', label: 'Airboat 09', desc: 'Leonida swamp airboat in a car slot', model: '32e37f93', specModel: '', syncSpec: false, callable: true },
-    { id: 'speedboat-700gt', group: 'chaos', badge: 'Chaos · Speedboat', label: '700 GT Speedboat', desc: 'High-speed boat parked in a car garage', model: '7c0d5fbd', specModel: '', syncSpec: false, callable: true },
-    { id: 'freight-train', group: 'chaos', badge: 'Chaos · Train', label: "Freight '86 Locomotive", desc: 'Full freight train parked in a car garage', model: '3d6aaa9b', specModel: '', syncSpec: false },
-    { id: 'metro-train', group: 'chaos', badge: 'Chaos · Train', label: 'Metrotrain', desc: 'City metro train parked in a car garage', model: '42cb66d8', specModel: '', syncSpec: false },
-    // Group 3: Experimental Cross-Class Lab Tests
-    { id: 'jet-boat-exp', group: 'exp', badge: 'Lab Test · Boat+Jet', label: '700 GT Boat + LAZER Spec + Missiles', desc: 'Boat body + P-996 LAZER spec + Buzzard weapon mounts + armor', model: '7c0d5fbd', specModel: 'b39b0ae6', armed: '2f03547b', syncSpec: false, addWords: ['0x814a5969', '0xb8f23806', '0xf9951ee2'] },
-    { id: 'armed-flamingo-exp', group: 'exp', badge: 'Lab Test · Meme War', label: 'Armed Battle Flamingo', desc: 'Inflatable Flamingo + Buzzard spec + missiles + max armor', model: 'b91f76b2', specModel: '2f03547b', armed: '2f03547b', syncSpec: false, addWords: ['0x814a5969', '0xb8f23806', '0xf9951ee2'] },
-    { id: 'lazer-jet-merge', group: 'exp', badge: 'Lab Test · Car+Jet', label: 'Keep Car Body + LAZER Spec + Weapons', desc: 'Your car body + P-996 LAZER spec + Buzzard weapons + armor', model: '', specModel: 'b39b0ae6', donorModel: 'b39b0ae6', armed: '2f03547b', syncSpec: false, addWords: ['0x750a50d2', '0x814a5969', '0xb8f23806'] },
-    { id: 'flying-car', group: 'exp', badge: 'Lab Test · Car+Heli', label: 'Keep Car Body + Armed Buzzard Spec', desc: 'Your car body + Buzzard heli spec + weapons + armor', model: '', specModel: '2f03547b', armed: '2f03547b', syncSpec: false, addWords: ['0x814a5969', '0xb8f23806', '0xf9951ee2'] },
-    { id: 'max-chaos', group: 'exp', badge: 'Works · Armor Stack', label: 'Max Bulletproof Stack', desc: 'Keep current vehicle + stack Bulletproof Tires, Glass & Body', model: '', specModel: '', syncSpec: false, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
+    // Group 1: Working War Machines & Aircraft (Full Clean Build Swap — replaces old car words cleanly)
+    { id: 'dodo-flying-boat', group: 'working', badge: 'Clean Swap · Flying Boat', label: 'Dodo Flying Boat', desc: 'Seaplane — floats on water AND takes off & flies (clean full build)', model: 'ca495705', specModel: 'ca495705', donorModel: 'ca495705', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'armed-seasparrow', group: 'working', badge: 'Clean Swap · Water Heli', label: 'Armed Sea Sparrow', desc: 'Lands on water + flies + working heli weapons (clean armed build)', model: 'd4ae63d9', specModel: 'd4ae63d9', armed: 'd4ae63d9', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'armed-apc', group: 'working', badge: 'Clean Swap · Amphibious', label: 'Amphibious Armed APC', desc: 'Drives on road + swims on water + heavy cannon (clean armed build)', model: '2189d250', specModel: '2189d250', armed: '2189d250', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'lazer-jet-body', group: 'working', badge: 'Clean Swap · Fighter Jet', label: 'P-996 LAZER Fighter Jet', desc: 'Supersonic military jet parked in a car slot (clean full build)', model: 'b39b0ae6', specModel: 'b39b0ae6', donorModel: 'b39b0ae6', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'armed-buzzard', group: 'working', badge: 'Clean Swap · Armed Heli', label: 'Armed Buzzard', desc: 'Missiles + miniguns helicopter in a car slot (clean armed build)', model: '2f03547b', specModel: '2f03547b', armed: '2f03547b', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'armed-valkyrie', group: 'working', badge: 'Clean Swap · Gunship', label: 'Armed Valkyrie', desc: 'Nose cannon + side turrets gunship in a car slot (clean armed build)', model: 'a09e15fd', specModel: 'a09e15fd', armed: 'a09e15fd', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'rhino-tank', group: 'working', badge: 'Clean Swap · Heavy Tank', label: 'Rhino Tank + Max Armor', desc: 'Full military battle tank + bulletproof stack (clean full build)', model: '2ea68690', specModel: '2ea68690', donorModel: '2ea68690', mode: 'replace', syncSpec: true, callable: true, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
+    { id: 'cargobob', group: 'working', badge: 'Clean Swap · Twin-Rotor', label: 'Cargobob Heavy Lifter', desc: 'Giant military transport heli in a car slot (clean full build)', model: 'fcfcb68b', specModel: 'fcfcb68b', donorModel: 'fcfcb68b', mode: 'replace', syncSpec: true, callable: true },
+    // Group 2: Boats, Flamingo & Trains in Car Slots (Clean Stock Swap)
+    { id: 'flamingo-garage', group: 'chaos', badge: 'Clean Swap · Pool Float', label: 'Inflatable Flamingo', desc: 'Literal pool floatie parked in your garage (clean stock build)', model: 'b91f76b2', specModel: 'b91f76b2', donorModel: 'b91f76b2', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'boat-car', group: 'chaos', badge: 'Clean Swap · Swamp Boat', label: 'Airboat 09', desc: 'Leonida swamp airboat in a car slot (clean stock build)', model: '32e37f93', specModel: '32e37f93', donorModel: '32e37f93', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'speedboat-700gt', group: 'chaos', badge: 'Clean Swap · Speedboat', label: '700 GT Speedboat', desc: 'High-speed boat parked in a car garage (clean stock build)', model: '7c0d5fbd', specModel: '7c0d5fbd', donorModel: '7c0d5fbd', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'freight-train', group: 'chaos', badge: 'Clean Swap · Train', label: "Freight '86 Locomotive", desc: 'Full freight train parked in a car garage (clean stock build)', model: '3d6aaa9b', specModel: '3d6aaa9b', donorModel: '3d6aaa9b', mode: 'replace', syncSpec: true, callable: true },
+    { id: 'metro-train', group: 'chaos', badge: 'Clean Swap · Train', label: 'Metrotrain', desc: 'City metro train parked in a car garage (clean stock build)', model: '42cb66d8', specModel: '42cb66d8', donorModel: '42cb66d8', mode: 'replace', syncSpec: true, callable: true },
+    // Group 3: Verified Armed Truck, Cosmetic Rocket Pods & Bulletproof Armor Upgrades (Works on PS5)
+    { id: 'armed-patriot', group: 'exp', badge: 'Works · Mounted Gun', label: "Armed '92 Patriot (Turret)", desc: "Military '92 Patriot with real game-configured mounted gun + armor", model: 'd80f4a44', specModel: 'd80f4a44', armed: 'd80f4a44', mode: 'replace', syncSpec: true, callable: true, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806'] },
+    { id: 'cosmetic-rocket-pods', group: 'exp', badge: 'PS5 Tested · Trucks/SUVs', label: 'Peacemaker Rocket Pods (Safe)', desc: 'Confirmed drivable on PS5 on trucks/SUVs/off-roaders (e.g. Sandking XT) keeping stock spec! Low supercars may lift off the ground on the pod hitbox.', model: '', specModel: '', armed: '2f03547b', mode: 'stack', syncSpec: false },
+    { id: 'max-chaos', group: 'exp', badge: 'Works · Full Armor', label: 'Max Bulletproof Stack', desc: 'Keep current vehicle + stack Bulletproof Tires, Glass & Body', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
+    { id: 'bp-tires-glass', group: 'exp', badge: 'Works · Tires + Glass', label: 'Bulletproof Tires & Glass', desc: 'Keep current vehicle + add Bulletproof Tires and Glass', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806'] },
+    { id: 'bp-body-only', group: 'exp', badge: 'Works · Armor Shell', label: 'Bulletproof Body Shell', desc: 'Keep current vehicle + add Bulletproof Body Armor', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0xf9951ee2', '0x06f8b9a9'] },
   ];
   const GA_MERGE_ARMED = [
     { id: '2f03547b', label: 'Buzzard (Missiles + Miniguns)' },
@@ -11957,6 +11957,163 @@
     { id: 'd4ae63d9', label: 'Sea Sparrow (Heli Weapons)' },
     { id: '2189d250', label: 'APC (Heavy Cannon)' },
     { id: 'd80f4a44', label: "'92 Patriot (Mounted Gun)" },
+  ];
+  const GA_EXP_CARS = [
+    {
+      id: 'exp-hellfire-demon',
+      label: 'Hellfire Demon Interceptor',
+      base: 'Gauntlet Hellfire',
+      plate: 'HELLFIRE',
+      badge: 'VCPD Muscle · Red Flame',
+      tags: ['Hidden VBPD Livery + Lights', 'Slammed -10 · Widebody +12', 'Red Flame · Nitrous + KERS', 'Supercharger + Turbo · Bulletproof'],
+      model: '734c5e50',
+      addWords: [
+        '0x706cdacc', '0xeceabcd5', '0xe98f6ca0', // VBPD Hellfire livery + hidden red/blue lights + siren
+        '0x6d067daf', '0x7b19eed8', '0x2d5d4dc2', '0x50da2049', // slammed -10, spacing +12, width +5, camber -3
+        '0x8c94ad51', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // red flame, nitrous, kers, turbo, supercharger, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-squatted-rocket-sandking',
+      label: 'Squatted Rocket Sandking',
+      base: 'Sandking XT',
+      plate: 'ROCKETXT',
+      badge: 'PS5 Rockets · Carolina Squat',
+      tags: ['Peacemaker Rocket Pods', 'Carolina Squat (+20F / -10R)', 'Giant Wheels +10 · Coal Roll', 'Chrome Finish · Bulletproof'],
+      model: '5255a737',
+      armed: '2f03547b',
+      addWords: [
+        '0x261a9a58', '0xacc57803', '0x92c71104', '0x2d5d4dc2', '0x7b19eed8', // front +20, rear -10, wheel size +10, width +5, spacing +12
+        '0xd7d4faba', '0xe82e4e98', '0x147395c8', // Chrome finish
+        '0x23546542', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // Coal Roll, Nitrous, Supercharger, Trans 3, Engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-purple-donk',
+      label: 'Boomazoom Hyper-Donk',
+      base: "'95 Impaler SZ",
+      plate: 'DONK666',
+      badge: 'Chameleon Flip · 27" Donk',
+      tags: ['Unshopped Chameleon Flip', 'Lift +18 · Giant Wheels +10', '7-Spoke 27" Donk Rims', 'Purple Flame · Nitrous · Bulletproof'],
+      model: 'e3788bb1',
+      addWords: [
+        '0xb303d07e', '0x17b213b5', '0x2a78a955', // Donk Boomazoom chameleon flip
+        '0xa0dd2bf1', '0x92c71104', '0x020845bc', '0x30f7ca29', '0x7b19eed8', // lift +18, wheel size +10, 7-spoke donk rims, size 27, spacing +12
+        '0x4b04cc43', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // purple flame, nitrous, kers, turbo, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-chrome-ghost-emerus',
+      label: 'Chrome Ghost Hypercar',
+      base: 'Emerus',
+      plate: 'GHOSTV6',
+      badge: 'Full Chrome · Cyan Flame',
+      tags: ['Mirror Chrome Finish', 'Slammed -10 · Widebody +10', 'Cyan Flame · Nitrous + KERS', 'Turbo + Stage 4 · Bulletproof'],
+      model: '4ee74355',
+      addWords: [
+        '0xd7d4faba', '0xe82e4e98', '0x147395c8', // Chrome finish
+        '0x6d067daf', '0x4e3e1521', '0x2d5d4dc2', '0x64d74843', // slammed -10, spacing +10, width +5, camber -2
+        '0xac33f140', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // cyan flame, nitrous, kers, turbo, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-clown-golfer',
+      label: 'Turbo Clown Hot-Rod Cart',
+      base: "'32 Golfer",
+      plate: 'GOLFRODS',
+      badge: 'Glitter Flip · Tiny Wheels',
+      tags: ['Large Flake Glitter Flip', 'Tiny Wheels -5 · Camber -5', 'Police Roofbar + Siren', 'Hot Pink Flame · Nitrous + KERS'],
+      model: '77f52591',
+      addWords: [
+        '0xcc01bc50', '0x833e9362', '0x15931dde', // Large Flake Glitter Flip
+        '0x6d067daf', '0x4548fb38', '0x3e057aa0', '0x7b19eed8', // slammed -10, tiny wheels -5, camber -5, spacing +12
+        '0x5d95d924', '0xe98f6ca0', // roofbar + police siren
+        '0x7da6ac13', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // hot pink flame, nitrous, kers, turbo, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-rocket-marshall',
+      label: 'Rocket Marshall Monster',
+      base: "'20 Marshall",
+      plate: 'MONSTER6',
+      badge: 'Peacemaker Rockets · +20 Lift',
+      tags: ['Peacemaker Rocket Pods', 'Max Lift +20 · Giant Wheels +10', 'Brushed Metal · Red Flame', 'Nitrous + Supercharger · Bulletproof'],
+      model: '49863e9c',
+      armed: '2f03547b',
+      addWords: [
+        '0xcf8f7112', '0x8780f007', '0x442e22c6', // Brushed Metal
+        '0x5c912476', '0x92c71104', '0x2d5d4dc2', '0x7b19eed8', // lift +20, wheel size +10, width +5, spacing +12
+        '0x8c94ad51', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // red flame, nitrous, supercharger, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-vcpd-tempesta',
+      label: 'VCPD Tempesta Interceptor',
+      base: 'Tempesta',
+      plate: 'VCPD999',
+      badge: 'Hidden Police Supercar',
+      tags: ['Hidden Tempesta Police Livery', 'Red/Blue Lights + Siren', 'Slammed -8 · Blue Flame', 'Nitrous + KERS · Bulletproof'],
+      model: '1044926f',
+      addWords: [
+        '0x37691cad', '0xeceabcd5', '0xe98f6ca0', // Tempesta hidden police livery + lights + siren
+        '0xb6a20f91', '0xa904d169', '0x2d5d4dc2', // slammed -8, spacing +8, width +5
+        '0x5760579b', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // blue flame, nitrous, kers, turbo, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-war-rig-phantom',
+      label: 'War Rig Rocket Semi',
+      base: "'81 Phantom Custom",
+      plate: 'WARRIG6',
+      badge: 'Armed Semi · Coal Roll',
+      tags: ['Peacemaker Rocket Pods', 'Tinted Roofbar + Police Siren', 'Giant Wheels +8 · Coal Roll', 'Nitrous + Supercharger · Bulletproof'],
+      model: '0a90ed5c',
+      armed: '2f03547b',
+      addWords: [
+        '0x60199928', '0xe98f6ca0', // tinted roofbar + police siren
+        '0xeac5444f', '0x2d5d4dc2', '0xa904d169', // wheel size +8, width +5, spacing +8
+        '0x23546542', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // coal roll, nitrous, supercharger, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-madmax-buggy',
+      label: 'Mad Max Rocket Buggy',
+      base: "'67 Dominator Buggy",
+      plate: 'MADMAX6',
+      badge: 'Off-Road Rockets · Lime Flame',
+      tags: ['Peacemaker Rocket Pods', 'Lift +15 · Giant Wheels +8', 'Widebody +10 · Lime Flame', 'Nitrous + Supercharger · Bulletproof'],
+      model: 'fe6d9e0b',
+      armed: '2f03547b',
+      addWords: [
+        '0x602d2a8e', '0xeac5444f', '0x2d5d4dc2', '0x4e3e1521', // lift +15, wheel size +8, width +5, spacing +10
+        '0x9c6dde50', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // lime flame, nitrous, supercharger, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
+    {
+      id: 'exp-drift-tractor',
+      label: 'Slammed Drift Tractor',
+      base: "'99 Fieldmaster",
+      plate: 'TRACTOR6',
+      badge: 'Purple Flip · Camber -5',
+      tags: ['Purple Drank Chameleon Flip', 'Slammed -10 · Camber -5', 'Police Siren · White Flame', 'Nitrous + KERS · Bulletproof'],
+      model: '843b73de',
+      addWords: [
+        '0xab4440d7', '0xe25ba909', '0xc78ce387', // Purple Drank chameleon flip
+        '0x6d067daf', '0x3e057aa0', '0x7b19eed8', // slammed -10, camber -5, spacing +12
+        '0xe98f6ca0', // police siren
+        '0xd680efa0', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // white flame, nitrous, kers, turbo, trans 3, engine 4
+        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
+      ],
+    },
   ];
   function gaMergeEnsure(file, key) {
     const g = gaDraft(file);
@@ -12072,6 +12229,36 @@
       const pLabel = gaPropText(X.props.get(pid));
       return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${S.ga.mergeDestSpot === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
     }).join('');
+    const copySpotOpts = [...freeByProp.entries()].map(([pid, sps]) => {
+      const pLabel = gaPropText(X.props.get(pid));
+      return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${S.ga.copySpot === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
+    }).join('');
+    const expSpotVal = freeSpots.some(sp => sp.id === S.ga.expSpot) ? S.ga.expSpot : (freeSpots[0]?.id || '');
+    S.ga.expSpot = expSpotVal;
+    const expSpotOpts = [...freeByProp.entries()].map(([pid, sps]) => {
+      const pLabel = gaPropText(X.props.get(pid));
+      return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${expSpotVal === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
+    }).join('');
+    const stagedExpIds = new Set(Object.values(g.merges || {}).map(m => m?._expId).filter(Boolean));
+    const expCardsHtml = GA_EXP_CARS.map(car => {
+      const isStaged = stagedExpIds.has(car.id);
+      return `<div style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:10px;border:1px solid ${isStaged ? 'rgba(74,222,128,.55)' : 'rgba(255,69,34,.28)'};background:linear-gradient(160deg,rgba(30,12,16,.88),rgba(14,7,10,.92))">
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
+            <strong style="font-size:13px;color:#fff">${esc(car.label)}</strong>
+            <span class="ga-mini-plate" data-no-i18n>${esc(car.plate)}</span>
+          </div>
+          <div style="font-size:11px;color:#ff9b6a;font-weight:700;margin-bottom:6px">${esc(car.base)} · ${esc(car.badge)}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px">
+            ${car.tags.map(t => `<span style="font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(255,69,34,.14);border:1px solid rgba(255,69,34,.25);color:#f3d2cc">${esc(t)}</span>`).join('')}
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+          <button type="button" class="btn small primary" data-act="ga-exp-spawn" data-exp="${esc(car.id)}"${expSpotVal ? '' : ' disabled'} style="flex:1;justify-content:center">${isStaged ? 'Staged ✓ · Add Another' : '+ Add to Garage / Spot'}</button>
+          <button type="button" class="btn small quiet" data-act="ga-exp-apply" data-exp="${esc(car.id)}" title="Transform your currently selected garage car into this build">Apply to Selected</button>
+        </div>
+      </div>`;
+    }).join('');
     const moveKey = tv.spotId && tv.guid ? gaMoveKey(tv) : '';
     const moveTo = moveKey ? gaMoveOf(s.file, tv) : '';
     const moveDests = moveKey ? gaMoveSim(s.file, moveKey).dests(tv) : [];
@@ -12158,8 +12345,27 @@
             <div class="inf-mg-presets">${renderPresetRow('chaos')}</div>
           </div>
           <div>
-            <div class="note" style="font-weight:700;color:#ff6b57;margin-bottom:6px">3. Experimental Cross-Class Lab Tests (Mixed Body + Flight Spec + Weapons — Use Bring to Me)</div>
+            <div class="note" style="font-weight:700;color:#4ade80;margin-bottom:6px">3. Verified Armed Truck &amp; Bulletproof Armor Upgrades (Works on PS5)</div>
             <div class="inf-mg-presets">${renderPresetRow('exp')}</div>
+          </div>
+        </div>
+
+        <div class="inf-mg-box" style="border-color:rgba(255,69,34,.45)">
+          <div class="inf-mg-box-h">
+            <h4>Experimental Custom Lab Cars (Pre-Built Wild Part Combos)</h4>
+            <span class="inf-mg-count">${GA_EXP_CARS.length} builds · ${freeSpots.length} empty spots</span>
+          </div>
+          <p class="note">Custom-forged GTA VI builds with matched stock specs (PS5-drivable) stacked with extreme stance, Carolina squat, 27" donk / tiny clown wheels, unshopped Chameleon/Chrome/Glitter Flip finishes, colored exhaust flames, Nitrous + KERS, hidden police sirens, Peacemaker rocket pods, and full bulletproof armor. Pick a garage or parking spot and click <strong>+ Add to Garage / Spot</strong>.</p>
+          <div style="margin:10px 0 12px;padding:10px 12px;border:1px solid rgba(255,69,34,.35);border-radius:10px;background:rgba(28,11,14,.65)">
+            <label class="inf-mg-field">
+              <span>Target Garage / Parking Spot for Experimental Cars</span>
+              <select data-ga-exp-spot>
+                ${expSpotOpts || '<option value="" disabled selected>No empty garage or parking spots available — free up a spot first</option>'}
+              </select>
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px">
+            ${expCardsHtml}
           </div>
         </div>
 
@@ -12179,7 +12385,7 @@
 
           <div class="inf-mg-subbox">
             <h5>Base / Flight Spec Override &amp; Working Weapon Mounts</h5>
-            <p class="note">Mix any vehicle's Base Spec (offset 16) with your chosen Body (offset 20), and attach real GTA VI armed weapon mount words. (Note: save edits mix record model, spec &amp; weapons; true car-with-wings flight physics still depends on how the PS5 engine binds handling to the model hash.)</p>
+            <p class="note"><strong>PS5 Rule:</strong> Keep <em>Base Spec</em> matched to your vehicle's own model — mixing a heli/different-car spec onto a car causes missing wheels, invisible collision hulls, and crashes on entry/driving. Attaching <strong>Buzzard Peacemaker pods</strong> while keeping stock spec is confirmed drivable on trucks/SUVs (like Sandking XT); low supercars may lift on the pod hitbox.</p>
             <div class="inf-mg-grid2">
               <label class="inf-mg-field">
                 <span>Base / Flight Spec (Optional)</span>
@@ -12209,7 +12415,24 @@
 
         <div class="inf-mg-box">
           <h4>2. Copy Style &amp; Mods from Another Vehicle</h4>
-          <p class="note">Simple merge: pick any other vehicle in your garage to copy its paint, wheels, liveries, stance, sirens, and upgrades onto this ride.</p>
+          <p class="note">Simple merge: apply to your selected garage car, OR pick an empty parking spot + base vehicle to spawn a brand-new car and copy paint, wheels, liveries, stance, sirens, and upgrades onto it in one save.</p>
+          <div class="inf-mg-grid2" style="margin:10px 0 12px;padding:10px 12px;border:1px solid rgba(255,69,34,.35);border-radius:10px;background:rgba(28,11,14,.65)">
+            <label class="inf-mg-field">
+              <span>Apply Merge To</span>
+              <select data-ga-copy-spot>
+                <option value="">— Selected Garage Car (${esc(tvModelObj?.label || tv.label || tv.model)}) —</option>
+                ${copySpotOpts || '<option value="" disabled>No empty parking spots available</option>'}
+              </select>
+            </label>
+            <label class="inf-mg-field"${S.ga.copySpot ? '' : ' style="opacity:.55"'}>
+              <span>Base Vehicle to Spawn in That Spot</span>
+              <select data-ga-copy-model${S.ga.copySpot ? '' : ' disabled'}>
+                <option value="">— Pick a vehicle to spawn… —</option>
+                ${allModels.map(m => `<option value="${esc(m.model)}"${S.ga.copyModel === m.model ? ' selected' : ''}>${esc(m.label)} (${esc(m.class || 'Vehicle')})</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          ${S.ga.copySpot ? `<div class="inf-mg-row" style="margin-bottom:10px"><button type="button" class="btn small primary" data-act="ga-copy-spawn-stage"${S.ga.copyModel ? '' : ' disabled'}>Stage Spawn + Copy Mods to ${esc(gaSpotWords(s.file, S.ga.copySpot))}</button>${g.merges?.['spot:' + S.ga.copySpot] ? `<span class="note" style="color:#4ade80;font-weight:700">Staged for ${esc(gaSpotWords(s.file, S.ga.copySpot))} ✓</span>` : ''}</div>` : ''}
           <div class="inf-mg-grid2">
             <label class="inf-mg-field">
               <span>Copy From Garage Vehicle</span>
@@ -20198,8 +20421,8 @@
   // or MIT (gta6-ps5-to-victory, whose notice is in engine/xboxsave.py; gta6-hash-database, whose notice is in engine/garmentdata.py);
   // GTAVIMap is the Teleport map's places, its data reused as its terms allow (tools/gen_places.py)
   const MADE = [
-    ['InfamousGTA6 Editor', 'https://github.com/NotHGM/save-garage', 'NotHGM',
-      'InfamousGTA6 Editor is an unofficial modified version of InfamousGTA6 Editor and InfamousGTA6 Editor and builds on its save engine, transfer flow, 3D views and research.', 'GNU GPL v3 + NOTICE'],
+    ['Save Garage', 'https://github.com/NotHGM/save-garage', 'NotHGM',
+      'InfamousGTA6 Editor is a modified version of Save Garage (not official; not made, checked, or supported by NotHGM) and builds on its save engine, transfer flow, 3D views and research.', 'GNU GPL v3 + NOTICE'],
     ['gta6-save-editor', 'https://github.com/CoreyLyu76/gta6-save-editor', 'CoreyLyu76',
       'The codebase started from it: the local service, the money editor and the GarlicSaves client.', 'GNU GPL v3'],
     ['GarlicTransfer', 'https://github.com/earthonion/GarlicTransfer', 'earthonion',
@@ -20236,9 +20459,9 @@
     const people = PEOPLE.map(([name, where, what]) => `<li><b data-no-i18n>${esc(name)}</b>${where ? ` <span>${where}</span>` : ''}<span class="what">${what}</span></li>`).join('');
     return `
       <section class="title-card"><h1>Credits</h1>
-        <p><strong>InfamousGTA6 Editor</strong> is an independent modified version of InfamousGTA6 Editor maintained at ${outLink('https://github.com/NexusRisen/Vice-Custom', 'github.com/NexusRisen/Vice-Custom')}. It is not made, checked or supported by NotHGM.</p>
-        <p class="note" data-no-i18n>Based on InfamousGTA6 Editor by NotHGM (${outLink('https://github.com/NotHGM/save-garage', 'https://github.com/NotHGM/save-garage')}) · ${outLink('https://savegarage.dev/support', 'Support InfamousGTA6 Editor')}</p>
-        <p class="note" data-no-i18n>InfamousGTA6 Editor © 2026 NotHGM · InfamousGTA6 Editor © 2026 NexusRisen</p></section>
+        <p><strong>InfamousGTA6 Editor</strong> is a modified version of <strong>Save Garage</strong> maintained at ${outLink('https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion', 'github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion')}. It is not the official Save Garage release and is not made, checked, or supported by NotHGM.</p>
+        <p class="note" data-no-i18n>Based on Save Garage by NotHGM (${outLink('https://github.com/NotHGM/save-garage', 'https://github.com/NotHGM/save-garage')}) · ${outLink('https://savegarage.dev/support', 'Support Save Garage')}</p>
+        <p class="note" data-no-i18n>Save Garage © 2026 NotHGM · Vice Custom © 2026 NexusRisen · InfamousGTA6 Editor © 2026 ChrisTheInfamous</p></section>
       <div class="credits">
         <section aria-labelledby="cr-code"><h2 id="cr-code">Built on</h2>
           <ul class="made">${made}</ul></section>
@@ -20410,7 +20633,7 @@
         para('InfamousGTA6 Editor is 100% free and open source, developed and maintained by NexusRisen. Voluntary tips support updates after GTA VI patches, new features, and hosting.',
           'Click Support InfamousGTA6 Editor at the top of the page or below to leave a one-time or monthly tip using PayPal (billing@genacnh.com) or Card / Apple Pay / Google Pay (Stripe via Ko-fi).')
         + `<div class="row"><button class="btn small" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n>${ic('heart')}Support InfamousGTA6 Editor</button></div>`
-        + `<p class="note" data-no-i18n>Tips through InfamousGTA6 Editor go directly to NexusRisen (independent of InfamousGTA6 Editor / NotHGM). To support the upstream InfamousGTA6 Editor project by NotHGM, visit ${outLink('https://savegarage.dev/support', 'savegarage.dev/support')}.</p>`]]]];
+        + `<p class="note" data-no-i18n>InfamousGTA6 Editor is a modified version of Save Garage (not made, checked, or supported by NotHGM). To support the upstream Save Garage project by NotHGM, visit ${outLink('https://savegarage.dev/support', 'savegarage.dev/support')}.</p>`]]]];
 
   // Usage view (owner tool, not linked anywhere): open #usage in the address bar. Shows how the decryption service is
   // answering and, when a personal worker is set, how often it has stepped in. Reads state only; no controls.
@@ -20997,7 +21220,7 @@
           <span class="vc-gw-cta"><span class="vc-gw-cta-text">${freq === 'monthly' ? 'Monthly Card / Stripe Support' : 'Tip with Card / Apple Pay / Google Pay'}</span> ${ic('external')}</span>
         </a>
       </div>
-      <p class="vc-tip-legal">Voluntary tips sent here go directly to <strong>NexusRisen</strong> for InfamousGTA6 Editor (independent of InfamousGTA6 Editor / NotHGM). Want to support the original upstream project? <a href="${UPSTREAM_SUPPORT_URL}" ${LINK_OUT}>Support InfamousGTA6 Editor</a>.</p>
+      <p class="vc-tip-legal">InfamousGTA6 Editor is a modified version of Save Garage (not official; not made, checked, or supported by NotHGM). Want to support the original upstream project? <a href="${UPSTREAM_SUPPORT_URL}" ${LINK_OUT}>Support Save Garage</a>.</p>
     </div>`;
   };
   const SUPPORT_LEAD = 'InfamousGTA6 Editor is 100% free and open source, built by NexusRisen. Voluntary tips help fund GTA VI patch updates, new garage features, and hosting.';
@@ -23575,10 +23798,10 @@
         gaTidy(s.file); gaRender();
         return;
       }
-      if (a.startsWith('ga-merge-')) {
+      if (a.startsWith('ga-merge-') || a === 'ga-copy-spawn-stage' || a === 'ga-exp-spawn' || a === 'ga-exp-apply') {
         const vehicles = (G.vehicles || []).filter(v => v.mergeEdit && v.key);
         const selKey = vehicles.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vehicles[0]?.key;
-        if (!selKey) return;
+        if (!selKey && a !== 'ga-exp-spawn' && a !== 'ga-copy-spawn-stage') return;
         const X = gaIndex(G);
         if (a === 'ga-merge-sel') { S.ga.mergeKey = b.dataset.key; gaRender(); return; }
         if (a === 'ga-merge-cls') { S.ga.mergeCls = b.dataset.cls || 'ALL'; gaRender(); return; }
@@ -23659,6 +23882,72 @@
           else m.dropWords.push(w);
           gaMergePrune(s.file, selKey); gaTidy(s.file); gaRender(); return;
         }
+        if (a === 'ga-copy-spawn-stage') {
+          const spId = S.ga.copySpot || '', bm = S.ga.copyModel || '';
+          if (!spId || !bm) { toast('Pick both an empty parking spot and a base vehicle first.', 'bad'); return; }
+          const srcM = g.merges?.[selKey] || {};
+          g.add ||= {};
+          g.merges ||= {};
+          g.exp = true;
+          g.add[spId] = { model: bm, spot: spId, record: 'donor' };
+          const copyM = {
+            donorKey: srcM.donorKey || '',
+            donorModel: srcM.donorModel || '',
+            armed: srcM.armed || '',
+            mode: srcM.mode || 'stack',
+            categories: Array.isArray(srcM.categories) ? [...srcM.categories] : GA_MERGE_CATS.map(([id]) => id),
+            addWords: Array.isArray(srcM.addWords) ? [...srcM.addWords] : [],
+            dropWords: Array.isArray(srcM.dropWords) ? [...srcM.dropWords] : [],
+            plate: srcM.plate || '',
+            copyPlate: !!srcM.copyPlate,
+          };
+          if (copyM.donorKey || copyM.donorModel || copyM.armed || copyM.addWords.length || copyM.dropWords.length || copyM.plate || copyM.copyPlate) {
+            g.merges['spot:' + spId] = copyM;
+          }
+          gaTidy(s.file); gaRender();
+          toast(`Staged new ${X.byId.get(bm)?.label || bm} + copied mods into ${gaSpotWords(s.file, spId)}! Save to apply.`, 'ok');
+          return;
+        }
+        if (a === 'ga-exp-spawn' || a === 'ga-exp-apply') {
+          const car = GA_EXP_CARS.find(x => x.id === b.dataset.exp);
+          if (!car) return;
+          if (a === 'ga-exp-spawn') {
+            const spId = S.ga.expSpot || '';
+            if (!spId) { toast('No empty garage or parking spot available — free up a spot first.', 'bad'); return; }
+            g.add ||= {};
+            g.merges ||= {};
+            g.exp = true;
+            g.add[spId] = { model: car.model, spot: spId, record: 'donor' };
+            g.merges['spot:' + spId] = {
+              _expId: car.id,
+              armed: car.armed || '',
+              mode: 'stack',
+              categories: GA_MERGE_CATS.map(([id]) => id),
+              addWords: [...(car.addWords || [])],
+              dropWords: [],
+              plate: car.plate || '',
+              copyPlate: false,
+            };
+            const spotLabel = gaSpotWords(s.file, spId);
+            S.ga.expSpot = '';
+            gaTidy(s.file); gaRender();
+            toast(`Added "${car.label}" to ${spotLabel}! Save to write it into your garage.`, 'ok');
+            return;
+          }
+          const m = gaMergeEnsure(s.file, selKey);
+          m._expId = car.id;
+          m.model = car.model;
+          m.specModel = car.model;
+          m.syncSpec = true;
+          m.donorModel = car.model;
+          m.armed = car.armed || '';
+          m.mode = 'replace';
+          m.addWords = [...(car.addWords || [])];
+          m.plate = car.plate || '';
+          gaTidy(s.file); gaRender();
+          toast(`Staged "${car.label}" on your selected car! Save to apply.`, 'ok');
+          return;
+        }
         if (a === 'ga-merge-preset') {
           const p = GA_MERGE_PRESETS.find(x => x.id === b.dataset.preset);
           if (!p) return;
@@ -23666,14 +23955,27 @@
           if (destSpot && p.model) {
             // Direct spawn into the chosen empty Parking Spot / Garage!
             g.add ||= {};
+            g.merges ||= {};
             g.exp = true;
-            const entry = { model: p.model, record: 'donor' };
+            const entry = { model: p.model, spot: destSpot, record: 'donor' };
             if (p.callable) entry.slotModel = 'c1e908d2';
             if (p.armed && p.armed === p.model && p.callable) entry.armed = true;
             g.add[destSpot] = entry;
+            if ((p.addWords && p.addWords.length) || (p.armed && p.armed !== p.model) || p.plate) {
+              g.merges['spot:' + destSpot] = {
+                armed: (p.armed && p.armed !== p.model) ? p.armed : '',
+                mode: 'stack',
+                categories: GA_MERGE_CATS.map(([id]) => id),
+                addWords: p.addWords?.length ? [...p.addWords] : [],
+                dropWords: [],
+                plate: p.plate || '',
+                copyPlate: false,
+              };
+            }
+            const spotLabel = gaSpotWords(s.file, destSpot);
             S.ga.mergeDestSpot = '';
             gaTidy(s.file); gaRender();
-            toast(`Sent "${p.label}" directly to ${gaSpotWords(s.file, destSpot)}! Save to apply.`, 'ok');
+            toast(`Sent "${p.label}" directly to ${spotLabel}! Save to apply.`, 'ok');
             return;
           }
           const m = gaMergeEnsure(s.file, selKey);
@@ -23682,8 +23984,8 @@
           m.syncSpec = !!p.syncSpec;
           m.armed = p.armed || '';
           m.donorModel = p.donorModel || '';
-          if (p.donorModel) m.mode = 'stack';
-          if (p.addWords?.length) m.addWords = [...new Set([...(m.addWords || []), ...p.addWords])];
+          m.mode = p.mode || (p.model ? 'replace' : 'stack');
+          m.addWords = p.addWords?.length ? [...p.addWords] : [];
           gaTidy(s.file); gaRender();
           toast(`Preset "${p.label}" staged on selected vehicle! Save to apply.`, 'ok');
           return;
@@ -25152,6 +25454,9 @@
       return;
     }
     if (el.dataset.gaMergeDestspot !== undefined) { S.ga.mergeDestSpot = el.value || ''; return; }
+    if (el.dataset.gaExpSpot !== undefined) { S.ga.expSpot = el.value || ''; return; }
+    if (el.dataset.gaCopySpot !== undefined) { S.ga.copySpot = el.value || ''; gaRender(); return; }
+    if (el.dataset.gaCopyModel !== undefined) { S.ga.copyModel = el.value || ''; gaRender(); return; }
     if (el.dataset.gaMergeQ !== undefined || el.dataset.gaMergeSync !== undefined || el.dataset.gaMergeSpecmodel !== undefined || el.dataset.gaMergeDonorkey !== undefined || el.dataset.gaMergeDonormodel !== undefined || el.dataset.gaMergeCopyplate !== undefined || el.dataset.gaMergePlate !== undefined) {
       const s = slotOf(S.slot), G = s && S.garage[s.file];
       if (!G) return;

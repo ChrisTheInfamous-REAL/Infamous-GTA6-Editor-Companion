@@ -4059,10 +4059,12 @@ def _choice(choice):
     merges, merge_seen = [], set()
     MERGE_CATS = {'paint', 'wheels', 'body', 'livery', 'perf', 'siren', 'stance', 'protection', 'other'}
     for x in merges_raw:
-        if not isinstance(x, dict) or 'key' not in x or set(x) - {'key', 'model', 'syncSpec', 'specModel', 'armed', 'donorKey', 'donorModel', 'mode', 'categories', 'addWords', 'dropWords', 'plate', 'copyPlate'}:
+        if not isinstance(x, dict) or ('key' not in x and 'spot' not in x) or set(x) - {'key', 'spot', 'model', 'syncSpec', 'specModel', 'armed', 'donorKey', 'donorModel', 'mode', 'categories', 'addWords', 'dropWords', 'plate', 'copyPlate'}:
             raise fl.FeatureError('bad_request')
-        key = _hexid(x['key'], 'bad_request')
-        if not key or key in merge_seen:
+        key = _hexid(x['key'], 'bad_request') if x.get('key') is not None else None
+        spot = str(x['spot']).strip() if isinstance(x.get('spot'), str) and x['spot'].strip() else None
+        dedupe_id = ('spot', spot) if spot else ('key', key)
+        if (not key and not spot) or dedupe_id in merge_seen:
             raise fl.FeatureError('bad_request')
         mh_new = _hexid(x['model'], 'bad_request') if x.get('model') is not None else None
         if mh_new == 0:
@@ -4104,8 +4106,8 @@ def _choice(choice):
         copy_plate = bool(x.get('copyPlate', False))
         if mh_new is None and spec_model is None and armed_mh is None and donor_key is None and donor_model is None and not add_w and not drop_w and mplate is None and not copy_plate:
             continue
-        merge_seen.add(key)
-        merges.append({'key': key, 'model': mh_new, 'syncSpec': sync_spec, 'specModel': spec_model, 'armed': armed_mh,
+        merge_seen.add(dedupe_id)
+        merges.append({'key': key, 'spot': spot, 'model': mh_new, 'syncSpec': sync_spec, 'specModel': spec_model, 'armed': armed_mh,
                        'donorKey': donor_key, 'donorModel': donor_model,
                        'mode': mode, 'categories': cats, 'addWords': tuple(add_w), 'dropWords': tuple(drop_w),
                        'plate': mplate, 'copyPlate': copy_plate})
@@ -6536,7 +6538,7 @@ def _classify_merge_word(w):
         return 'protection'
     if w in _STANCE_BY_WORD:
         return 'stance'
-    if w in gpk.SIREN_SOUNDS or w in gpk.BARS or w in gpk.LIGHTS:
+    if w in gpk.SIREN_SOUNDS or w in gpk.ALL_LIGHTS:
         return 'siren'
     slot = _swap_slot_of().get(w) or gmods.LOOSE_SLOT.get(w)
     if slot:
@@ -6594,10 +6596,16 @@ def _apply_merges(b, req):
         if raw is not None:
             by_id[rec[K_REC_ID] & M32] = (idx, raw)
     veh_keys = {r['cols'][V_KEY] & M32 for r in v['vehicles'] if r['cols'][V_KEY]}
+    spot_to_key = None
+    if any(m.get('spot') for m in merges):
+        spot_to_key = {}
+        for rv in read(b).get('vehicles', []):
+            if rv.get('spotId') and rv.get('key'):
+                spot_to_key[rv['spotId']] = int(rv['key'], 16) & M32
     raws, log = [], []
     for m in merges:
-        key = m['key']
-        if key not in by_id or key not in veh_keys:
+        key = spot_to_key.get(m['spot']) if (m.get('spot') and spot_to_key is not None) else m['key']
+        if not key or key not in by_id or key not in veh_keys:
             raise fl.FeatureError('stale_item')
         idx, raw = by_id[key]
         words = record_words(raw)
@@ -6647,8 +6655,19 @@ def _apply_merges(b, req):
             for w in mw:
                 if w not in donor_words:
                     donor_words.append(w)
+        elif m['mode'] == 'replace' and m['model'] is not None and new_mh != old_mh and m['donorKey'] is None and not donor_words:
+            # Clean full-vehicle swap: load the target model's own game stock/armed parts so no stale car parts remain
+            if new_mh in garm.ARMED:
+                for w in _build_words(garm.ARMED[new_mh]):
+                    if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
+                        donor_words.append(w & M32)
+            else:
+                _, mw = _donor_model_words(new_mh)
+                for w in mw:
+                    if w not in donor_words:
+                        donor_words.append(w)
         cats = set(m['categories']) if m['categories'] else None
-        if cats is not None and donor_words:
+        if cats is not None and donor_words and not (m['mode'] == 'replace' and m['model'] is not None and new_mh != old_mh and m['donorKey'] is None):
             donor_words = [w for w in donor_words if _classify_merge_word(w) in cats]
         if donor_words:
             if m['mode'] == 'replace':
