@@ -102,7 +102,7 @@ GTA_TITLES = list(gtatitles.KNOWN)      # GTA VI title IDs (regions); PPSA29660:
 # (strength, cardio and focus), growth.py (the four capacity bars), fog.py (the map), and teleport.py (where the player
 # loads in, the Teleport tab) while savedit.TELEPORT is on (held back from 1.49.0, on in 1.50.0); 1.55.0: radio.py (story-gated
 # radio tracks turned on) and phonecontacts.py (phone contacts put back or added), both experimental
-WORLD_KEYS = ('time', 'weather', 'health', 'armour', 'lucia', 'jason', 'relationship', 'relationshipForce',
+WORLD_KEYS = ('time', 'weather', 'skipTutorials', 'health', 'armour', 'lucia', 'jason', 'relationship', 'relationshipForce',
               'relationshipLevel', 'relationshipRaiseCap', 'levels', 'growth',
               'fog', 'radio', 'contacts', 'charstate', 'worldstate', 'phone', 'npcswap', 'gameMode') + (('teleport',) if savedit.TELEPORT else ())
 NOWIN = 0x08000000 if os.name == 'nt' else 0
@@ -363,8 +363,8 @@ def _npc_apply_save(slot_file, b64_data):
         CACHE.clear()
         slot['edited'] = True
         chg = list(slot.get('changes') or [])
-        if "Infamous's Custom NPC Builder" not in chg:
-            chg.append("Infamous's Custom NPC Builder")
+        if "Infamous's NPC Builder" not in chg:
+            chg.append("Infamous's NPC Builder")
         slot['changes'] = chg
     record_recent_slot(slot, action='npc_builder', mirror_downloads=False)
     return {'ok': True, 'file': slot['file'], 'bytes': len(raw)}
@@ -5019,13 +5019,15 @@ def platform_public(got, info, base=None):
 
 
 def platform_keep(dest, filename, jsav, platform):
-    """Keep what a save opened with platform info needs to go back: its container and profile, in dest/platform/."""
+    """Keep what a save opened with platform info needs to go back: its container, profile, and source zip, in dest/platform/."""
     d = dest / 'platform'
     d.mkdir()
     if platform.get('container'):
         (d / 'container.asav').write_bytes(platform['container'])
     if platform.get('base'):
         (d / 'base.zip').write_bytes(platform['base'])
+    if platform.get('sourceZip'):
+        (d / 'source.zip').write_bytes(platform['sourceZip'])
     # the save the container holds: the one opened now, or, for a save edited earlier and opened again, the one it was
     # opened from first (an export of the edited save must never fall back on the container's 1-to-1 copy)
     sha = platform['containerSha256'] if 'containerSha256' in platform else \
@@ -5046,8 +5048,9 @@ def platform_reload(folder):
         return None
     container = (d / 'container.asav').read_bytes() if (d / 'container.asav').is_file() else None
     base = (d / 'base.zip').read_bytes() if (d / 'base.zip').is_file() else None
+    source_zip = (d / 'source.zip').read_bytes() if (d / 'source.zip').is_file() else None
     sha = info.pop('jsavSha256', None)
-    return {'info': info, 'container': container, 'base': base, 'containerSha256': sha}
+    return {'info': info, 'container': container, 'base': base, 'sourceZip': source_zip, 'containerSha256': sha}
 
 
 def platform_from_backup(folder, name, data, subtitle):
@@ -5079,7 +5082,73 @@ def platform_open(uid, save_id, source=None):
         got['platform'] = source
     base = data if got.get('profile') is not None else None
     public = platform_public(got, info, base)
-    open_decrypted(got['name'], got['jsav'], got.get('title') or '', {'info': public, 'container': got.get('container'), 'base': base})
+    is_zip = data[:4] in (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08') or (info.get('fileName') or '').lower().endswith('.zip')
+    source_zip = None
+    if is_zip:
+        matched = next((s for s in (info.get('saves') or []) if s.get('id') == save_id), None)
+        member_path = (matched.get('path') if matched else None) or got.get('name')
+        zip_name = info.get('fileName') or (got['name'] + '.zip')
+        if not zip_name.lower().endswith('.zip'):
+            zip_name += '.zip'
+        public['sourceZipName'] = zip_name
+        public['sourceZipMember'] = member_path
+        source_zip = data
+    open_decrypted(got['name'], got['jsav'], got.get('title') or '', {'info': public, 'container': got.get('container'), 'base': base, 'sourceZip': source_zip})
+
+
+def edited_zip_name(name):
+    """Keep the original zip filename and append '-edited' before '.zip' (without doubling it)."""
+    base = str(name or 'save.zip').replace('\\', '/').rsplit('/', 1)[-1]
+    stem = base[:-4] if base.lower().endswith('.zip') else base
+    if not stem.lower().endswith('-edited'):
+        stem = stem + '-edited'
+    return stem + '.zip'
+
+
+def repack_source_zip(source_zip_bytes, member_path, new_save_bytes, inner_name):
+    """Replace the edited save member inside an uploaded ZIP archive, keeping every other file intact."""
+    import io
+    with zipfile.ZipFile(io.BytesIO(source_zip_bytes), 'r') as zin:
+        infos = zin.infolist()
+        target_name = None
+        norm_member = (member_path or '').replace('\\', '/').lstrip('/')
+        norm_inner = (inner_name or '').replace('\\', '/').rsplit('/', 1)[-1].lower()
+        for zi in infos:
+            fn = zi.filename.replace('\\', '/').lstrip('/')
+            if norm_member and fn == norm_member:
+                target_name = zi.filename
+                break
+        if target_name is None and norm_member:
+            for zi in infos:
+                fn = zi.filename.replace('\\', '/').lstrip('/')
+                if fn.lower() == norm_member.lower():
+                    target_name = zi.filename
+                    break
+        if target_name is None and norm_inner:
+            for zi in infos:
+                if not zi.is_dir() and zi.filename.replace('\\', '/').rsplit('/', 1)[-1].lower() == norm_inner:
+                    target_name = zi.filename
+                    break
+        if target_name is None:
+            raise Fail('bad_request', 'Edited save member not found in source zip')
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w', strict_timestamps=False) as zout:
+            for zi in infos:
+                dt = zi.date_time
+                if not (isinstance(dt, tuple) and len(dt) == 6 and 1980 <= dt[0] <= 2107 and 1 <= dt[1] <= 12 and 1 <= dt[2] <= 31):
+                    dt = (1980, 1, 1, 0, 0, 0)
+                out_zi = zipfile.ZipInfo(zi.filename, date_time=dt)
+                out_zi.compress_type = zi.compress_type if zi.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) else zipfile.ZIP_DEFLATED
+                out_zi.external_attr = zi.external_attr
+                out_zi.create_system = zi.create_system
+                out_zi.flag_bits = zi.flag_bits & ~0x08
+                if zi.filename == target_name:
+                    zout.writestr(out_zi, new_save_bytes)
+                elif zi.is_dir():
+                    zout.writestr(out_zi, b'')
+                else:
+                    zout.writestr(out_zi, zin.read(zi.filename))
+        return buf.getvalue()
 
 
 def platform_source(body):
@@ -5723,10 +5792,29 @@ class H(BaseHTTPRequestHandler):
         if path.startswith('/api/local-enc/'):
             return self._enc('GET', url)
         if path == '/api/local-file':
+            q = parse_qs(url.query)
             with LOCK:
-                if (not STATE.get('localEdit') or parse_qs(url.query).get('selectionId') != [STATE['selectionId']]):
+                if (not STATE.get('localEdit') or q.get('selectionId') != [STATE['selectionId']]):
                     return self._send(409, {'error': 'selection_changed'})
-                return self._send(200, raw=local_result(STATE['slots'][0]).read_bytes(), ctype='application/octet-stream')
+                sl = STATE['slots'][0]
+                raw = local_result(sl).read_bytes()
+                sess = Path(STATE['session']) if STATE.get('session') else None
+                want_zip = q.get('package') == ['zip']
+                kept = platform_reload(sess) if (want_zip and sess) else None
+            if want_zip and kept and kept.get('sourceZip'):
+                zinfo = kept.get('info') or {}
+                zname = edited_zip_name(zinfo.get('sourceZipName') or (sl['inner'] + '.zip'))
+                zmember = zinfo.get('sourceZipMember') or sl['inner']
+                try:
+                    zbytes = repack_source_zip(kept['sourceZip'], zmember, raw, sl['inner'])
+                    return self._send(200, raw=zbytes, ctype='application/zip',
+                                      headers={'Content-Disposition': content_disposition(zname),
+                                               'X-Download-Filename': zname})
+                except Exception as exc:
+                    print('[local-file] repack_source_zip failed:', repr(exc), file=sys.stderr, flush=True)
+            return self._send(200, raw=raw, ctype='application/octet-stream',
+                              headers={'Content-Disposition': content_disposition(sl['inner']),
+                                       'X-Download-Filename': sl['inner']})
         if path == '/api/slot-file':
             q = parse_qs(url.query)
             with LOCK:

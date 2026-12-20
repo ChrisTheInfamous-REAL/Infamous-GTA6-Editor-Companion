@@ -39,6 +39,8 @@
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="i-ammo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-9.5C4 7.6 5.4 5 7 3c1.6 2 3 4.6 3 7.5V20z"/><path d="M4 12.5h6"/><path d="M14 20v-9.5c0-2.9 1.4-5.5 3-7.5 1.6 2 3 4.6 3 7.5V20z"/><path d="M14 12.5h6"/></g></symbol>
     <symbol id="i-armour" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></g></symbol>
+    <symbol id="i-mask" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9c0-3 3.5-5 8-5s8 2 8 5v3c0 4.5-3.5 8-8 8s-8-3.5-8-8V9z"/><path d="M8.5 11.5h2"/><path d="M13.5 11.5h2"/><path d="M9.5 16c1.5.8 3.5.8 5 0"/></g></symbol>
+    <symbol id="i-glove" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10V5a2 2 0 0 0-4 0v9"/><path d="M6 12a2 2 0 0 0-2 2v1a7 7 0 0 0 7 7h2a7 7 0 0 0 7-7v-4a2 2 0 0 0-2-2"/></g></symbol>
     <symbol id="i-arrow-right" viewBox="0 0 24 24" data-rtl="flip"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></g></symbol>
     <symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></g></symbol>
     <symbol id="i-bank" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></g></symbol>
@@ -157,6 +159,7 @@
         <button class="mast-pill vc-recent-pill" id="recent-pill" type="button" data-act="recent-open" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span class="mast-pill-label">Recent Saves</span><span class="vc-recent-cnt" hidden></span></button>
         <button class="mast-pill vc-streamer-pill" id="streamer-pill" type="button" data-act="streamer-open" aria-haspopup="dialog" aria-pressed="false" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg><span class="mast-pill-label">Streamer Mode</span></button>
         <button class="mast-pill vc-support-pill" id="support-pill" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="mast-pill-label">Support InfamousGTA6 Editor</span></button>
+        <a class="mast-pill inf-donate-pill" id="inf-donate-pill" href="https://www.buymeacoffee.com/christheinfamous" target="_blank" rel="noopener noreferrer" data-no-i18n title="Support InfamousGTA6 Editor on Buy Me a Coffee"><span class="inf-donate-ico" aria-hidden="true">😏</span><span class="mast-pill-label">DONATIONS</span></a>
         <button class="mast-pill find-pill" id="find-pill" type="button" data-act="find-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K /"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="mast-pill-label">Find a feature</span><kbd class="find-kbd" aria-hidden="true" data-no-i18n>/</kbd></button>
         <button class="mast-pill" id="help-pill" type="button" data-act="go" data-view="help"><svg class="icon icon--flip" aria-hidden="true"><use href="#i-help"/></svg>Help</button>
         <label class="lang" data-no-i18n><svg class="icon" aria-hidden="true"><use href="#i-language"/></svg><select id="lang" aria-label="Language"></select></label>
@@ -168,6 +171,7 @@
   <div class="pending" id="pending" role="region" aria-labelledby="pending-title" hidden></div>
   <div class="passed" id="passed" hidden role="status" aria-live="assertive"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <a class="inf-donate-fab" href="https://www.buymeacoffee.com/christheinfamous" target="_blank" rel="noopener noreferrer" data-no-i18n aria-label="Donations on Buy Me a Coffee" title="Support InfamousGTA6 Editor"><span class="inf-donate-fab-ico" aria-hidden="true">😏</span><span class="inf-donate-fab-txt">DONATIONS</span></a>
   <footer class="foot vc-foot">
     <div class="vc-foot-bar">
       <div class="vc-foot-bar-left">
@@ -177,6 +181,7 @@
         </span>
         <span class="foot-actions">
           <button class="vc-foot-act" type="button" data-act="go" data-view="help"><svg class="icon icon--flip" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>
+          <a class="vc-foot-act inf-donate-foot" href="https://www.buymeacoffee.com/christheinfamous" target="_blank" rel="noopener noreferrer" data-no-i18n><span aria-hidden="true">😏</span><span>DONATIONS</span></a>
           <button class="vc-foot-act" type="button" data-act="go" data-view="credits"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>Credits</span></button>
           <button class="vc-foot-act vc-foot-quit" id="quit" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span>Quit InfamousGTA6 Editor</span></button>
         </span>

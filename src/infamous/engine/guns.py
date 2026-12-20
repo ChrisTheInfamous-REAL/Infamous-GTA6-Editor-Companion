@@ -851,7 +851,8 @@ def read(b):
             'notOffered': {who: [dict(zip(('label', 'kind'), _label(sp)), id=fl.hexid(J(sp))) for sp in gundata.NOT_OFFERED[who]]
                            for who, _, _ in CHARACTERS},
             'legendaryWorking': LEGENDARY_WORKING, 'addWorking': ADD_WORKING, 'addedTo': ADDED_TO, 'risk': 'experimental',
-            'standout': _standout_read(b, views, invs), 'weaponMods': wmods}
+            'standout': _standout_read(b, views, invs), 'weaponMods': wmods,
+            'damageModes': _read_damage_modes(invs)}
 
 
 # ---------------------------------------------------------------- standout weapons (1.53.1): written the way a pickup is
@@ -1710,8 +1711,172 @@ def _remove_guns(b, remove_req):
     return s.build(), log, removed_guids
 
 
+# ---------------------------------------------------------------- per-weapon DamageModes (Special Ammo Lab, experimental)
+# Verified game-written DamageModes ($0x4b22373a) values observed across GTA VI saves.
+DAMAGE_MODES = (
+    (0x00000000, 'Standard (Default)'),
+    (0x892b58a7, 'Mode 0x892B58A7 (Shotgun / Gorse)'),
+    (0xb4dac418, 'Mode 0xB4DAC418'),
+    (0xb09f49e3, 'Mode 0xB09F49E3 (KZ-59 Rifle)'),
+    (0x963ec1c6, 'Mode 0x963EC1C6 (Hobo)'),
+    (0x3bbc84df, 'Mode 0x3BBC84DF (ES9 Pistol)'),
+    (0x96866a55, 'Mode 0x96866A55'),
+    (0xff44115c, 'Mode 0xFF44115C (VF-G1)'),
+    (0xcab74455, 'Mode 0xCAB74455 (Sticky Bomb)'),
+    (0x2fee5748, 'Mode 0x2FEE5748 (Molotov / Incendiary)'),
+    (0x2a0895ae, 'Mode 0x2A0895AE (Frag Grenade)'),
+    (0xd7dc5d09, 'Mode 0xD7DC5D09'),
+    (0xfa85d0e2, 'Mode 0xFA85D0E2'),
+    (0xfb3d280e, 'Mode 0xFB3D280E'),
+    (0xbb391c01, 'Mode 0xBB391C01'),
+    (0x90ee8a60, 'Mode 0x90EE8A60'),
+    (0xf7841918, 'Mode 0xF7841918 (Flashbang)'),
+    (0xc19ba56c, 'Mode 0xC19BA56C (K17 Pistol)'),
+    (0x0e7590f8, 'Mode 0x0E7590F8'),
+    (0xc98844e7, 'Mode 0xC98844E7'),
+    (0x98f5bd6b, 'Mode 0x98F5BD6B'),
+    (0x809ea3dd, 'Mode 0x809EA3DD'),
+    (0x7c5042ab, 'Mode 0x7C5042AB'),
+    (0x61a9e75a, 'Mode 0x61A9E75A'),
+    (0x6879c8fe, 'Mode 0x6879C8FE'),
+)
+DAMAGE_MODE_SET = frozenset(v for v, _ in DAMAGE_MODES)
+DAMAGE_MODE_LABELS = {v: lbl for v, lbl in DAMAGE_MODES}
+
+
+def _signed32(u):
+    u = u & M32
+    return u - 0x100000000 if u >= 0x80000000 else u
+
+
+def _read_damage_modes(invs):
+    """Per-weapon DamageModes ($0x4b22373a) for Lucia and Jason's K_WEAPONS rows."""
+    catalog = [{'value': v, 'hex': '0x%08x' % v, 'label': lbl} for v, lbl in DAMAGE_MODES]
+    chars = {}
+    if invs is None:
+        return {'catalog': catalog, 'characters': {'lucia': [], 'jason': []}}
+    for who, _, nth in CHARACTERS:
+        rows = []
+        try:
+            wl = invs[nth][K_WEAPONS]
+            guids = _column(wl[G], False)
+            items_col = _column(wl[I], False)
+            dmgs = _column(wl[DAMAGE], False)
+            if not (len(guids) == len(items_col) == len(dmgs)):
+                raise fl.FeatureError('guns_layout')
+            for g, it, dm in zip(guids, items_col, dmgs):
+                ih = it & M32
+                if ih == UNARMED:
+                    continue
+                dh = dm & M32
+                lbl, kind, _ = _label_hash(ih)
+                rows.append({
+                    'guid': str(g),
+                    'item': '0x%08x' % ih,
+                    'label': lbl or ('Weapon 0x%08X' % ih),
+                    'kind': kind,
+                    'current': dh,
+                    'currentHex': '0x%08x' % dh,
+                    'currentLabel': DAMAGE_MODE_LABELS.get(dh, 'Custom 0x%08X' % dh),
+                })
+            rows.sort(key=lambda r: (r['label'].lower(), r['guid']))
+        except Exception:
+            rows = []
+        chars[who] = rows
+    return {'catalog': catalog, 'characters': chars}
+
+
+def _apply_damage_modes(b, edits):
+    """Apply per-weapon DamageModes ($0x4b22373a) edits in place with strict readback verification.
+    edits: [{'owner': 'lucia'|'jason', 'guid': str, 'mode': int|hex_str}]."""
+    if not edits:
+        return b, []
+    if not isinstance(edits, list):
+        raise fl.FeatureError('bad_request')
+    by_who = {}
+    for e in edits:
+        if not isinstance(e, dict) or e.get('owner') not in NTH:
+            raise fl.FeatureError('bad_request')
+        who = e['owner']
+        guid = str(e.get('guid') or '').strip()
+        if not guid or not re.fullmatch(r'-?\d+', guid):
+            raise fl.FeatureError('bad_request')
+        raw_m = e.get('mode')
+        if isinstance(raw_m, str):
+            s_m = raw_m.strip().lower()
+            if s_m.startswith('0x'):
+                s_m = s_m[2:]
+            if not re.fullmatch(r'[0-9a-f]{1,8}', s_m):
+                raise fl.FeatureError('bad_request')
+            mode = int(s_m, 16)
+        elif isinstance(raw_m, int) and not isinstance(raw_m, bool):
+            mode = raw_m & M32
+        else:
+            raise fl.FeatureError('bad_request')
+        if mode not in DAMAGE_MODE_SET:
+            raise fl.FeatureError('bad_request')
+        by_who.setdefault(who, {})[int(guid)] = mode
+    if not by_who:
+        return b, []
+    s = fl.Save(b)
+    t = s.text(SEC)
+    _, invs = _inventories(t)
+    log = []
+    # Edit Jason first so Lucia offsets stay intact
+    for who in sorted(by_who, key=lambda w: -NTH[w]):
+        nth = NTH[who]
+        wl = invs[nth][K_WEAPONS]
+        guids = _column(wl[G], False)
+        items_col = _column(wl[I], False)
+        dmgs = _column(wl[DAMAGE], False)
+        if not (len(guids) == len(items_col) == len(dmgs)):
+            raise fl.FeatureError('guns_layout')
+        pos_by_guid = {g: idx for idx, g in enumerate(guids)}
+        s0, _ = fl.walk(t, fl.CODE, fl.key(SEC), K_INVS)
+        a, _ = fl.elements(t, s0)[nth]
+        ws, _ = fl.member(t, a, K_WEAPONS)
+        ds, _ = fl.member(t, ws, DAMAGE)
+        span, toks = fl.typed_values(t, ds)
+        if span is None or len(toks) != len(guids):
+            raise fl.FeatureError('guns_layout')
+        changed = False
+        for guid_int, new_mode in by_who[who].items():
+            pos = pos_by_guid.get(guid_int)
+            if pos is None:
+                raise fl.FeatureError('stale_item')
+            old_mode = dmgs[pos] & M32
+            if old_mode == new_mode:
+                continue
+            toks[pos] = b'%d' % _signed32(new_mode)
+            changed = True
+            ih = items_col[pos] & M32
+            lbl, _, _ = _label_hash(ih)
+            log.append({
+                'what': 'guns', 'step': 'damageModes',
+                'label': '%s DamageMode (%s)' % (lbl or ('0x%08X' % ih), NAME[who]),
+                'from': '0x%08x' % old_mode, 'to': '0x%08x' % new_mode,
+            })
+        if changed:
+            t = t[:span[0]] + b','.join(toks) + t[span[1]:]
+    if not log:
+        return b, []
+    s.set_text(SEC, t)
+    out = s.build()
+    # Readback verification
+    _, invs2 = _inventories(fl.Save(out).text(SEC))
+    for who, want_map in by_who.items():
+        wl2 = invs2[NTH[who]][K_WEAPONS]
+        g2 = _column(wl2[G], False)
+        d2 = _column(wl2[DAMAGE], False)
+        got = {g: (d & M32) for g, d in zip(g2, d2)}
+        for guid_int, want_mode in want_map.items():
+            if got.get(guid_int) != want_mode:
+                raise fl.FeatureError('verify_failed')
+    return out, log
+
+
 # ---------------------------------------------------------------- finishes (variants) and extra parts, on guns a character has
-EXTRA_KEYS = ('variants', 'mods', 'named', 'discover', 'complete', 'legendary', 'standout', 'remove', 'loadout', 'weaponMods')
+EXTRA_KEYS = ('variants', 'mods', 'named', 'discover', 'complete', 'legendary', 'standout', 'remove', 'loadout', 'weaponMods', 'damageModes')
 
 _ATTACH_MAP = {'holster1': 2, 'holster2': 3, 'back1': 9, 'back2': 10, 'pocket': -1}
 
@@ -2115,6 +2280,9 @@ def apply(b, choice):
         import weaponmods
         out, wmlog, wm_flipped = weaponmods.apply(out, choice['weaponMods'])
         log += wmlog
+    if choice.get('damageModes'):
+        out, dmlog = _apply_damage_modes(out, choice['damageModes'])
+        log += dmlog
     for who, guids in s_off.items():
         unequipped.setdefault(who, set()).update(guids)
     legend = sorted({k for kits in extra['legendary'].values() for k in kits})

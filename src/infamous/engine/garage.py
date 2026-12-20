@@ -2058,12 +2058,18 @@ def _check_mods(mh, pairs):
 
 def _slot_words(mh, words):
     """{slot: [the record's words in that slot]} for a model's mod slots (its options, a shared shop part of the
-    slot: gmods.LOOSE, or a part of that slot of another model: PARTS FROM OTHER CARS)."""
+    slot: gmods.LOOSE, or a part of that slot of another model: PARTS FROM OTHER CARS). Forced parts with no native
+    slot are included too, so raw experimental words remain visible and removable."""
     out = {}
+    native = gmods.slots(mh)
     other = _swap_slot_of()
-    for slot, d in gmods.slots(mh).items():
+    for slot, d in native.items():
         opts = set(d['options'])
         out[slot] = [w for w in words if w in opts or gmods.LOOSE_SLOT.get(w) == slot or other.get(w) == slot]
+    for w in words:
+        slot = other.get(w)
+        if slot and slot not in native:
+            out.setdefault(slot, []).append(w)
     return out
 
 
@@ -2102,8 +2108,8 @@ def _car_mods(v, recs, cars=None):
         for slot, ws in _slot_words(m['hash'], words).items():
             sh = J('slotid_vmod_%s_base_%s' % (m['name'], slot))
             rows = [k for k in kids if k['slot'] == sh]
-            locked = len(ws) > 1 or len(rows) > 1 or any(k['list'] != 1 or v['kids'].get(k['guid']) for k in rows)
-            st['slots'][slot] = {'word': ws[0] if len(ws) == 1 else None, 'words': ws, 'rows': rows, 'slot': sh,
+            locked = any(k['list'] != 1 or v['kids'].get(k['guid']) for k in rows)
+            st['slots'][slot] = {'word': ws[0] if ws else None, 'words': ws, 'rows': rows, 'slot': sh,
                                  'locked': locked}
     return out
 
@@ -2121,22 +2127,37 @@ def _mod_changes(st, want):
         ss = st['slots'][slot]
         if ss['locked']:
             raise fl.FeatureError('mod_slot_locked')
-        old = ss['word']
+        old_words = list(ss.get('words') or ())
+        old = old_words[0] if len(old_words) == 1 else None
         want_item = item if new is not None else 0
-        have = ss['rows'][0] if ss['rows'] else None
-        rows_ok = (have is None and not want_item) or (have is not None and have['item'] == want_item)
-        if old == new and rows_ok:
+        rows_list = list(ss.get('rows') or ())
+        have = rows_list[0] if len(rows_list) == 1 else None
+        rows_ok = (len(rows_list) == 0 and not want_item) or (len(rows_list) == 1 and have['item'] == want_item)
+        words_ok = (len(old_words) == 0 and new is None) or (len(old_words) == 1 and old_words[0] == new)
+        if words_ok and rows_ok:
             continue
-        if old != new:
-            if old is None:
-                words.append(new)
+        if not words_ok:
+            if not old_words:
+                if new is not None:
+                    words.append(new)
             elif new is None:
-                words.remove(old)
+                for ow in old_words:
+                    if ow in words:
+                        words.remove(ow)
             else:
-                words[words.index(old)] = new
+                placed = False
+                for ow in old_words:
+                    if ow in words:
+                        if not placed:
+                            words[words.index(ow)] = new
+                            placed = True
+                        else:
+                            words.remove(ow)
+                if not placed and new not in words:
+                    words.append(new)
         if not rows_ok:
-            if have is not None:
-                remove.append(have)
+            for r_old in rows_list:
+                remove.append(r_old)
             if want_item:
                 add.append((want_item, ss['slot']))
         changes.append((slot, old, new))
@@ -2161,12 +2182,18 @@ def _plan_mods(req, v, state):
         if st['why'] is not None:
             raise fl.FeatureError('read_only')
         want = _check_mods(st['model'], e['set'])
-        swap = _check_partswap(st['model'], e['swap']) if e.get('swap') else {}
+        swap_force = e.get('swap_force', set())
+        swap = _check_partswap(st['model'], e['swap'], swap_force, st['slots']) if e.get('swap') else {}
+        for slot in swap_force:
+            if slot in swap and slot not in st['slots']:
+                mname = MODELS[st['model']]['name']
+                st['slots'][slot] = {'word': None, 'rows': [], 'locked': False,
+                                     'slot': J('slotid_vmod_%s_base_%s' % (mname, slot))}
         want.update(swap)
         words, remove, add, changes = _mod_changes(st, want)
         if changes:
             plan.append({'guid': r['guid'], 'row': r, 'state': st, 'words': words, 'remove': remove, 'add': add,
-                         'changes': changes, 'want': want, 'swap': set(swap)})
+                         'changes': changes, 'want': want, 'swap': set(swap), 'swap_force': swap_force})
     return plan
 
 
@@ -2244,8 +2271,12 @@ def _apply_mods(b, req):
                 or any(i in TRACKER_ITEMS for _, i, _ in added):
             raise fl.FeatureError('verify_failed')
         for slot, (word, item) in p['want'].items():
-            ss = st2['slots'][slot]
-            if ss['word'] != word or (slot in changed_slots and
+            ss = st2['slots'].get(slot)
+            if word is None and slot in p['swap_force']:
+                if ss is not None and ss['word'] is not None:
+                    raise fl.FeatureError('verify_failed')
+                continue
+            if ss is None or ss['word'] != word or (slot in changed_slots and
                                       [k['item'] for k in ss['rows']] != ([item] if word is not None and item else [])):
                 raise fl.FeatureError('verify_failed')
         if set(st2['words']) & set(TRACKER_WORDS) - set(st['words']):
@@ -2265,8 +2296,9 @@ def _apply_mods(b, req):
                     'mods': {sl: fl.hexid(n) if n is not None else None for sl, _, n in p['changes']},
                     'rows': {'added': len(p['add']), 'removed': len(p['remove'])}, 'experimental': True, 'tested': False})
         if swapped:                                     # PARTS FROM OTHER CARS: each part's grade, as the page showed it
-            log[-1]['partSwaps'] = {sl: {'part': fl.hexid(p['want'][sl][0]), 'grade': partswap_grade(mh, p['want'][sl][0])[0]}
-                                    for sl in swapped}
+            log[-1]['partSwaps'] = {sl: {'part': fl.hexid(p['want'][sl][0]) if p['want'][sl][0] is not None else None,
+                                         'grade': 'forced' if sl in p['swap_force'] else partswap_grade(mh, p['want'][sl][0])[0],
+                                         'forced': sl in p['swap_force']} for sl in swapped}
     return out, log
 
 
@@ -2460,7 +2492,7 @@ def _mods_view(st):
                           'item': fl.hexid(ss['rows'][0]['item']) if len(ss['rows']) == 1 else None,
                           'locked': ss['locked']} for sl, ss in st['slots'].items()}}
     for sl, ss in st['slots'].items():                  # PARTS FROM OTHER CARS: a part of another model there
-        if ss['word'] is not None and ss['word'] not in own[sl]['options'] and ss['word'] in _swap_slot_of():
+        if ss['word'] is not None and ss['word'] not in own.get(sl, {}).get('options', ()) and ss['word'] in _swap_slot_of():
             out['slots'][sl]['other'] = fl.hexid(_swap_index()[1].get(ss['word'], st['model']))   # the first model with it
     return out
 
@@ -2522,8 +2554,8 @@ def _mods_for_build(mh, d, pairs):
     words = _build_words(d)
     st = {'words': words, 'slots': {}}
     for slot, ws in _slot_words(mh, words).items():
-        st['slots'][slot] = {'word': ws[0] if len(ws) == 1 else None, 'words': ws, 'rows': [],
-                             'slot': J('slotid_vmod_%s_base_%s' % (name, slot)), 'locked': len(ws) > 1}
+        st['slots'][slot] = {'word': ws[0] if ws else None, 'words': ws, 'rows': [],
+                             'slot': J('slotid_vmod_%s_base_%s' % (name, slot)), 'locked': False}
     new, _remove, add, _changes = _mod_changes(st, want)
     if set(new) & set(TRACKER_WORDS):
         raise fl.FeatureError('verify_failed')          # TRACKERS: never written
@@ -2582,29 +2614,36 @@ def partswap_grade(mh, part):
     return ('fits', None) if mount <= known else ('mayNotShow', 'mount_missing')
 
 
-def _check_partswap(mh, pairs):
+def _check_partswap(mh, pairs, force=(), existing=None):
     """Refuse a PARTS FROM OTHER CARS set ([(slot, part)], _mod_set) that model mh can't take: mod_tracker (a tracker
     word or item, the marker), mod_wrong_slot (a slot parts from other cars don't go in, or a part of another slot),
     mod_unknown_part (not a part of that slot of any model), partswap_unsupported (the model has no such slot).
-    Returns {slot: (word, item or 0)} as _check_mods does: the item for one of the model's own options (MODS), else 0
-    (the word alone: the item of another model's own part names that model's slot only)."""
+    Explicitly forced slots may bypass only the target's missing slot; they still must name a known part of that
+    exact slot. A forced null removes an already-present forced word. Returns {slot: (word, item or 0)}."""
     sl, slot_of = gmods.slots(mh), _swap_slot_of()
+    force = set(force or ())
+    existing = existing or {}
     out = {}
     for slot, part in pairs:
         if part in PARTSWAP_NEVER:
             raise fl.FeatureError('mod_tracker')
         if slot not in gps.SLOTS:
             raise fl.FeatureError('mod_wrong_slot')
+        if part is None:
+            if slot not in force or slot in sl or not existing.get(slot, {}).get('word'):
+                raise fl.FeatureError('bad_request')
+            out[slot] = (None, 0)
+            continue
         if slot_of.get(part) != slot:
             raise fl.FeatureError('mod_wrong_slot' if part in slot_of or gmods.LOOSE_SLOT.get(part, slot) != slot
                                   else 'mod_unknown_part')
         grade, _why = partswap_grade(mh, part)
-        if grade == 'unsupported':
+        if grade == 'unsupported' and (slot not in force or _why != 'no_slot'):
             raise fl.FeatureError('partswap_unsupported')
         item = gmods.ITEM.get(part, 0) if grade == 'own' else 0
         if item in TRACKER_ITEMS:
             raise fl.FeatureError('mod_tracker')
-        assert slot in sl and part not in TRACKER_WORDS
+        assert (slot in sl or slot in force) and part not in TRACKER_WORDS
         out[slot] = (part, item)
     return out
 
@@ -3561,12 +3600,18 @@ def _choice(choice):
     if not isinstance(sw_raw, list):
         raise fl.FeatureError('bad_request')
     for x in sw_raw:
-        if not isinstance(x, dict) or set(x) != {'key', 'set'}:
+        if not isinstance(x, dict) or set(x) - {'key', 'set', 'force'} or not {'key', 'set'} <= set(x):
             raise fl.FeatureError('bad_request')
         key = _hexid(x['key'], 'bad_request')
         pairs = _mod_set(x['set'])
-        if not key or any(p is None for _, p in pairs):
-            raise fl.FeatureError('bad_request')        # the stock (null) is a MODS edit
+        force_raw = x.get('force', [])
+        if not isinstance(force_raw, list) or any(not isinstance(s, str) for s in force_raw):
+            raise fl.FeatureError('bad_request')
+        force = {s.lower() for s in force_raw}
+        pair_slots = {sl for sl, _ in pairs}
+        if not key or len(force) != len(force_raw) or not force <= pair_slots or \
+                any(p is None and sl not in force for sl, p in pairs):
+            raise fl.FeatureError('bad_request')        # null only removes an explicitly forced raw word
         e = next((e for e in mods if e['key'] == key), None)
         if e is None:
             e = {'key': key, 'set': []}
@@ -3576,6 +3621,7 @@ def _choice(choice):
         if {sl for sl, _ in pairs} & {sl for sl, _ in e['set']}:
             raise fl.FeatureError('mod_slot_twice')
         e['swap'] = pairs
+        e['swap_force'] = force
     if mods and not exp:
         raise fl.FeatureError('experimental_only')
     # sirens: the roof light bar of parked police cars (LIGHTS AND SIREN in the module notes), EXPERIMENTAL only
@@ -3943,8 +3989,10 @@ def _choice(choice):
         if not kh or kh in stance_seen:
             raise fl.FeatureError('bad_request')
         stance_seen.add(kh)
+        _STANCE_ALIASES = {'size_all': 'wheel_size_all', 'size_front': 'wheel_size_front', 'size_rear': 'wheel_size_rear'}
         pairs = {}
         for ax, val in x['set'].items():
+            ax = _STANCE_ALIASES.get(ax, ax)
             spec = STANCE_BY_KEY.get(ax)
             if spec is None or not isinstance(val, int) or isinstance(val, bool) or val < spec['min'] or val > spec['max']:
                 raise fl.FeatureError('bad_request')
@@ -4071,13 +4119,23 @@ def _choice(choice):
             raise fl.FeatureError('bad_request')
         sync_spec = bool(x.get('syncSpec', False))
         spec_model = _hexid(x['specModel'], 'bad_request') if x.get('specModel') is not None else None
-        armed_mh = _hexid(x['armed'], 'bad_request') if x.get('armed') is not None else None
-        if armed_mh is not None and armed_mh not in garm.ARMED:
-            raise fl.FeatureError('no_armed_build')
+        armed_raw = x.get('armed')
+        armed_list = []
+        if armed_raw is not None:
+            raw_items = armed_raw if isinstance(armed_raw, list) else [armed_raw]
+            for item in raw_items:
+                if item is None or item == '':
+                    continue
+                amh = _hexid(item, 'bad_request')
+                if amh not in garm.ARMED:
+                    raise fl.FeatureError('no_armed_build')
+                if amh not in armed_list:
+                    armed_list.append(amh)
+        armed_mhs = tuple(armed_list) if armed_list else None
         donor_key = _hexid(x['donorKey'], 'bad_request') if x.get('donorKey') is not None else None
         donor_model = _hexid(x['donorModel'], 'bad_request') if x.get('donorModel') is not None else None
         mode = x.get('mode') or 'stack'
-        if mode not in ('stack', 'replace'):
+        if mode not in ('stack', 'replace', 'exact'):
             raise fl.FeatureError('bad_request')
         cats = x.get('categories')
         if cats is not None:
@@ -4104,10 +4162,10 @@ def _choice(choice):
                 raise fl.FeatureError('bad_request')
             mplate = plate_bytes(x['plate'], allow_blank=True)
         copy_plate = bool(x.get('copyPlate', False))
-        if mh_new is None and spec_model is None and armed_mh is None and donor_key is None and donor_model is None and not add_w and not drop_w and mplate is None and not copy_plate:
+        if mh_new is None and spec_model is None and armed_mhs is None and donor_key is None and donor_model is None and not add_w and not drop_w and mplate is None and not copy_plate:
             continue
         merge_seen.add(dedupe_id)
-        merges.append({'key': key, 'spot': spot, 'model': mh_new, 'syncSpec': sync_spec, 'specModel': spec_model, 'armed': armed_mh,
+        merges.append({'key': key, 'spot': spot, 'model': mh_new, 'syncSpec': sync_spec, 'specModel': spec_model, 'armed': armed_mhs,
                        'donorKey': donor_key, 'donorModel': donor_model,
                        'mode': mode, 'categories': cats, 'addWords': tuple(add_w), 'dropWords': tuple(drop_w),
                        'plate': mplate, 'copyPlate': copy_plate})
@@ -6629,69 +6687,87 @@ def _apply_merges(b, req):
                 struct.pack_into('<I', out_ba, 16, spec_h & M32)
         donor_words = []
         donor_plate = None
-        if m.get('armed') is not None and m['armed'] in garm.ARMED:
-            ad = garm.ARMED[m['armed']]
-            for w in ad.get('weapons') or ():
-                if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
-                    donor_words.append(w & M32)
-            if m['model'] == m['armed']:
-                for w in _build_words(ad):
+        armed_list = m.get('armed')
+        if armed_list:
+            if isinstance(armed_list, int):
+                armed_list = (armed_list,)
+            for amh in armed_list:
+                if amh not in garm.ARMED:
+                    continue
+                ad = garm.ARMED[amh]
+                for w in ad.get('weapons') or ():
                     if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
                         donor_words.append(w & M32)
-                if m['syncSpec'] and ad.get('spec'):
-                    struct.pack_into('<I', out_ba, 16, ad['spec'] & M32)
-        if m['donorKey'] is not None:
-            if m['donorKey'] not in by_id:
-                raise fl.FeatureError('stale_item')
-            _, draw = by_id[m['donorKey']]
-            dw = record_words(draw)
-            if dw is not None:
-                donor_words.extend(w & M32 for w in dw if (w & M32) not in TRACKER_WORDS)
-            dp = record_plate(draw)
-            if dp is not None:
-                donor_plate = dp[2]
-        if m['donorModel'] is not None:
-            _, mw = _donor_model_words(m['donorModel'])
-            for w in mw:
-                if w not in donor_words:
-                    donor_words.append(w)
-        elif m['mode'] == 'replace' and m['model'] is not None and new_mh != old_mh and m['donorKey'] is None and not donor_words:
-            # Clean full-vehicle swap: load the target model's own game stock/armed parts so no stale car parts remain
-            if new_mh in garm.ARMED:
-                for w in _build_words(garm.ARMED[new_mh]):
-                    if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
-                        donor_words.append(w & M32)
-            else:
-                _, mw = _donor_model_words(new_mh)
+                if m['model'] == amh:
+                    for w in _build_words(ad):
+                        if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
+                            donor_words.append(w & M32)
+                    if m['syncSpec'] and ad.get('spec'):
+                        struct.pack_into('<I', out_ba, 16, ad['spec'] & M32)
+        if m['mode'] == 'exact':
+            kept_trackers = [w for w in words if (w & M32) in TRACKER_WORDS]
+            new_words = list(kept_trackers)
+            for w in m['addWords']:
+                if (w & M32) not in new_words and (w & M32) not in TRACKER_WORDS:
+                    new_words.append(w & M32)
+            if m['dropWords']:
+                drop_s = set(m['dropWords'])
+                new_words = [w for w in new_words if (w & M32) not in drop_s]
+            if not new_words:
+                new_words = list(words)
+        else:
+            if m['donorKey'] is not None:
+                if m['donorKey'] not in by_id:
+                    raise fl.FeatureError('stale_item')
+                _, draw = by_id[m['donorKey']]
+                dw = record_words(draw)
+                if dw is not None:
+                    donor_words.extend(w & M32 for w in dw if (w & M32) not in TRACKER_WORDS)
+                dp = record_plate(draw)
+                if dp is not None:
+                    donor_plate = dp[2]
+            if m['mode'] == 'replace' and m['model'] is not None and new_mh != old_mh and m['donorKey'] is None:
+                # Clean full-vehicle swap: load the target model's own game stock/armed parts first so no stale car parts remain
+                if new_mh in garm.ARMED:
+                    for w in _build_words(garm.ARMED[new_mh]):
+                        if (w & M32) not in donor_words and (w & M32) not in TRACKER_WORDS:
+                            donor_words.append(w & M32)
+                else:
+                    _, mw = _donor_model_words(new_mh)
+                    for w in mw:
+                        if w not in donor_words:
+                            donor_words.append(w)
+            if m['donorModel'] is not None:
+                _, mw = _donor_model_words(m['donorModel'])
                 for w in mw:
                     if w not in donor_words:
                         donor_words.append(w)
-        cats = set(m['categories']) if m['categories'] else None
-        if cats is not None and donor_words and not (m['mode'] == 'replace' and m['model'] is not None and new_mh != old_mh and m['donorKey'] is None):
-            donor_words = [w for w in donor_words if _classify_merge_word(w) in cats]
-        if donor_words:
-            if m['mode'] == 'replace':
-                # keep tracker words if any existed on target, replace non-tracker words with donor_words
-                kept_trackers = [w for w in words if (w & M32) in TRACKER_WORDS]
-                new_words = list(kept_trackers)
-                for w in donor_words:
-                    if w not in new_words:
-                        new_words.append(w)
+            cats = set(m['categories']) if m['categories'] else None
+            if cats is not None and donor_words and not (m['mode'] == 'replace' and m['model'] is not None and new_mh != old_mh and m['donorKey'] is None):
+                donor_words = [w for w in donor_words if _classify_merge_word(w) in cats]
+            if donor_words:
+                if m['mode'] == 'replace':
+                    # keep tracker words if any existed on target, replace non-tracker words with donor_words
+                    kept_trackers = [w for w in words if (w & M32) in TRACKER_WORDS]
+                    new_words = list(kept_trackers)
+                    for w in donor_words:
+                        if w not in new_words:
+                            new_words.append(w)
+                else:
+                    new_words = list(words)
+                    for w in donor_words:
+                        if w not in new_words:
+                            new_words.append(w)
             else:
                 new_words = list(words)
-                for w in donor_words:
-                    if w not in new_words:
-                        new_words.append(w)
-        else:
-            new_words = list(words)
-        for w in m['addWords']:
-            if (w & M32) not in new_words and (w & M32) not in TRACKER_WORDS:
-                new_words.append(w & M32)
-        if m['dropWords']:
-            drop_s = set(m['dropWords'])
-            new_words = [w for w in new_words if (w & M32) not in drop_s]
-        if not new_words:
-            new_words = list(words)
+            for w in m['addWords']:
+                if (w & M32) not in new_words and (w & M32) not in TRACKER_WORDS:
+                    new_words.append(w & M32)
+            if m['dropWords']:
+                drop_s = set(m['dropWords'])
+                new_words = [w for w in new_words if (w & M32) not in drop_s]
+            if not new_words:
+                new_words = list(words)
         try:
             res, _ = record_set_words(bytes(out_ba), new_words)
         except Exception:
@@ -7603,6 +7679,7 @@ def read(b):
         }
         for fid in gpaint.OFFER
     ]
+    out['paintColors'] = list(gpaint.COLORS_191)
     out['tags'] = dict(Counter(m['tag'] for m in MODELS.values()))
     out['tracker'] = gt.read(b)                          # TRACKER REMOVAL: 'available', 'unlocked', 'done', 'too_early' or 'layout'
     return out

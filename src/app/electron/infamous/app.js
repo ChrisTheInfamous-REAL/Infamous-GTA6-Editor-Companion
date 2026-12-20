@@ -11,7 +11,7 @@ const hub=$('infhub'),side=$('infside'),bar=$('infbar');
 const btn=(a,label,icon,cls='')=>`<button class="if-btn ${cls}" data-do="${a}" type="button">${ic(icon)}${label}</button>`;
 const ib=(a,label,icon)=>`<button type="button" class="if-icon" title="${label}" aria-label="${label}" data-do="${a}">${ic(icon)}</button>`;
 const links=[
- ['Workspace'],['home','Overview','layout-dashboard'],['vault','Save vault','archive'],['npcBuilder','Custom NPC Builder','user-round'],
+ ['Workspace'],['home','Overview','layout-dashboard'],['vault','Save vault','archive'],['npcBuilder',"Infamous's NPC Builder",'user-round'],
  ['Games'],['vi','GTA VI Studio','car-front'],['v','GTA V','car'],
  ['PS5 transfer'],['console','My console','gamepad-2'],['download','Pull saves','arrow-down-to-line'],['upload','Return saves','arrow-up-from-line'],['library','Save library','library-big'],['cryptoTools','Save tools','key-round'],['history','Activity','history'],
  ['Preferences'],['settings','Settings','settings'],['checkUpdates','Check for updates','arrow-down-to-line'],['help','Help & support','circle-question-mark']
@@ -21,7 +21,7 @@ const label=k=>actions.find(x=>x[0]===k)?.[1]||'Overview';
 let active='home',rows=[],detail=null,selected=0,paused=localStorage.getItem('infMotion')==='off'||(!localStorage.getItem('infMotion')&&matchMedia('(prefers-reduced-motion: reduce)').matches),busy=false;
 side.innerHTML=`<button type="button" class="if-logo" data-do="home"><img alt="" src="infamous/skull.png"><span>Infamous<small>GTA6 EDITOR</small></span></button>
 <nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}"${k==='npcBuilder'?' hidden':''}>${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
-doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.5</span></button>`);
+doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.7</span></button>`);
 bar.innerHTML=`<div class="if-crumb"><span id="if-title">Overview</span><span id="if-busy" role="status" hidden>Working…</span></div>
 <button data-do="search" class="if-search" type="button">${ic('search')}Search tools and saves<kbd>Ctrl K</kbd></button>
 <div class="if-navright"><span id="if-live"><i></i>Local mode</span>${ib('motion','Pause motion','pause')}${btn('auth','Connect GarlicSaves','fingerprint','if-login')}</div>`;
@@ -208,7 +208,7 @@ function leave(k){
 }
 window.infNav={leave,syncPipeline,setSettingsTab,openFixer};
 function go(k){
-  if(k==='npcBuilder'){task("Starting Infamous's Custom NPC Builder…",()=>api.npcBuilder());return}
+  if(k==='npcBuilder'){task("Starting Infamous's NPC Builder…",()=>api.npcBuilder());return}
   if(k==='checkUpdates'){go('settings');setSettingsTab('general');requestAnimationFrame(()=>{$('updateCheckBtn')?.scrollIntoView({block:'center'});$('updateCheckBtn')?.click()});return}
   if(['home','vi','v','vault','cryptoTools'].includes(k)){open(k);return}
   if(['download','console','upload','library','settings','help','history'].includes(k)){
@@ -275,7 +275,7 @@ function run(k){
   const d=detail,n=selected;
   if(k==='close')return dialog.close();
   if(k==='search')return search();
-  if(k==='about')return modal('InfamousGTA6 Editor',`<p>1.0.0 · Windows x64</p><p>InfamousGTA6 Editor desktop workspace and save studio. Not affiliated with or endorsed by Sony Interactive Entertainment or Rockstar Games.</p>`);
+  if(k==='about')return modal('InfamousGTA6 Editor',`<p>1.0.7 · Windows x64</p><p>InfamousGTA6 Editor desktop workspace and save studio. Not affiliated with or endorsed by Sony Interactive Entertainment or Rockstar Games.</p>`);
   if(k==='bytes')return bytesPanel(d,n,0);
   if(k==='credits')return api.credits();
   if(k==='notices')return api.notices();

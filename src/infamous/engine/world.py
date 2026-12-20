@@ -12,22 +12,49 @@ characters' saved outfits, up to that part's fMaxArmour.
 """
 import calendar
 
+import featurelib as fl
 import jsonedit as je
 import money
 
 CODE, SCRIPT = '$0x7a47cb05', '$0x24d043f2'
 SIMPLE, PERSIST, SPAWN, PED, LOOKS = 0x765fb4e3, 0x5399d3f4, 0xec2a7ce9, 0xe528fe31, 0x9653b39d
+TUT_SEC, SHOP_SEC = 0xf0e30b1d, 0x7459c1a4
+TUT_ROOT = '$0x45a134ec'
+TUT_ESC_KEY, TUT_ID_KEY, TUT_LVL_KEY = '$0xf5f9b274', '$0xea9ac82e', '$0xff72c0fd'
+SHOP_INT_KEY, SHOP_ID_KEY, SHOP_SEEN_KEY = '$0x0328bf05', '$0x94c33bd6', '$0x36671760'
+TUTORIAL_TARGETS = {
+    '0x3a8ae65c': 2, '0x90ee7a69': 3, '0x787e12da': 3,
+    '0x49dfa864': 3, '0x58d2e942': 3, '0xb8674e58': 1,
+}
+SHOP_INTRO_IDS = {
+    '0xfab575e7', '0xa18dfe8c', '0x668b6175', '0x9acba35c',
+    '0x7ccf6b5b', '0xb141812b', '0xa12c7e4e', '0x4af2946e', '0xf780caa4',
+}
 K = {'hour': '$0xc8893d05', 'minute': '$0xfb8c5018', 'second': '$0xae65d6cb', 'day': '$0xdbcb068b', 'month': '$0xbb64a995',
      'year': '$0x9ebbbabf'}
 WEATHER_CYCLE, WEATHER_SEASON = '$0x48981adb', '$0xd0186cd3'
-# Verified GTA VI 01.002.001 story season & weather cycle pairs (joaat hashes of season & cycle names,
-# cross-checked against ps5-gta6-weather, mod-weather-fix, VI-Patch, and real PS5 SARC0000 saves).
+# Verified GTA VI 01.002.001 story season & weather cycle pairs + direct weather overrides (joaat hashes of weather names).
 WEATHER_PRESETS = (
-    ('winter1', 'Winter — Clear & Mild (Ch. 1)',    0x3eac282a, 0xd74c17e3),
-    ('spring0', 'Spring — Breezy & Showers (Ch. 2)', 0x6a4fdbc9, 0x011cfbc6),
-    ('spring1', 'Spring — Active Weather (Ch. 3)',   0x6a4fdbc9, 0x6f9d6d8a),
-    ('summer0', 'Summer — Tropical Storms (Ch. 4)',  0x91f6d955, 0xe402eeea),
-    ('autumn0', 'Autumn — Hurricane Season (Ch. 5)', 0x6c51f409, 0xb0f34e0c),
+    ('winter1',    'Winter — Clear & Mild (Ch. 1)',     0x3eac282a, 0xd74c17e3),
+    ('spring0',    'Spring — Breezy & Showers (Ch. 2)', 0x6a4fdbc9, 0x011cfbc6),
+    ('spring1',    'Spring — Active Weather (Ch. 3)',   0x6a4fdbc9, 0x6f9d6d8a),
+    ('summer0',    'Summer — Tropical Storms (Ch. 4)',  0x91f6d955, 0xe402eeea),
+    ('autumn0',    'Autumn — Hurricane Season (Ch. 5)', 0x6c51f409, 0xb0f34e0c),
+    ('snow',       'Snow (Direct Override)',            fl.joaat('SNOW'),       fl.joaat('SNOW')),
+    ('blizzard',   'Blizzard (Heavy Snowstorm)',        fl.joaat('BLIZZARD'),   fl.joaat('BLIZZARD')),
+    ('snowlight',  'Snowlight (Light Snow)',            fl.joaat('SNOWLIGHT'),  fl.joaat('SNOWLIGHT')),
+    ('xmas',       'Xmas (Full Snow Cover)',            fl.joaat('XMAS'),       fl.joaat('XMAS')),
+    ('halloween',  'Halloween (Spooky Atmosphere)',     fl.joaat('HALLOWEEN'),  fl.joaat('HALLOWEEN')),
+    ('thunder',    'Thunderstorm',                      fl.joaat('THUNDER'),    fl.joaat('THUNDER')),
+    ('rain',       'Rain',                              fl.joaat('RAIN'),       fl.joaat('RAIN')),
+    ('foggy',      'Foggy',                             fl.joaat('FOGGY'),      fl.joaat('FOGGY')),
+    ('overcast',   'Overcast',                          fl.joaat('OVERCAST'),   fl.joaat('OVERCAST')),
+    ('smog',       'Smog',                              fl.joaat('SMOG'),       fl.joaat('SMOG')),
+    ('clouds',     'Clouds',                            fl.joaat('CLOUDS'),     fl.joaat('CLOUDS')),
+    ('clearing',   'Clearing',                          fl.joaat('CLEARING'),   fl.joaat('CLEARING')),
+    ('clear',      'Clear',                             fl.joaat('CLEAR'),      fl.joaat('CLEAR')),
+    ('extrasunny', 'Extra Sunny',                       fl.joaat('EXTRASUNNY'), fl.joaat('EXTRASUNNY')),
+    ('neutral',    'Neutral',                           fl.joaat('NEUTRAL'),    fl.joaat('NEUTRAL')),
 )
 WEATHER_BY_ID = {pid: (lbl, sn, cy) for pid, lbl, sn, cy in WEATHER_PRESETS}
 WEATHER_BY_PAIR = {(sn, cy): (pid, lbl) for pid, lbl, sn, cy in WEATHER_PRESETS}
@@ -100,7 +127,38 @@ def read(b):
             parts.append({'character': c, 'part': p, 'armour': _num(je.get(looks, base + [ARMOUR])),
                           'max': _num(je.get(looks, base + [MAX_ARMOUR]))})
     return {'clock': clock, 'weather': weather or None, 'health': health, 'healthMax': HEALTH_MAX,
-            'armour': sum(x['armour'] for x in parts), 'armourMax': sum(x['max'] for x in parts)}
+            'armour': sum(x['armour'] for x in parts), 'armourMax': sum(x['max'] for x in parts),
+            'tutorials': _read_tutorials(ents, secs)}
+
+
+def _read_tutorials(ents, secs):
+    import json as _json
+    rem_esc = rem_shop = tot_esc = tot_shop = 0
+    try:
+        t_idx = money._sec(ents, TUT_SEC)
+        node = _json.loads(secs[t_idx]).get(SCRIPT, {}).get(f'$0x{TUT_SEC:08x}', {}).get(TUT_ROOT, {})
+        for row in node.get(TUT_ESC_KEY, []):
+            tid = str((row.get(TUT_ID_KEY) or {}).get('$data', '')).lower()
+            tgt = TUTORIAL_TARGETS.get(tid)
+            if tgt is not None:
+                tot_esc += 1
+                if int(row.get(TUT_LVL_KEY, 0)) < tgt:
+                    rem_esc += 1
+    except Exception:
+        pass
+    try:
+        s_idx = money._sec(ents, SHOP_SEC)
+        node = _json.loads(secs[s_idx]).get(SCRIPT, {}).get(f'$0x{SHOP_SEC:08x}', {}).get(TUT_ROOT, {})
+        for row in node.get(SHOP_INT_KEY, []):
+            sid = str((row.get(SHOP_ID_KEY) or {}).get('$data', '')).lower()
+            if sid in SHOP_INTRO_IDS:
+                tot_shop += 1
+                if int(row.get(SHOP_SEEN_KEY, 0)) == 0:
+                    rem_shop += 1
+    except Exception:
+        pass
+    return {'remainingEscalations': rem_esc, 'remainingShopIntros': rem_shop,
+            'total': tot_esc + tot_shop, 'allSilent': (rem_esc + rem_shop) == 0}
 
 
 def _int_field(obj, key, default):
@@ -174,10 +232,13 @@ def apply(b, edit):
         if old_s is None or old_c is None:
             raise WorldError('bad_weather')
         if old_s != new_season or old_c != new_cycle:
-            t = secs[i_simple]
-            t = je.put(t, _code(SIMPLE) + [WEATHER_SEASON], je.fmt_int(new_season))
-            t = je.put(t, _code(SIMPLE) + [WEATHER_CYCLE], je.fmt_int(new_cycle))
-            secs[i_simple] = t
+            for i_sec, h_sec in ((i_simple, SIMPLE), (i_persist, PERSIST)):
+                t = secs[i_sec]
+                if _opt_raw(t, _code(h_sec) + [WEATHER_SEASON]) is not None:
+                    t = je.put(t, _code(h_sec) + [WEATHER_SEASON], je.fmt_int(new_season))
+                if _opt_raw(t, _code(h_sec) + [WEATHER_CYCLE]) is not None:
+                    t = je.put(t, _code(h_sec) + [WEATHER_CYCLE], je.fmt_int(new_cycle))
+                secs[i_sec] = t
             old_hit = WEATHER_BY_PAIR.get((old_s & 0xffffffff, old_c & 0xffffffff)) if isinstance(old_s, int) and isinstance(old_c, int) else None
             from_lbl = old_hit[1] if old_hit else ('0x%08x / 0x%08x' % (old_s & 0xffffffff, old_c & 0xffffffff) if isinstance(old_s, int) and isinstance(old_c, int) else str(old_s))
             log.append({'what': 'world', 'label': 'Weather season & cycle', 'from': from_lbl, 'to': to_lbl})
@@ -202,6 +263,36 @@ def apply(b, edit):
                     t = je.put(t, base + [ARMOUR], je.fmt_float(mx))
         secs[i] = t
         log.append({'what': 'world', 'label': 'Armour', 'from': before, 'to': after})
+    if edit.get('skipTutorials'):
+        import json as _json
+        changed = 0
+        try:
+            t_idx = money._sec(ents, TUT_SEC)
+            t = secs[t_idx]
+            rows = _json.loads(t).get(SCRIPT, {}).get(f'$0x{TUT_SEC:08x}', {}).get(TUT_ROOT, {}).get(TUT_ESC_KEY, [])
+            for idx_r, row in enumerate(rows):
+                tid = str((row.get(TUT_ID_KEY) or {}).get('$data', '')).lower()
+                tgt = TUTORIAL_TARGETS.get(tid)
+                if tgt is not None and int(row.get(TUT_LVL_KEY, 0)) < tgt:
+                    t = je.put(t, [SCRIPT, f'$0x{TUT_SEC:08x}', TUT_ROOT, TUT_ESC_KEY, idx_r, TUT_LVL_KEY], je.fmt_int(tgt))
+                    changed += 1
+            secs[t_idx] = t
+        except Exception:
+            pass
+        try:
+            s_idx = money._sec(ents, SHOP_SEC)
+            t = secs[s_idx]
+            rows = _json.loads(t).get(SCRIPT, {}).get(f'$0x{SHOP_SEC:08x}', {}).get(TUT_ROOT, {}).get(SHOP_INT_KEY, [])
+            for idx_r, row in enumerate(rows):
+                sid = str((row.get(SHOP_ID_KEY) or {}).get('$data', '')).lower()
+                if sid in SHOP_INTRO_IDS and int(row.get(SHOP_SEEN_KEY, 0)) == 0:
+                    t = je.put(t, [SCRIPT, f'$0x{SHOP_SEC:08x}', TUT_ROOT, SHOP_INT_KEY, idx_r, SHOP_SEEN_KEY], je.fmt_int(1))
+                    changed += 1
+            secs[s_idx] = t
+        except Exception:
+            pass
+        if changed:
+            log.append({'what': 'world', 'label': 'Silence tutorial pop-ups', 'from': f'{changed} pending', 'to': 'All silenced'})
     if not log:
         return b, log
     return money._rebuild(head, ents, secs, gaps, tail, len(b)), log

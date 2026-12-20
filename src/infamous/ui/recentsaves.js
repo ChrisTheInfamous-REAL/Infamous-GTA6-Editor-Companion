@@ -235,10 +235,16 @@
       if (res?.count != null) updatePill(res.count);
       const ent = res?.entry;
       if (alsoDownload && ent?.id) {
-        triggerDownload('/api/recent-saves/download?' + new URLSearchParams({id: ent.id}), ent.innerName);
+        const zipInfo = bridge?.getZipDownload?.();
+        if (zipInfo?.url) {
+          triggerDownload(zipInfo.url, zipInfo.filename);
+        } else {
+          triggerDownload('/api/recent-saves/download?' + new URLSearchParams({id: ent.id}), ent.innerName);
+        }
       }
+      const dlLabel = (alsoDownload && bridge?.getZipDownload?.()?.filename) || ent?.innerName || 'save';
       const msg = alsoDownload
-        ? `Saved dated copy (${ent?.innerName || 'save'}) to Recent Saves, Downloads, and started file download.`
+        ? `Saved dated copy to Recent Saves and started download (${dlLabel}).`
         : `Saved dated copy (${ent?.innerName || 'save'}) to Recent Saves and Downloads/InfamousGTA6 Copies.`;
       bridge?.toast?.(msg, 'ok');
       return ent;

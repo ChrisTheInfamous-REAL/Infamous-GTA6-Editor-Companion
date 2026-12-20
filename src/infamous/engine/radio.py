@@ -43,7 +43,11 @@ STATIONS = {0x48548c26: 'Media Player', 0x89290e4e: 'Flash FM', 0xa7e557a1: 'VCR
             0xf7aa5da0: 'Vice City FM', 0xbd4f1e73: 'Honey FM', 0xa9a65866: 'Cocoteo FM', 0x5869fb39: 'The Chamber 106.6',
             0xcbecb4f9: 'Stockyard FM', 0xef31c3e4: 'Kaleidoscope FM', 0xf3992334: 'AfroBank FM', 0xbd3ee99f: 'Gloriana Blues Radio',
             0x6c585bec: 'Emotion 98.3', 0x52d5c2c4: 'Symphony FM', 0x1e46dd6f: 'Radio La Ola', 0xf2082835: 'Back Country Radio',
-            0xcbc02b72: 'Dirty South Classics', 0x914c61b6: 'The Vault Radio'}
+            0xcbc02b72: 'Dirty South Classics', 0x914c61b6: 'The Vault Radio',
+            0xe3d4f136: 'Circoloco Records Radio', 0x0be31d1d: 'Circoloco Records Radio',
+            0x1e892f85: 'Leonida Jazz Radio', 0x0d1d1def: 'Leonida Jazz Radio',
+            0x2d31ab60: 'Radio On-U', 0x94fb371a: 'Radio On-U',
+            0xb46e0d85: 'Worldwide FM'}
 
 
 def _rows(t):

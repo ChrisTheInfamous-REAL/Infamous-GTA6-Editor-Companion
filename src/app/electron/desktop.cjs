@@ -121,7 +121,7 @@ module.exports=function setup(win){
   }));
   let npcWin=null, npcLaunching=false;
   handler('npcBuilder',async()=>{
-    if(npcLaunching)throw Error("Infamous's Custom NPC Builder is starting.");
+    if(npcLaunching)throw Error("Infamous's NPC Builder is starting.");
     if(npcWin&&!npcWin.win.isDestroyed()){
       if(npcWin.win.isMinimized())npcWin.win.restore();
       npcWin.win.show();npcWin.win.focus();
@@ -132,7 +132,7 @@ module.exports=function setup(win){
     try{
       child=py('infamous/npc_standalone.py',[],{SAVEGARAGE_DESKTOP:app.isPackaged?'1':'0',INFAMOUS_INSTALL_DIR:installDir});
       const port=await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>{try{child.kill()}catch{}reject(Error("Infamous's Custom NPC Builder took too long to start."))},95000);
+        const timer=setTimeout(()=>{try{child.kill()}catch{}reject(Error("Infamous's NPC Builder took too long to start."))},95000);
         let buf='';
         child.stdout.on('data',d=>{
           buf=(buf+d.toString()).slice(-2000);
@@ -143,11 +143,11 @@ module.exports=function setup(win){
         });
         child.stderr.resume();
         child.on('error',e=>{clearTimeout(timer);reject(e)});
-        child.on('exit',()=>{clearTimeout(timer);reject(Error("Infamous's Custom NPC Builder could not start. Check your local Custom NPC Builder folder in Settings."))});
+        child.on('exit',()=>{clearTimeout(timer);reject(Error("Infamous's NPC Builder could not start. Check your local Custom NPC Builder folder in Settings."))});
       });
       const origin='http://127.0.0.1:'+port;
       nw=new BrowserWindow({parent:win,show:false,width:1470,height:975,minWidth:1024,minHeight:700,autoHideMenuBar:true,
-        backgroundColor:'#080506',title:"Infamous's Custom NPC Builder",icon,
+        backgroundColor:'#080506',title:"Infamous's NPC Builder",icon,
         webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,partition:'npc-'+port}});
       const ses=nw.webContents.session;
       ses.on('will-download',(_,item)=>{
@@ -213,7 +213,10 @@ module.exports=function setup(win){
       ses.on('will-download',(_,item)=>{
         let fn=path.basename(item.getFilename()||'SARC0000');
         if(/^SARC\d{4}\.txt$/i.test(fn))fn=fn.slice(0,-4);
-        item.setSaveDialogOptions({title:'Export a GTA VI copy',defaultPath:path.join(app.getPath('downloads'),fn),filters:[{name:'All Files',extensions:['*']}]});
+        const filters=fn.toLowerCase().endsWith('.zip')
+          ? [{name:'ZIP Archive',extensions:['zip']},{name:'All Files',extensions:['*']}]
+          : [{name:'All Files',extensions:['*']}];
+        item.setSaveDialogOptions({title:'Export a GTA VI copy',defaultPath:path.join(app.getPath('downloads'),fn),filters});
       });
       editor.on('closed',()=>{child.stdin.end();studio=null;focus()});
       editor.once('ready-to-show',()=>editor.show());

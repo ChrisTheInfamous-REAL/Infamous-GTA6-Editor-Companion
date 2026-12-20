@@ -47,8 +47,47 @@ M32 = fl.M32
 Q = money.K_QTY
 POCKET = J('slotid_pocket')
 TOOL_SLOT = J('slotid_tool')
+PANTRY_SLOT = J('slotid_safehouse_storage')
+PANTRY_PARENT_ITEM = 0x7b3e590a                                 # 2067683594: character safehouse storage parent container
+PANTRY_MAX = 3
 CHARACTERS, NTH, NAME = guns.CHARACTERS, guns.NTH, guns.NAME
 ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
+
+# 30 verified GTA VI safehouse pantry food & drink items (including 10 rare items, max qty 3 each)
+PANTRY_ITEMS = (
+    (0x9a004546, 'Barracho Beer', False),
+    (0xa3e67035, 'Dreich Pilsner', False),
+    (0xa8b4c17a, 'Lavazas Beer', False),
+    (0x1b00d542, 'Logger Beer', False),
+    (0x367de062, 'Patriot Beer', False),
+    (0x644970a6, 'Pindayho Beer', False),
+    (0xf6267653, 'Pißwasser Pilsner', False),
+    (0x6ce9804c, 'Pißwasser Can', False),
+    (0x559c7b9f, 'Protein Shake', True),
+    (0xeb2f2d22, 'Coffee', True),
+    (0xf1141769, 'Sprunk Fuel Soda', False),
+    (0x24e8ffc5, 'Blitz Berry Smoothie', True),
+    (0xb6332257, 'Blitz Green Smoothie', True),
+    (0x74d97430, 'eCola Soda', False),
+    (0x3f9c09b6, 'Sprunk Soda', False),
+    (0x40e3c482, 'CBD Soda', True),
+    (0x69bc5388, 'Rainé Water', False),
+    (0x2e232a99, 'Red: Crimson Harlot Wine', True),
+    (0x016f1802, 'Candybox Milk Chocolate', False),
+    (0x306775f6, 'Meteorite Bar', False),
+    (0x8c89f165, 'Angel-Os Cereal', False),
+    (0x36e74621, 'Muesli', True),
+    (0x590ff684, 'Bocadillos Chips', False),
+    (0xc2af49a0, "Flaming O's Chili Chips", False),
+    (0xe4679774, 'Quads Chips', False),
+    (0x2beda44a, 'Fuel Tank Protein Bar', True),
+    (0xfb46c2fd, 'Throb Protein Bar', True),
+    (0xf7680b7a, 'Apple', False),
+    (0x5cfd3336, 'Mac and Cheese', True),
+    (0xb34b51f9, 'Sandwich', False),
+)
+PANTRY_HASHES = frozenset(h for h, _, _ in PANTRY_ITEMS)
+PANTRY_LABEL = {h: lbl for h, lbl, _ in PANTRY_ITEMS}
 
 # (key, hash, pouch max) using official GTA VI in-game names and catalog_sp pouch limits
 CONSUMABLES = (
@@ -241,6 +280,105 @@ def _entry(st, key, h, most, exp=False):
     return out
 
 
+def _pantry_state(inv, who):
+    """Read one character's safehouse pantry container and rows at slotid_safehouse_storage."""
+    view = guns._view(inv, who)
+    qty = guns._column(inv[money.K_MAIN][Q], False)
+    sh_rows = [r for r in view['rows'] if r['list'] == 1 and r['item'] == PANTRY_PARENT_ITEM]
+    if len(sh_rows) != 1:
+        return {'available': False, 'parentGuid': None, 'rows': {}, 'stocked': 0, 'full': 0, 'total': len(PANTRY_ITEMS), 'items': []}
+    parent_guid = sh_rows[0]['guid']
+    rows = {}
+    for r in view['rows']:
+        if r['list'] == 1 and r['slot'] == PANTRY_SLOT and r['parent_guid'] == parent_guid and r['item'] in PANTRY_HASHES:
+            rows[r['item']] = {'pos': r['pos'], 'guid': r['guid'], 'qty': qty[r['pos']]}
+    out_items = []
+    stocked = full = 0
+    for h, lbl, rare in PANTRY_ITEMS:
+        q = rows[h]['qty'] if h in rows else 0
+        if q > 0:
+            stocked += 1
+        if q >= PANTRY_MAX:
+            full += 1
+        out_items.append({'id': fl.hexid(h), 'label': lbl, 'qty': q, 'max': PANTRY_MAX, 'rare': rare})
+    return {'available': True, 'parentGuid': parent_guid, 'rows': rows, 'stocked': stocked, 'full': full,
+            'total': len(PANTRY_ITEMS), 'allFull': full == len(PANTRY_ITEMS), 'items': out_items, 'view': view}
+
+
+def _apply_pantry(b, pantry_choice):
+    """Max-stock Lucia and/or Jason's safehouse pantry (all 30 food/drink items to qty 3).
+    pantry_choice: {'lucia': True, 'jason': True}."""
+    if not pantry_choice:
+        return b, []
+    if not isinstance(pantry_choice, dict) or set(pantry_choice) - set(NTH):
+        raise fl.FeatureError('bad_request')
+    targets = [who for who in ('lucia', 'jason') if pantry_choice.get(who) is True]
+    if any(pantry_choice.get(w) not in (None, False, True) for w in pantry_choice):
+        raise fl.FeatureError('bad_request')
+    if not targets:
+        return b, []
+    s = fl.Save(b)
+    t = s.text(SEC)
+    top, invs = guns._inventories(t)
+    plans = {}
+    for who in targets:
+        ps = _pantry_state(invs[NTH[who]], who)
+        if not ps['available']:
+            continue
+        change_, add_ = {}, []
+        for h, _, _ in PANTRY_ITEMS:
+            if h in ps['rows']:
+                cur = ps['rows'][h]['qty']
+                if cur < PANTRY_MAX:
+                    change_[ps['rows'][h]['pos']] = (cur, PANTRY_MAX)
+            else:
+                add_.append(h)
+        if change_ or add_:
+            if len(ps['view']['items']) + len(add_) > ITEM_MAX:
+                raise fl.FeatureError('item_limit')
+            plans[who] = (ps, change_, add_)
+    if not plans:
+        return b, []
+
+    # 1. Raise existing pantry rows to qty 3 in place
+    t1 = t
+    for who, (_, change_, _) in plans.items():
+        if change_:
+            t1 = _set_quantities(t1, NTH[who], change_)
+    _, invs1 = guns._inventories(t1)
+
+    # 2. Append missing pantry rows under safehouse parent GUID at slotid_safehouse_storage
+    laid, t2 = {}, t1
+    next_guid = _guids(invs1)
+    for who in sorted(plans, key=lambda w: NTH[w]):
+        ps, _, add_ = plans[who]
+        if add_:
+            class _PantryRows:
+                def __init__(self, pguid, hs):
+                    self.rows = [{'list': 1, 'item': h, 'slot': PANTRY_SLOT, 'parent': ('old', pguid),
+                                  'qty': PANTRY_MAX, 'eq': False, 'extra': {}} for h in hs]
+            laid[who] = items._layout(_PantryRows(ps['parentGuid'], add_), invs1[NTH[who]], next_guid)
+    for who in sorted(laid, key=lambda w: -NTH[w]):
+        values, new_parents, new_items, _ = laid[who]
+        t2 = items._edit(t2, NTH[who], invs1[NTH[who]], values, new_parents, new_items, [])
+
+    # 3. Verify readback
+    _, invs2 = guns._inventories(t2)
+    log = []
+    for who, (ps, change_, add_) in plans.items():
+        if who in laid:
+            values, new_parents, new_items, _ = laid[who]
+            items._verify(invs1[NTH[who]], invs2[NTH[who]], who, values, new_parents, new_items, [], None)
+        after = _pantry_state(invs2[NTH[who]], who)
+        if not after['allFull']:
+            raise fl.FeatureError('verify_failed')
+        log.append({'what': 'consumables', 'step': 'pantry', 'label': 'Safehouse Pantry max-stock (%s)' % NAME[who],
+                    'from': '%d/%d stocked' % (ps['stocked'], ps['total']), 'to': '%d/%d at qty 3' % (after['full'], after['total']),
+                    'character': who, 'added': len(add_), 'raised': len(change_)})
+    s.set_text(SEC, t2)
+    return s.build(), log
+
+
 def read(b):
     """Each character's consumables for the page (GET /api/slot's 'consumables'): how many it carries ('value', 0 without
     a row), the pouch limit ('max'), what Max does ('state': 'add', 'raise', 'full', 'over'), and experimental items."""
@@ -250,6 +388,7 @@ def read(b):
     except (fl.FeatureError, ValueError, KeyError, TypeError):
         invs = None
     chars = []
+    pantry = {}
     for who, name, nth in CHARACTERS:
         c = {'key': who, 'name': name, 'problem': None, 'items': None, 'itemsFree': None,
              'consumables': [], 'tools': [], 'experimental': []}
@@ -257,8 +396,11 @@ def read(b):
             if invs is None:
                 raise fl.FeatureError('consumables_layout')
             st = _State(invs[nth], who)
+            ps = _pantry_state(invs[nth], who)
+            pantry[who] = {k: v for k, v in ps.items() if k not in ('rows', 'view', 'parentGuid')}
         except fl.FeatureError as e:
             c['problem'] = str(e)
+            pantry[who] = {'available': False, 'stocked': 0, 'full': 0, 'total': len(PANTRY_ITEMS), 'allFull': False, 'items': []}
             chars.append(c)
             continue
         c['items'] = len(st.view['items'])
@@ -270,7 +412,7 @@ def read(b):
         for key, h, most in EXPERIMENTAL:
             c['experimental'].append(_entry(st, key, h, most, exp=True))
         chars.append(c)
-    return {'feature': FEATURE, 'characters': chars, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX, 'risk': 'experimental'}
+    return {'feature': FEATURE, 'characters': chars, 'pantry': pantry, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX, 'risk': 'experimental'}
 
 
 # ---------------------------------------------------------------- apply
@@ -362,11 +504,19 @@ def _only_quantities(old_inv, new_inv, changes):
 
 
 def apply(b, choice):
-    """choice: {'lucia': 'all' | [hex_ids] | {hex_id: 0..max}, 'jason': ...} -> (new bytes, log)."""
-    want = _choice(choice)
+    """choice: {'lucia': 'all' | [hex_ids] | {hex_id: 0..max}, 'jason': ..., 'pantry': {'lucia': True, 'jason': True}} -> (new bytes, log)."""
+    if not isinstance(choice, dict):
+        raise fl.FeatureError('bad_request')
+    pantry_choice = choice.get('pantry')
+    pocket_choice = {k: v for k, v in choice.items() if k != 'pantry'}
+    want = _choice(pocket_choice) if pocket_choice else {}
+    out_b, total_log = b, []
+    if pantry_choice:
+        out_b, plog = _apply_pantry(out_b, pantry_choice)
+        total_log.extend(plog)
     if not any(want.values()):
-        return b, []
-    s = fl.Save(b)
+        return out_b, total_log
+    s = fl.Save(out_b)
     t = s.text(SEC)
     top, invs = guns._inventories(t)
     plans = {}
@@ -501,4 +651,4 @@ def apply(b, choice):
                             'to': after_q, 'character': who, 'item': fl.hexid(h), 'added': h in add_set,
                             'removed': h in drop_set, 'items': [n_before, n_after]})
     s.set_text(SEC, t2)
-    return s.build(), log
+    return s.build(), total_log + log

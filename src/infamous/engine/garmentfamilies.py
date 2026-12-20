@@ -7794,7 +7794,8 @@ for _k, _f in _fams.items():
         FAMILIES[_k][6].extend(h for h in _f[6] if h not in FAMILIES[_k][6])
     else:
         FAMILIES[_k] = _f
-VARIANTS.update(_vars)
+for _vid, _v in _vars.items():
+    VARIANTS.setdefault(_vid, _v)
 
 
 def family(h):

@@ -834,7 +834,7 @@
     garage: {}, ga: {q: '', cls: '', seen: false, view: 'grid', limit: 60, exp: null, target: null, replaceFor: null, moveFor: '', open: {},
                      sub: 'mine', mineQ: '', garageKey: '', looseFilter: '', propFilter: 'all',
                      pol: {group: '', sel: null, want: false, tier: null, lights: false, cfg: {}, paint: {}, garage: '', spot: '', owner: ''},
-                     ge: {sel: '', want: false, tier: null, cfg: {}, paint: {}, paintSec: {}, paintTert: {}, look: {}, tint: {}, wt: {},
+                     ge: {sel: '', want: false, tier: null, cfg: {}, paint: {}, paintSec: {}, paintTert: {}, look: {}, tint: {}, underglow: {}, wt: {},
                           rail: 'more', slot: '', paintMode: 'primary', paintQ: '', lightMode: 'studio'}},
     find: {q: '', varies: true, named: false, game: false, limit: 150}, lastJob: '', localError: null,
     restarting: null, updAuto: null, signinFor: null, lastSignin: null, copyOpen: false, copyBusy: false, copyTo: {}, sideFrom: null, stall: null,
@@ -2216,10 +2216,11 @@
       // Data Transfer first; then the file as a jailbroken PS5 keeps it, for Garlic Manager (target ps5-container). The
       // decrypted file of Export the file is not what the game reads there, so the page says so.
       const image = slot === 'SARC0015' ? 'sdimg_sce_sdmemory' : 'sdimg_SAVEDATA' + slot, inner = slot === 'SARC0015' ? 'memory.dat' : slot;
+      const hasSourceZip = !!(S.state?.platform?.sourceZipName);
       return `${otherPlatform(src) ? `<p class="plat-risk">${riskTag('caution')}<span>An Xbox Autosave has been loaded on a jailbroken PS5 through Garlic Manager. Sending one with Data Transfer hasn’t been tested yet.</span></p>${journey('pick', src)}`
           : '<p class="detail">Send your edited save straight to your PS5 (any unsaved edits are saved first), or export the file.</p>'}
         <div class="row"><button class="btn primary" type="button" data-act="local-return">${ic('send', 1)}Send to PS5</button>
-          <button class="btn" type="button" data-act="local-export">${ic('download')}Export the file</button></div>
+          <button class="btn" type="button" data-act="local-export">${ic('download')}${hasSourceZip ? 'Export the zip' : 'Export the file'}</button></div>
         <details class="other-save" data-keep="ps5Garlic" ${S.keep.ps5Garlic ? 'open' : ''}><summary>${ic('chevron-down')}Jailbroken PS5 with Garlic Manager</summary>
           <p class="detail">This download is the save file as the PS5 keeps it. Export the file gives a decrypted file, which the game doesn’t load when you put it in with Garlic Manager.</p>
           ${slotPick}<ol class="how plat-steps"><li><strong>Close GTA VI, and keep a copy of the PS5 save you’re replacing.</strong></li>
@@ -2355,9 +2356,16 @@
     pendingReturnAfterSave = false;
     pickSay(null);
     try {
-      const response = await fetch('/api/local-file?' + new URLSearchParams({selectionId: st.selectionId}), {cache: 'no-store'});
+      const qs = new URLSearchParams({selectionId: st.selectionId});
+      if (action === 'local-export') qs.set('package', 'zip');
+      const response = await fetch('/api/local-file?' + qs, {cache: 'no-store'});
       if (!response.ok) { let code; try { code = (await response.json()).error; } catch { /* no body */ } throw Object.assign(new Error(code), {code: code || 'request_failed'}); }
-      const file = new File([await response.blob()], current.inner, {type: 'application/octet-stream'});
+      const cd = response.headers.get('Content-Disposition') || '';
+      const cdMatch = cd.match(/filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i);
+      const cdName = cdMatch ? decodeURIComponent(cdMatch[1] || cdMatch[2]) : '';
+      const dlName = (action === 'local-export' && (response.headers.get('X-Download-Filename') || cdName)) || current.inner;
+      const dlType = dlName.toLowerCase().endsWith('.zip') ? 'application/zip' : 'application/octet-stream';
+      const file = new File([await response.blob()], dlName, {type: dlType});
       if (action === 'local-export') {
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file); link.download = file.name; link.click();
@@ -3192,6 +3200,7 @@
             <button type="button" class="btn small" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Apply edits and download a copy of this save file">${ic('download')}Save &amp; Download</button>
             <button type="button" class="btn small quiet" data-act="recent-open" title="Browse your recently saved files">${ic('time')}Recent Saves</button>
             <button type="button" class="btn small quiet" data-act="inf-compare-open" title="Compare two saves side-by-side">${ic('search')}Compare Saves</button>
+            ${st.localEdit ? `<button type="button" class="btn small quiet" data-act="local-close" ${running() ? 'disabled' : ''} title="Close this save file and return to open another">${ic('x')}Close file</button>` : ''}
           </div>` : ''}
         </div>
         <div class="vc-hero-title">
@@ -3445,11 +3454,11 @@
     ov.innerHTML = `
       <div id="inf-npc-fs-bar" style="display:flex;align-items:center;gap:12px;padding:8px 14px;background:linear-gradient(180deg,#1b0a0d,#0b0607);border-bottom:1px solid #5a1e24;color:#f7ece8;font:600 13px/1.3 system-ui,sans-serif;">
         <button type="button" id="inf-npc-fs-back" style="background:#261014;border:1px solid #ff4522;color:#ffd7c4;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600;">&#8592; Back to Edit your save</button>
-        <span style="letter-spacing:.03em;color:#ffb84d;">Infamous's Custom NPC Builder</span>
+        <span style="letter-spacing:.03em;color:#ffb84d;">Infamous's NPC Builder</span>
         <span id="inf-npc-fs-status" style="color:#b8948e;font-weight:400;margin-left:auto;">Starting local viewer…</span>
       </div>
       <div id="inf-npc-fs-body" style="flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;color:#f7ece8;padding:24px;">
-        <p style="font:500 14px/1.5 system-ui,sans-serif;color:#d6b8b2;">Starting your local Infamous's Custom NPC Builder (first start loads the 3D clothing catalog — usually 15–45 seconds)…</p>
+        <p style="font:500 14px/1.5 system-ui,sans-serif;color:#d6b8b2;">Starting your local Infamous's NPC Builder (first start loads the 3D clothing catalog — usually 15–45 seconds)…</p>
       </div>`;
     document.body.appendChild(ov);
     document.body.style.overflow = 'hidden';
@@ -3482,7 +3491,7 @@
         body.style.padding = '0';
         const ifr = document.createElement('iframe');
         ifr.src = '/npcbuilder/?slot=' + encodeURIComponent(slotFile || '');
-        ifr.title = "Infamous's Custom NPC Builder";
+        ifr.title = "Infamous's NPC Builder";
         ifr.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#080506;';
         body.innerHTML = '';
         body.appendChild(ifr);
@@ -3493,7 +3502,7 @@
       const body = document.getElementById('inf-npc-fs-body');
       if (body) {
         body.innerHTML = `<div style="max-width:560px;background:#160b0d;border:1px solid #5a1e24;border-radius:12px;padding:22px;text-align:left;">
-          <h3 style="margin:0 0 8px;color:#ff8a4c;font-size:16px;">Could Not Start Infamous's Custom NPC Builder</h3>
+          <h3 style="margin:0 0 8px;color:#ff8a4c;font-size:16px;">Could Not Start Infamous's NPC Builder</h3>
           <p style="margin:0 0 12px;color:#e7d4cf;line-height:1.5;word-break:break-word;">${esc(err && err.message || String(err))}</p>
           <p style="margin:0;color:#b8948e;font-size:12px;">Check that your <strong>Custom NPC Builder</strong> folder contains <code>Custom-Build/server.py</code>, <code>runtime/python/python.exe</code>, and <code>gta6-extract/sixng_out/clothes2</code> (or pick it under <strong>Settings → Unlock Infamous Features</strong>), then click this card again.</p>
         </div>`;
@@ -3531,6 +3540,7 @@
           <span class="vc-en-acts" data-no-i18n>
             <button type="button" class="btn small vc-btn-save-copy" data-act="vc-save-copy" ${running() ? 'disabled' : ''} title="Save a dated copy to Recent Saves and Downloads so you can resume editing later">${ic('save')}<span>Save file</span></button>
             <button type="button" class="btn small quiet" data-act="vc-save-download" ${running() ? 'disabled' : ''} title="Save edits and download the save file">${ic('download')}<span>Download</span></button>
+            ${S.state?.localEdit ? `<button type="button" class="btn small quiet" data-act="local-close" ${running() ? 'disabled' : ''} title="Close this save file and return to open another">${ic('x')}<span>Close file</span></button>` : ''}
             <button type="button" class="btn small quiet vc-en-find" data-act="find-open" title="Quick search across every feature (/)">${ic('search')}<span>Find</span><kbd>/</kbd></button>
           </span></div>
         <div class="sections vc-nav-pills" role="tablist" aria-label="What to edit">${SECTIONS.filter(([id]) => id !== 'overview').map(([id, name, icon]) => `
@@ -3902,7 +3912,8 @@
   const legendaryCount = g => ['lucia', 'jason'].reduce((n, w) => n + (Array.isArray(g?.legendary?.[w]) ? g.legendary[w].length : 0), 0);
   const gunCount = g => ['lucia', 'jason'].reduce((n, w) => n + gunPicksOf(g, w).length, 0) + gunRemoveCount(g) + armoryCount(g) + legendaryCount(g)
     + (Array.isArray(g?.standout) ? g.standout.length : 0) + (Array.isArray(g?.loadout) ? g.loadout.length : 0)
-    + (Array.isArray(g?.weaponMods) ? g.weaponMods.length : 0);
+    + (Array.isArray(g?.weaponMods) ? g.weaponMods.length : 0)
+    + (Array.isArray(g?.damageModes) ? g.damageModes.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
                          + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
@@ -4667,15 +4678,18 @@
           ${wmPool.length > wmShown.length ? `<p class="note" style="margin-top:6px">Showing ${wmShown.length} of ${wmPool.length} matching parts — type in the search box to narrow it down.</p>` : ''}
         </div>` : '';
 
+      const varLeft = Number(ch.finishes?.variants || 0);
+      const modLeft = Number(ch.finishes?.mods || 0);
+      const discLeft = Number(G.discover?.missing || 0);
       mainHtml += `${wmBox}
 
         <div class="inf-mg-box">
           <h4>4. Quick Armory &amp; Ammo Actions</h4>
           <div class="inf-mg-pills" style="margin-top:8px">
             ${(d.ammo || []).length ? `<button type="button" class="btn small primary" data-act="mg3-ammo-all" ${ammoLeft ? '' : 'disabled'}>${ic('ammo')}<span>${ammoLeft ? 'Refill All Ammo' : 'All Ammo Full ✓'}</span></button>` : ''}
-            <button type="button" class="btn small${picks.variants?.[who] === 'all' ? ' primary' : ''}" data-act="we-all-var" data-who="${who}">${picks.variants?.[who] === 'all' ? `All ${ch.name} Finishes Staged ✓` : `Unlock All Finishes (${ch.name})`}</button>
-            <button type="button" class="btn small${picks.mods?.[who] === 'all' ? ' primary' : ''}" data-act="we-all-mod" data-who="${who}">${picks.mods?.[who] === 'all' ? `All ${ch.name} Attachments Staged ✓` : `Unlock All Attachments (${ch.name})`}</button>
-            <button type="button" class="btn small${picks.discover ? ' primary' : ''}" data-act="we-discover">${picks.discover ? 'Discover All Weapons Staged ✓' : 'Discover All in Compendium'}</button>
+            <button type="button" class="btn small${varLeft && picks.variants?.[who] === 'all' ? ' primary' : ''}" data-act="we-all-var" data-who="${who}" ${varLeft ? '' : 'disabled'}>${!varLeft ? `All ${ch.name} Finishes Unlocked ✓` : picks.variants?.[who] === 'all' ? `All ${ch.name} Finishes Staged ✓` : `Unlock All Finishes (${ch.name} · ${varLeft})`}</button>
+            <button type="button" class="btn small${modLeft && picks.mods?.[who] === 'all' ? ' primary' : ''}" data-act="we-all-mod" data-who="${who}" ${modLeft ? '' : 'disabled'}>${!modLeft ? `All ${ch.name} Attachments Unlocked ✓` : picks.mods?.[who] === 'all' ? `All ${ch.name} Attachments Staged ✓` : `Unlock All Attachments (${ch.name} · ${modLeft})`}</button>
+            <button type="button" class="btn small${discLeft && picks.discover ? ' primary' : ''}" data-act="we-discover" ${discLeft ? '' : 'disabled'}>${!discLeft ? 'Compendium Full ✓' : picks.discover ? 'Discover All Weapons Staged ✓' : `Discover All in Compendium (${discLeft})`}</button>
           </div>
         </div>`;
     }
@@ -4758,7 +4772,59 @@
         <div class="vc-arm-card-h"><div><h3>Missing ammo types</h3><p class="vc-arm-sub">Add ammo types Lucia or Jason don’t have yet (including Grenade Launcher, RPG, Flare Gun, Coil Shocker &amp; Speargun).</p></div></div>
         ${missingAmmoSection(s, d)}
       </section>
+      ${damageModesSection(s, d)}
     </div>`;
+  }
+
+  function damageModesSection(s, d) {
+    const dm = d.guns?.damageModes;
+    if (!dm || !Array.isArray(dm.catalog) || !dm.catalog.length) return '';
+    const staged = Array.isArray(draftOf(s.file).guns?.damageModes) ? draftOf(s.file).guns.damageModes : [];
+    const stagedMap = new Map(staged.map(x => [`${x.owner}:${x.guid}`, x.mode]));
+    const renderChar = (who, label) => {
+      const list = dm.characters?.[who] || [];
+      if (!list.length) return '';
+      const rows = list.map(w => {
+        const key = `${who}:${w.guid}`;
+        const hasEdit = stagedMap.has(key);
+        const eff = hasEdit ? stagedMap.get(key) : w.current;
+        const opts = dm.catalog.map(c => {
+          const isCur = c.value === w.current;
+          return `<option value="${c.value}" ${eff === c.value ? 'selected' : ''}>${esc(c.label)}${isCur ? ' — Equipped ✓' : ''}</option>`;
+        }).join('');
+        return `<li class="${hasEdit ? 'on' : ''}">
+          <span class="nm" data-no-i18n>${esc(w.label)}<span class="vc-cons-hint">${esc(w.currentLabel)}</span></span>
+          <span class="vc-cons-ctl">
+            <select class="vc-cons-sel" data-dmg-mode data-who="${who}" data-guid="${esc(w.guid)}" aria-label="${esc(`${w.label} DamageMode`)}">${opts}</select>
+            ${hasEdit ? `<button type="button" class="btn small quiet" data-act="dmg-undo" data-who="${who}" data-guid="${esc(w.guid)}">Undo</button>` : '<span class="cons-done">Equipped ✓</span>'}
+          </span>
+        </li>`;
+      }).join('');
+      return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${who}">
+        <div class="vc-armory-who-h"><div class="vc-armory-who-l"><h3>${person(who, label)}</h3><span class="vc-armory-pill">${nf.format(list.length)} weapons</span></div></div>
+        <ul class="cons">${rows}</ul></section>`;
+    };
+    const body = renderChar('lucia', 'Lucia') + renderChar('jason', 'Jason');
+    if (!body) return '';
+    return `<section class="vc-arm-card vc-arm-dmgmodes" id="damage-modes-lab" style="margin-top:18px">
+      <div class="vc-arm-card-h"><div><h3>Special Ammo / DamageModes Lab ${riskTag('experimental')}</h3>
+        <p class="vc-arm-sub">Assign any of 25 verified game-written DamageModes (<code>$0x4b22373a</code>) per owned weapon — including Incendiary/Molotov, Frag, Sticky Bomb &amp; Flashbang modes. Experimental: test on a backup slot first.</p></div></div>
+      <div class="mg3-cons-list vc-cons-grid">${body}</div>
+    </section>`;
+  }
+  function onDamageModePick(el) {
+    const s = slotOf(S.slot);
+    if (!s) return;
+    const dm = S.detail[s.file]?.guns?.damageModes;
+    const who = el.dataset.who, guid = el.dataset.guid, val = Number(el.value);
+    const w = (dm?.characters?.[who] || []).find(x => x.guid === guid);
+    if (!w || !Number.isInteger(val)) return;
+    const d = draftOf(s.file);
+    d.guns ||= {};
+    const list = (Array.isArray(d.guns.damageModes) ? d.guns.damageModes : []).filter(x => !(x.owner === who && x.guid === guid));
+    if (val !== w.current) list.push({owner: who, guid, mode: val});
+    if (list.length) d.guns.damageModes = list; else delete d.guns.damageModes;
+    S.mainKey = ''; renderMain(); renderPending(); renderCounts();
   }
 
   function armoryHexCard() {
@@ -5085,7 +5151,36 @@
           <div class="vc-arm-card-acts"><button class="btn small primary" data-act="cons-tools-all" ${toolsLeft ? '' : 'disabled'}>${ic('key')}Unlock all tools</button></div></div>
           <div class="mg3-cons-list vc-cons-grid" style="margin-bottom:26px">${toolsRows}</div>`
       : '';
-    return `<div class="group consumables mg3 mg3-cons" id="consumables">${toolsBlock}${banner}<div class="mg3-cons-list vc-cons-grid">${rows}</div></div>`;
+    const pantryData = C.pantry || {};
+    const pantryDraft = picks.pantry || {};
+    const pantryCards = C.characters.map(c => {
+      const ps = pantryData[c.key];
+      if (!ps) return '';
+      const queued = !!pantryDraft[c.key];
+      const statusTxt = !ps.available ? 'No safehouse storage yet'
+        : ps.allFull ? `Already stocked ✓ (${ps.full}/${ps.total} at qty 3)`
+        : `${ps.stocked}/${ps.total} stocked · ${ps.full}/${ps.total} at qty 3`;
+      const ctl = !ps.available
+        ? '<button type="button" class="btn small" disabled>Unavailable in save</button>'
+        : ps.allFull
+          ? '<button type="button" class="btn small" disabled>Already stocked ✓</button>'
+          : queued
+            ? `<span class="cons-done">Queued (30 items → qty 3)</span><button type="button" class="btn small quiet" data-act="cons-pantry-undo" data-who="${c.key}">Undo</button>`
+            : `<button type="button" class="btn small primary" data-act="cons-pantry-max" data-who="${c.key}">Max-stock all 30 items (qty 3)</button>`;
+      const rareCount = (ps.items || []).filter(x => x.rare).length;
+      return `<section class="mg3-who consfield vc-cons-card vc-cons-card--${c.key}">
+        <div class="vc-armory-who-h">
+          <div class="vc-armory-who-l"><h3>${person(c.key, c.name)}</h3><span class="vc-armory-pill${ps.allFull ? ' is-ok' : ''}">${esc(statusTxt)}</span></div>
+          <div class="vc-arm-card-acts">${ctl}</div>
+        </div>
+        <p class="note" style="margin:6px 0 0">Stocks all ${nf.format(ps.total)} verified food &amp; drink items (${nf.format(rareCount)} rare, including Protein Shake, Coffee, Smoothies, CBD Soda, Crimson Harlot Wine &amp; Mac and Cheese) into <code>slotid_safehouse_storage</code> at qty 3.</p>
+      </section>`;
+    }).filter(Boolean).join('');
+    const pantryBlock = pantryCards
+      ? `<div class="vc-arm-card-h vc-cons-subhead" id="safehouse-pantry" style="margin-top:26px;margin-bottom:14px"><div><h3>Safehouse Pantry Max-Stock ${riskTag('experimental')}</h3><p class="vc-arm-sub">Fill Lucia or Jason’s safehouse pantry with all 30 verified food &amp; drink items at max quantity (3 each). Experimental: test on a backup slot first.</p></div></div>
+         <div class="mg3-cons-list vc-cons-grid">${pantryCards}</div>`
+      : '';
+    return `<div class="group consumables mg3 mg3-cons" id="consumables">${toolsBlock}${banner}<div class="mg3-cons-list vc-cons-grid">${rows}</div>${pantryBlock}</div>`;
   }
   function onConsQty(el) {
     const s = slotOf(S.slot), d = draftOf(s.file), C = S.detail[s.file]?.consumables;
@@ -5128,6 +5223,13 @@
           if (x.state === 'raise' || x.id in cur || (x.state === 'add' && room-- > 0)) cur[x.id] = x.max;
         }
         if (Object.keys(cur).length) d.consumables[c.key] = cur; else delete d.consumables[c.key];
+      }
+    } else if (a === 'cons-pantry-max' || a === 'cons-pantry-undo') {
+      const who = b.dataset.who;
+      if (who === 'lucia' || who === 'jason') {
+        const p = Object.assign({}, d.consumables.pantry || {});
+        if (a === 'cons-pantry-max') p[who] = true; else delete p[who];
+        if (Object.keys(p).length) d.consumables.pantry = p; else delete d.consumables.pantry;
       }
     } else if (a === 'cons-none') d.consumables = {};
     else {
@@ -6438,8 +6540,9 @@
     if (b?.classList?.contains('w3e-picker-body')) W3E.top = {list: b.closest('.w3e-picker')?.dataset.list || '', y: b.scrollTop};
   }, {capture: true, passive: true});
   // the picker's categories, plain words with an icon each
-  const W3E_TOP = [['tops', 'Tops', 'shirt'], ['bottoms', 'Bottoms', 'pants'], ['shoes', 'Shoes', 'shoe'], ['hats', 'Hats & masks', 'hat'],
-    ['glasses', 'Glasses', 'glasses'], ['jewellery', 'Jewellery', 'gem'], ['under', 'Underwear & swim', 'heart'], ['full', 'Full outfits', 'hanger'], ['other', 'Other', 'bag'],
+  const W3E_TOP = [['tops', 'Tops', 'shirt'], ['bottoms', 'Bottoms', 'pants'], ['shoes', 'Shoes', 'shoe'], ['hats', 'Hats', 'hat'],
+    ['masks', 'Masks', 'mask'], ['gloves', 'Gloves', 'glove'], ['glasses', 'Glasses', 'glasses'], ['gear', 'Armour & gear', 'armour'],
+    ['jewellery', 'Jewellery', 'gem'], ['under', 'Underwear & swim', 'heart'], ['full', 'Full outfits', 'hanger'], ['other', 'Other', 'bag'],
     ['npc', 'Worn by other characters', 'user']];   // 1.52.0: as under Clothing & style; a garment's own category keeps it too (w3eIn)
   // the subcategories: a garment's type word first (socks are shoes, a holster is other), then its body slot
   const W3E_SUBS = {
@@ -6473,7 +6576,13 @@
   // {top: the picker's category, sub: its subcategory}
   function w3eCatOf(who, id) {
     const e = WDX?.byId?.get(id), t = tryOnOf(id);
-    if (t) return {top: t.cat || 'full', sub: t.sub || 'more', type: 'costume', npc: true};
+    if (t) {
+      const top = t.sub === 'masks' ? 'masks'
+        : t.sub === 'gloves' ? 'gloves'
+        : ['bags', 'armour', 'belts', 'holsters', 'badges'].includes(t.sub) ? 'gear'
+        : (t.cat || 'full');
+      return {top, sub: t.sub || 'more', type: 'costume', npc: true};
+    }
     return {...w3eCatOf1(who, id), npc: !!(e?.wb || e?.wm)};
   }
   function w3eCatOf1(who, id) {
@@ -6481,17 +6590,20 @@
     // a model on the generic accessory slot (most of those added for the catalogue: glasses, specs, balaclavas, rings,
     // corsets) goes by the catalogue's own category, as one without a model does
     const g = g0 && !(g0.slot === 'accessory' && W3E_WD_CAT[e?.cat] && e.cat !== 'other') ? g0 : null;
+    if (e?.s === 'f5da1b9e' || g?.slot === 'gloves' || /glove/.test(t)) return {top: 'gloves', sub: 'gloves', type: t};
+    if (g?.slot === 'mask' || /mask|balaclava|gaiter|bandana/.test(t)) return {top: 'masks', sub: 'masks', type: t};
     let cat = W3E_EQUIP.test(t) ? 'equip' : /sock/.test(t) ? 'feet' : g ? W3E_SLOT_CAT[g.slot] || 'other' : W3E_WD_CAT[e?.cat] || 'other';
     if (cat === 'acc' && /belt/.test(t)) cat = 'equip';
     if (cat === 'under') return {top: 'under', sub: /bra|bikini/.test(t) ? 'bras' : /swim/.test(t) ? 'swim' : 'under', type: t};
-    if (!g && e?.cat === 'hats') return {top: 'hats', sub: /mask|balaclava|gaiter/.test(t) ? 'masks' : 'hats', type: t};
+    if (!g && e?.cat === 'hats') return /mask|balaclava|gaiter|bandana/.test(t) ? {top: 'masks', sub: 'masks', type: t} : {top: 'hats', sub: 'hats', type: t};
     if (!g && e?.cat === 'glasses') return {top: 'glasses', sub: 'glasses', type: t};
     if (e?.cat === 'piercings') return {top: 'jewellery', sub: 'ears', type: t};
     if (!g && e?.cat === 'jewellery') return {top: 'jewellery', sub: (W3E_SUBS.acc.find(x => x[2].test(t)) || ['wrist'])[0], type: t};
     const sub = (W3E_SUBS[cat] || []).find(x => x[2].test(t))?.[0] || 'more';
     const top = cat === 'tops' ? (['bras', 'swim', 'corsets'].includes(sub) ? 'under' : 'tops')
       : cat === 'bottoms' ? (sub === 'under' ? 'under' : 'bottoms') : cat === 'feet' ? 'shoes' : cat === 'full' ? 'full'
-      : cat === 'acc' ? (['hats', 'masks'].includes(sub) ? 'hats' : sub === 'glasses' ? 'glasses' : ['neck', 'ears', 'wrist'].includes(sub) ? 'jewellery' : 'other')
+      : cat === 'equip' ? 'gear'
+      : cat === 'acc' ? (sub === 'masks' ? 'masks' : sub === 'gloves' ? 'gloves' : sub === 'hats' ? 'hats' : sub === 'glasses' ? 'glasses' : sub === 'bags' ? 'gear' : ['neck', 'ears', 'wrist'].includes(sub) ? 'jewellery' : 'other')
       : 'other';
     return {top, sub, type: t};
   }
@@ -10265,17 +10377,31 @@
   const mdEvidence = {ps5: 'Seen on a PS5', game: 'In the game’s own outfits', untested: 'Not tested yet'};
   // the slot the Outfit editor's draft holds this look in, if any
   const mdAt = (file, who, lk) => Object.entries(draftOf(file).outfitEditor?.[who]?.slots || {}).find(([, t]) => t && JSON.stringify(t) === JSON.stringify(lk.target))?.[0] || null;
+  // check if this modded look's exact kits are ALREADY saved (or currently worn) in the save's outfit slots
+  const mdSavedAt = (c, lk) => {
+    const need = (lk.target?.kits || []).map(([id]) => String(id).toLowerCase().replace(/^0x/, ''));
+    if (!need.length) return null;
+    const slots = c?.slots || [];
+    for (let i = 0; i < slots.length; i++) {
+      const sl = slots[i];
+      const have = new Set((sl.kits || []).map(k => String(k.id || k).toLowerCase().replace(/^0x/, '')));
+      if (need.every(id => have.has(id))) return {index: i + 1, worn: !!sl.worn, name: sl.name || `Outfit ${i + 1}`};
+    }
+    return null;
+  };
   // a free slot for a look: listed, not the one worn, empty after every staged change and not taken by a pick's add
   const mdFreeSlot = (file, who) => ofSlotPlan(file, who)?.rows.find(r => !r.occupied && r.listed !== false && !r.worn && !r.by)?.slot || null;
   function mdRow(s, c, lk, room) {
-    const who = c.key, at = mdAt(s.file, who, lk), key = `md:${lk.id}`, isOpen = !!S.wd.ofOpen?.[key];
+    const who = c.key, at = mdAt(s.file, who, lk), saved = mdSavedAt(c, lk), key = `md:${lk.id}`, isOpen = !!S.wd.ofOpen?.[key];
     const names = lk.target.kits.map(([id]) => mdName(who, id));
-    const tag = lk.experimental ? '<span class="wd-tag of-tag-exp">Experimental</span>' : '<span class="wd-tag">Wardrobe pieces</span>';
+    const tag = (saved ? `<span class="wd-tag" style="background:rgba(34,197,94,.18);color:#86efac;border-color:rgba(34,197,94,.4)">${saved.worn ? 'Wearing now ✓' : `In Outfit ${saved.index} ✓`}</span> ` : '')
+      + (lk.experimental ? '<span class="wd-tag of-tag-exp">Experimental</span>' : '<span class="wd-tag">Wardrobe pieces</span>');
     const notes = lk.combos.map(x => `<li><span>${esc(x.note)}</span> <span aria-hidden="true">·</span> <span class="w3e-fine">${esc(mdEvidence[x.evidence] || x.evidence)}</span></li>`);
     if (lk.anime) notes.push(`<li>${esc('No anime mask is in the game’s files, so this look uses the closest mask there is.')}</li>`);
     if (lk.trunkPieces?.length) notes.push(trunkTipLi(lk.trunkPieces));
     const n = at ? (oeChar(s.file, who)?.slots.findIndex(x => x.slot === at) ?? -1) + 1 : 0;
     const ctl = at ? `<span class="of-srow-state is-on">${esc(n ? `In Outfit ${n} (Outfit editor)` : 'Added')}</span><button type="button" class="btn small quiet" data-act="wd-sub" data-sub="editor">Open the Outfit editor</button>`
+      : saved ? `<span class="of-srow-state is-on">${esc(saved.worn ? 'Equipped in save ✓' : `Saved in Outfit ${saved.index} ✓`)}</span>`
       : `<button type="button" class="btn small" data-act="of-mdadd" data-who="${who}" data-id="${esc(lk.id)}" ${room ? '' : 'aria-disabled="true"'} title="${esc(T(room ? 'Goes into a free outfit slot through the Outfit editor.' : 'No free outfit slots: empty or replace one in Your outfit slots.'))}">${ic('plus')}<span>Add to a free slot</span></button>`;
     const drawer = isOpen ? `<div class="of-card-preview">${outfitPreviewHtml({who, title: lk.title, compact: true, art: null, photoKey: '', key3d: `md:${who}:${lk.id}`,
       kits: lk.target.kits.map(([id, state]) => ({id, state, name: null, displayName: mdName(who, id)}))})}</div>` : '';
@@ -10554,8 +10680,11 @@
       if (/^[0-9a-f]{8}$/.test(k) && set) g.mods[k] = {...(g.mods[k] || {}), ...set};
     }
     for (const m of e.partSwaps || []) {          // parts from other cars (garage.py PARTS FROM OTHER CARS); the car they
-      const k = String(m?.key || '').toLowerCase(), set = geModsOk(m?.set);   // came from isn't in the edit
-      if (/^[0-9a-f]{8}$/.test(k) && set) for (const [sl, p] of Object.entries(set)) if (p) (g.swaps[k] ||= {})[sl] = {part: p, from: ''};
+      const k = String(m?.key || '').toLowerCase(), set = geModsOk(m?.set), force = new Set(Array.isArray(m?.force) ? m.force : []);
+      if (/^[0-9a-f]{8}$/.test(k) && set) for (const [sl, p] of Object.entries(set)) {
+        if (p) (g.swaps[k] ||= {})[sl] = {part: p, from: '', ...(force.has(sl) ? {force: true} : {})};
+        else if (force.has(sl)) (g.swaps[k] ||= {})[sl] = {part: null, from: '', force: true, remove: true};
+      }
     }
     for (const sr of e.sirens || []) {
       const k = String(sr?.key || '').toLowerCase(), spec = gaSirenOk(sr);
@@ -10638,8 +10767,12 @@
     const mods = Object.entries(g.mods || {}).filter(([, x]) => x && Object.keys(x).length).map(([key, set]) => ({key, set: {...set}}));
     const finishes = Object.entries(g.finishes || {}).filter(([, f]) => typeof f === 'string' && /^[0-9a-f]{8}$/i.test(f)).map(([key, finish]) => ({key, finish: finish.toLowerCase()}));
     // parts from other cars: a slot the car's mods name too is the mods' (the page keeps one of them)
-    const partSwaps = Object.entries(g.swaps || {}).map(([key, x]) => [key, Object.fromEntries(Object.entries(x || {}).filter(([sl, p]) => p?.part && !(sl in (g.mods?.[key] || {}))).map(([sl, p]) => [sl, p.part]))])
-      .filter(([, set]) => Object.keys(set).length).map(([key, set]) => ({key, set}));
+    const partSwaps = Object.entries(g.swaps || {}).map(([key, x]) => {
+      const set = Object.fromEntries(Object.entries(x || {}).filter(([sl, p]) =>
+        (p?.part || (p?.force && p?.remove)) && !(sl in (g.mods?.[key] || {}))).map(([sl, p]) => [sl, p.remove ? null : p.part]));
+      const force = Object.keys(set).filter(sl => x[sl]?.force);
+      return {key, set, ...(force.length ? {force} : {})};
+    }).filter(({set}) => Object.keys(set).length);
     const sirens = Object.entries(g.sirens || {}).filter(([, x]) => gaSirenOk(x)).map(([key, sp]) => ({key, ...gaSirenOk(sp)}));
     const owners = Object.entries(g.owners || {}).map(([key, owner]) => ({key, owner: owner || null}));
     const specs = Object.entries(g.specs || {}).filter(([, x]) => typeof x === 'boolean').map(([key, police]) => ({key, police}));
@@ -10667,11 +10800,13 @@
       if (m.model) o.model = m.model;
       if (m.syncSpec) o.syncSpec = true;
       if (m.specModel) o.specModel = m.specModel;
-      if (m.armed) o.armed = m.armed;
+      const armedArr = gaArmedList(m.armed);
+      if (armedArr.length) o.armed = armedArr.length === 1 ? armedArr[0] : armedArr;
       if (m.donorKey) o.donorKey = m.donorKey;
       if (m.donorModel) o.donorModel = m.donorModel;
-      if (m.mode === 'replace') o.mode = 'replace';
-      else if (m.donorKey || m.donorModel || m.armed) o.mode = 'stack';
+      if (m.mode === 'exact') o.mode = 'exact';
+      else if (m.mode === 'replace') o.mode = 'replace';
+      else if (m.donorKey || m.donorModel || armedArr.length) o.mode = 'stack';
       if (Array.isArray(m.categories) && m.categories.length && m.categories.length < 9) o.categories = [...m.categories];
       if (Array.isArray(m.addWords) && m.addWords.length) o.addWords = [...m.addWords];
       if (Array.isArray(m.dropWords) && m.dropWords.length) o.dropWords = [...m.dropWords];
@@ -10694,8 +10829,8 @@
   const gaSig = e => e ? JSON.stringify([(e.add || []).map(a => [a.model, a.spot || '', a.record || '', !!a.edition, gaPlateNorm(a.plate), !!a.police, a.variant || '', a.standout || '']).sort(), [...(e.properties?.give || [])].sort(), !!e.experimental,
     (e.plates || []).map(p => [p.key, gaPlateNorm(p.to)]).sort(), (e.upgrades || []).map(u => [u.key, [...(u.add || [])].sort()]).sort(),
     [...(e.remove || [])].sort(), (e.replace || []).map(r => [r.key, r.model, !!r.police, r.variant || '']).sort(), [...(Array.isArray(e.untag) ? e.untag : [])].sort(), !!e.tracker, [...(e.untrack || [])].sort(),
-    (e.mods || []).map(m => [m.key, Object.entries(m.set || {}).sort()]).sort(), (e.finishes || []).map(f => [f.key, f.finish || '']).sort(), (e.partSwaps || []).map(m => [m.key, Object.entries(m.set || {}).sort()]).sort(), (e.sirens || []).map(x => [x.key, x.bar ?? '', x.livery ?? '', x.lights ?? '', !!x.sound]).sort(),
-    (e.merges || []).map(x => [x.key, x.model || '', !!x.syncSpec, x.specModel || '', x.armed || '', x.donorKey || '', x.donorModel || '', x.mode || '', (x.categories || []).join(','), (x.addWords || []).join(','), (x.dropWords || []).join(','), x.plate || '', !!x.copyPlate]).sort(),
+    (e.mods || []).map(m => [m.key, Object.entries(m.set || {}).sort()]).sort(), (e.finishes || []).map(f => [f.key, f.finish || '']).sort(), (e.partSwaps || []).map(m => [m.key, Object.entries(m.set || {}).sort(), [...(m.force || [])].sort()]).sort(), (e.sirens || []).map(x => [x.key, x.bar ?? '', x.livery ?? '', x.lights ?? '', !!x.sound]).sort(),
+    (e.merges || []).map(x => [x.key || x.spot || '', x.model || '', !!x.syncSpec, x.specModel || '', gaArmedList(x.armed).join(','), x.donorKey || '', x.donorModel || '', x.mode || '', (x.categories || []).join(','), (x.addWords || []).join(','), (x.dropWords || []).join(','), x.plate || '', !!x.copyPlate]).sort(),
     [...(e.bring || [])].sort(),
     (e.owners || []).map(x => [x.key, x.owner ?? '']).sort(), (e.moves || []).map(x => [x.key, x.to]),
     (e.shared || []).map(x => [JSON.stringify(x.car || {}), x.spot || '', x.replace || '', x.plate || '', (x.name || []).join(',')]).sort(),
@@ -10918,7 +11053,13 @@
     // parts from other cars the same way; a part the record holds already is no change
     for (const k of Object.keys(g.swaps || {})) {
       const v = (S.garage[file]?.vehicles || []).find(x => x.key === k && x.modEdit);
-      for (const [sl, p] of Object.entries(g.swaps[k] || {})) if (!p?.part || v?.mods?.slots?.[sl]?.part === p.part || !v?.mods?.slots?.[sl]) delete g.swaps[k][sl];
+      for (const [sl, p] of Object.entries(g.swaps[k] || {})) {
+        if (p?.force && p?.remove) {
+          if (!v?.mods?.slots?.[sl]?.part) delete g.swaps[k][sl];
+        } else if (!p?.part || v?.mods?.slots?.[sl]?.part === p.part || (!p?.force && !v?.mods?.slots?.[sl])) {
+          delete g.swaps[k][sl];
+        }
+      }
       if (going.has(k) || !v || !Object.keys(g.swaps[k] || {}).length) delete g.swaps[k];
     }
     // a roof light bar or character only for a car read() still offers it on, and not on a car going out
@@ -11369,7 +11510,116 @@
         <p>A code holds a parked car’s model and configuration, every part (paint, rims, body kit, roof, lights…), its upgrades and mod rows, its plate and its name in the phone app. Never your save’s own identities, trackers or what is in the trunk.</p></div>
       ${ok.length > 1 ? `<div class="row"><button type="button" class="btn small" data-act="vsh-all">${ic('download')}<span>${esc(`Download all ${nf.format(ok.length)} as one file`)}</span></button></div>` : ''}
       ${cars.length && !ok.length ? `<p class="note">${esc(T('None of these cars can be shared yet: only a car parked in a garage spot, with a parts record, can.'))}</p>` : ''}
-      ${cars.length ? `<ul class="vsh-list vsh-mine">${rows}</ul>` : '<p class="note">This save has no vehicles yet.</p>'}</div>`;
+      ${cars.length ? `<ul class="vsh-list vsh-mine">${rows}</ul>` : '<p class="note">This save has no vehicles yet.</p>'}</div>
+      ${gaLeonidaXmlSection(s, plan)}`;
+  }
+  const LXML = { raw: '', parsed: null, err: '', target: '', spot: '', model: '', expKey: '', expName: '', expAuthor: 'InfamousGTA6' };
+  function parseLeonidaXml(raw) {
+    const txt = String(raw || '').trim();
+    if (!txt) return { err: '' };
+    try {
+      const doc = new DOMParser().parseFromString(txt, 'application/xml');
+      if (doc.querySelector('parsererror')) return { err: 'Invalid XML syntax — make sure you pasted or selected a valid Leonida <Vehicle> XML file.' };
+      const veh = doc.querySelector('Vehicle');
+      if (!veh) return { err: 'Missing <Vehicle> root tag.' };
+      const parts = [];
+      const seen = new Set();
+      for (const el of doc.querySelectorAll('Part')) {
+        const h = (el.getAttribute('hash') || '').trim();
+        const m = h.match(/^(?:0x)?([0-9a-f]{8})$/i);
+        if (m) {
+          const norm = '0x' + m[1].toLowerCase();
+          if (!seen.has(norm)) { seen.add(norm); parts.push(norm); }
+        }
+      }
+      if (!parts.length) return { err: 'No valid 32-bit <Part hash="0x..."/> tags found in this XML.' };
+      return {
+        parsed: {
+          name: (veh.getAttribute('name') || 'Imported XML Vehicle').trim(),
+          author: (veh.getAttribute('author') || '').trim(),
+          modelRaw: (veh.getAttribute('model') || '').trim(),
+          parts,
+        },
+        err: '',
+      };
+    } catch (e) {
+      return { err: `Could not parse XML: ${e?.message || e}` };
+    }
+  }
+  function gaLeonidaXmlSection(s, plan) {
+    const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file);
+    const editCars = (G.vehicles || []).filter(v => v.mergeEdit && v.key);
+    const allRecCars = (G.vehicles || []).filter(v => v.key && Array.isArray(v.recordWords) && v.recordWords.length);
+    const freeSpots = (G.spots || []).filter(sp => sp.free && !g.add?.[sp.id]);
+    const freeByProp = new Map();
+    for (const sp of freeSpots) {
+      if (!freeByProp.has(sp.property)) freeByProp.set(sp.property, []);
+      freeByProp.get(sp.property).push(sp);
+    }
+    if (!editCars.some(v => v.key === LXML.target)) LXML.target = editCars[0]?.key || '';
+    if (!freeSpots.some(sp => sp.id === LXML.spot)) LXML.spot = '';
+    if (!allRecCars.some(v => v.key === LXML.expKey)) LXML.expKey = allRecCars[0]?.key || '';
+    const targetOpts = editCars.map(v => {
+      const nm = v.appName || X.byId.get(v.model)?.label || v.label || v.model;
+      const where = v.spotId ? gaSpotWords(s.file, v.spotId) : 'Stored';
+      return `<option value="${esc(v.key)}"${LXML.target === v.key ? ' selected' : ''}>${esc(nm)} (${esc(where)} · ${(v.recordWords || []).length} parts)</option>`;
+    }).join('');
+    const spotOpts = [...freeByProp.entries()].map(([pid, sps]) => {
+      const pLabel = gaPropText(X.props.get(pid));
+      return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${LXML.spot === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
+    }).join('');
+    const models = [...(X.models || [])].filter(m => m.model && m.tag !== 'edition').sort((a, b) => (a.label || a.name || '').localeCompare(b.label || b.name || ''));
+    if (!models.some(m => m.model === LXML.model)) LXML.model = models.find(m => m.model === '1044926f')?.model || models[0]?.model || '';
+    const modelOpts = models.map(m => `<option value="${esc(m.model)}"${LXML.model === m.model ? ' selected' : ''}>${esc(m.label || m.name)}${m.class ? ` (${esc(m.class)})` : ''}</option>`).join('');
+    const expOpts = allRecCars.map(v => {
+      const nm = v.appName || X.byId.get(v.model)?.label || v.label || v.model;
+      const where = v.spotId ? gaSpotWords(s.file, v.spotId) : 'Stored';
+      return `<option value="${esc(v.key)}"${LXML.expKey === v.key ? ' selected' : ''}>${esc(nm)} (${esc(where)} · ${v.recordWords.length} parts)</option>`;
+    }).join('');
+    const p = LXML.parsed;
+    const summaryHtml = p ? `<div style="padding:10px 12px;border-radius:10px;border:1px solid rgba(74,222,128,.4);background:rgba(34,197,94,.08);margin-top:8px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+        <strong style="color:#fff">${esc(p.name)}</strong>
+        <span style="font-size:12px;font-weight:700;color:#86efac">${p.parts.length} exact Tag-1 parts ready</span>
+      </div>
+      <div style="font-size:12px;color:#d1d5db;margin-top:4px">${p.author ? `Author: <strong>${esc(p.author)}</strong> · ` : ''}${p.modelRaw ? `XML Model ID: <code>${esc(p.modelRaw)}</code> · ` : ''}Writes exact <code>&lt;Part&gt;</code> list (Exact-Strip mode)</div>
+    </div>` : '';
+    const errHtml = LXML.err ? `<div class="w3e-note is-bad" style="margin-top:8px">${ic('sign-caution')}<div><p>${esc(LXML.err)}</p></div></div>` : '';
+    return `<div class="group vsh" style="border-color:rgba(255,69,34,.35)">
+      <div class="section-head">
+        <h3>Leonida Vehicle XML (Import &amp; Export)</h3>${riskTag('share')}
+        <p>Import community <code>.xml</code> builds (such as <code>&lt;Vehicle&gt;&lt;Part hash="0x..."/&gt;&lt;/Vehicle&gt;</code> invisible or custom-stripped cars) directly onto any garage vehicle using Exact-Strip mode, or export any car in your save as a shareable Leonida <code>.xml</code> file.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:10px">
+        <div style="padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(16,10,12,.72);display:flex;flex-direction:column;gap:10px">
+          <strong style="font-size:14px;color:#fff">Import Leonida .xml Build</strong>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <label class="btn small primary file-btn">${ic('upload')}<span>Choose .xml file</span><input type="file" accept=".xml,text/xml,application/xml" data-lxml="file" class="vh"></label>
+            ${LXML.raw ? '<button type="button" class="btn small quiet" data-act="ga-lxml-clear">Clear</button>' : ''}
+          </div>
+          <textarea class="in" rows="4" data-lxml="raw" placeholder="Or paste Leonida &lt;Vehicle&gt;...&lt;Part hash=&quot;0x...&quot;/&gt;...&lt;/Vehicle&gt; XML here..." spellcheck="false" autocomplete="off" data-no-i18n>${esc(LXML.raw)}</textarea>
+          ${errHtml}${summaryHtml}
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
+            <label class="ga-sel"><span>Apply to Existing Vehicle (Exact-Strip)</span><select data-lxml="target">${targetOpts || '<option value="">No editable vehicles in save</option>'}</select></label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <label class="ga-sel"><span>Or Spawn into Empty Spot</span><select data-lxml="spot"><option value="">— Apply to Existing Car Above —</option>${spotOpts}</select></label>
+              <label class="ga-sel"><span>Base Model (when spawning)</span><select data-lxml="model"${LXML.spot ? '' : ' disabled'}>${modelOpts}</select></label>
+            </div>
+            <button type="button" class="btn small primary" data-act="ga-lxml-apply"${p && (LXML.spot ? LXML.model : LXML.target) ? '' : ' disabled'}>${ic('check')}<span>${LXML.spot ? 'Stage XML Spawn into Empty Spot' : 'Stage Exact XML Parts on Chosen Car'}</span></button>
+          </div>
+        </div>
+        <div style="padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(16,10,12,.72);display:flex;flex-direction:column;gap:10px">
+          <strong style="font-size:14px;color:#fff">Export Save Vehicle as Leonida .xml</strong>
+          <p class="note" style="margin:0">Exports all Tag-1 <code>&lt;Part hash="0x..."/&gt;</code> entries from any vehicle in your save (including parked, stored, or modded cars) into a community-ready <code>.xml</code> file.</p>
+          <label class="ga-sel"><span>Choose Vehicle to Export</span><select data-lxml="exp-key">${expOpts || '<option value="">No vehicles with part records found</option>'}</select></label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <label class="ga-sel"><span>XML Build Name</span><input type="text" class="in" data-lxml="exp-name" value="${esc(LXML.expName)}" placeholder="e.g. Invisible Tempesta" autocomplete="off"></label>
+            <label class="ga-sel"><span>Author</span><input type="text" class="in" data-lxml="exp-author" value="${esc(LXML.expAuthor)}" placeholder="InfamousGTA6" autocomplete="off"></label>
+          </div>
+          <button type="button" class="btn small primary" data-act="ga-lxml-export"${LXML.expKey ? '' : ' disabled'}>${ic('download')}<span>Download Leonida .xml</span></button>
+        </div>
+      </div>
+    </div>`;
   }
   async function onVsh(a, b) {
     const s = slotOf(S.slot), G = s && S.garage[s.file];
@@ -11927,7 +12177,107 @@
     { label: 'Bulletproof Glass', words: ['0xb8f23806'] },
     { label: 'Bulletproof Body', words: ['0xf9951ee2', '0x06f8b9a9'] },
     { label: 'Max Chaos Stack (All Armor)', words: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
+    { label: 'Yellow Window Tint', words: ['0x17fe6b4c'] },
+    { label: 'Underglow Front', words: ['0x52b492a1'] },
+    { label: 'Underglow Back', words: ['0x15ceb2aa'] },
+    { label: 'Nitrous Boost', words: ['0x0e238755'] },
+    { label: 'Turbo Stage 3', words: ['0xd543d54b'] },
+    { label: 'Wheelie Bar', words: ['0x297c5f18'] },
+    { label: 'Supercharger Blower', words: ['0x03688884'] },
   ];
+  const GA_UNDERGLOW_WORDS = ['52b492a1', '15ceb2aa']; // Underglow Front, Underglow Back
+  const GA_UNDERGLOW_SWATCHES = [
+    { id: 'hellfire-red', name: 'Hellfire Red', hex: '#ff2a2a' },
+    { id: 'vice-pink', name: 'Vice Pink', hex: '#ff2d95' },
+    { id: 'ocean-cyan', name: 'Ocean Cyan', hex: '#00e5ff' },
+    { id: 'electric-blue', name: 'Electric Blue', hex: '#2979ff' },
+    { id: 'toxic-lime', name: 'Toxic Lime', hex: '#39ff14' },
+    { id: 'ember-orange', name: 'Ember Orange', hex: '#ff6d00' },
+    { id: 'solar-gold', name: 'Solar Gold', hex: '#ffd600' },
+    { id: 'ultraviolet', name: 'Ultraviolet', hex: '#a855f7' },
+    { id: 'ice-white', name: 'Ice White', hex: '#eef6ff' },
+  ];
+  const gaNormHex = w => String(w || '').trim().toLowerCase().replace(/^0x/i, '');
+  const gaNormColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c.trim()) ? c.trim().toLowerCase() : null);
+  function gaPaintColorFromWords(paintColors, words) {
+    if (!Array.isArray(paintColors) || !paintColors.length || !words.length) return null;
+    const layers = ['primary', 'secondary', 'pearl', 'paint4', 'premix'];
+    let fallback = null;
+    for (let i = words.length - 1; i >= 0; i--) {
+      const w = words[i];
+      if (!w) continue;
+      for (const layer of layers) {
+        const hit = paintColors.find(p => p[layer] && String(p[layer]).toLowerCase() === w);
+        const rgb = hit && gaNormColor(hit.rgb);
+        if (rgb) {
+          if (rgb !== '#606060') return { color: rgb, name: hit.name || '' };
+          if (!fallback) fallback = { color: rgb, name: hit.name || '' };
+        }
+      }
+    }
+    return fallback;
+  }
+  function gaVehicleUnderglow(file, carOrVeh) {
+    const G = file && S.garage[file], g = file && gaDraft(file);
+    const v = carOrVeh?.v || (carOrVeh?.key ? carOrVeh : null);
+    if (!v) return { active: false, saved: false, staged: false, dirty: false, front: false, back: false, savedFront: false, savedBack: false, color: null, name: '' };
+    const m = g?.merges?.[v.key] || null;
+    const dropSet = new Set((m?.dropWords || []).map(gaNormHex));
+    const rawSaved = (v.recordWords || []).map(gaNormHex).filter(Boolean);
+    const savedWords = rawSaved.filter(w => !dropSet.has(w));
+    const stagedWords = (m?.addWords || []).map(gaNormHex).filter(Boolean);
+    const savedFront = rawSaved.includes('52b492a1');
+    const savedBack = rawSaved.includes('15ceb2aa');
+    const front = (savedFront && !dropSet.has('52b492a1')) || stagedWords.includes('52b492a1');
+    const back = (savedBack && !dropSet.has('15ceb2aa')) || stagedWords.includes('15ceb2aa');
+    const savedHasKit = (savedFront && !dropSet.has('52b492a1')) || (savedBack && !dropSet.has('15ceb2aa'));
+    const stagedHasKit = GA_UNDERGLOW_WORDS.some(w => stagedWords.includes(w));
+    const droppedKit = GA_UNDERGLOW_WORDS.some(w => dropSet.has(w));
+    const explicit = gaNormColor(S.ga.mergeUnderglow?.[v.key]);
+    const dirty = stagedHasKit || droppedKit || !!explicit;
+    const active = front || back || !!explicit;
+    if (!active) return { active: false, saved: savedHasKit, staged: false, dirty, front, back, savedFront, savedBack, color: null, name: '' };
+    if (explicit) {
+      const sw = GA_UNDERGLOW_SWATCHES.find(x => x.hex === explicit);
+      return { active: true, saved: savedHasKit, staged: true, dirty, front, back, savedFront, savedBack, color: explicit, name: sw?.name || explicit.toUpperCase() };
+    }
+    const stagedPaint = gaPaintColorFromWords(G?.paintColors, stagedWords);
+    if (stagedPaint) return { active: true, saved: savedHasKit, staged: stagedHasKit || true, dirty, front, back, savedFront, savedBack, color: stagedPaint.color, name: stagedPaint.name };
+    const savedPaint = gaPaintColorFromWords(G?.paintColors, savedWords);
+    if (savedPaint) return { active: true, saved: savedHasKit, staged: stagedHasKit, dirty, front, back, savedFront, savedBack, color: savedPaint.color, name: savedPaint.name };
+    const carId = carOrVeh?.id || '';
+    const previewPaint = carId ? gaNormColor(S.ga.ge.paint?.[carId]) : null;
+    return { active: true, saved: savedHasKit, staged: stagedHasKit, dirty, front, back, savedFront, savedBack, color: previewPaint || '#ff2a2a', name: previewPaint ? previewPaint.toUpperCase() : 'Hellfire Red' };
+  }
+  function geResolvedUnderglow(file, car) {
+    if (!car) return null;
+    const info = gaVehicleUnderglow(file, car);
+    const manual = S.ga.ge.underglow?.[car.id];
+    if (manual?.manual) return manual.on ? (gaNormColor(manual.color) || info.color || '#ff2a2a') : null;
+    return info.active ? info.color : null;
+  }
+  function gePickerUnderglowColor(file, car, vw) {
+    return gaNormColor(vw?.underglowColor) || gaNormColor(car && S.ga.ge.underglow?.[car.id]?.color) || gaVehicleUnderglow(file, car).color || '#ff2a2a';
+  }
+  function geSyncUnderglowForKey(file, vehKey, { resetManual = true } = {}) {
+    if (!file || !vehKey) return;
+    const s = slotOf(S.slot);
+    if (!s || s.file !== file) return;
+    const car = geCar();
+    const matchId = car?.v?.key === vehKey ? car.id : '';
+    if (resetManual && S.ga.ge.underglow) {
+      if (matchId) delete S.ga.ge.underglow[matchId];
+      for (const c of geCars(s, gaPlan(file))) if (c.v?.key === vehKey) delete S.ga.ge.underglow[c.id];
+    }
+    if (GE.viewer && car && car.v?.key === vehKey) {
+      const next = geResolvedUnderglow(file, car);
+      GE.viewer.setUnderglow?.(next);
+      const btn = main.querySelector('[data-act="ge-underglow"]');
+      if (btn) { btn.classList.toggle('is-on', !!next); btn.setAttribute('aria-pressed', String(!!next)); }
+      const inp = main.querySelector('[data-ge-underglow-color]');
+      if (inp) inp.value = gePickerUnderglowColor(file, car, GE.viewer);
+    }
+  }
   const GA_MERGE_PRESETS = [
     // Group 1: Working War Machines & Aircraft (Full Clean Build Swap — replaces old car words cleanly)
     { id: 'dodo-flying-boat', group: 'working', badge: 'Clean Swap · Flying Boat', label: 'Dodo Flying Boat', desc: 'Seaplane — floats on water AND takes off & flies (clean full build)', model: 'ca495705', specModel: 'ca495705', donorModel: 'ca495705', mode: 'replace', syncSpec: true, callable: true },
@@ -11952,11 +12302,182 @@
     { id: 'bp-body-only', group: 'exp', badge: 'Works · Armor Shell', label: 'Bulletproof Body Shell', desc: 'Keep current vehicle + add Bulletproof Body Armor', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0xf9951ee2', '0x06f8b9a9'] },
   ];
   const GA_MERGE_ARMED = [
+    { id: '2189d250', label: 'APC (Rocket Turret / Cannon)' },
+    { id: 'd80f4a44', label: "'92 Patriot (Mounted Gun Turret)" },
     { id: '2f03547b', label: 'Buzzard (Missiles + Miniguns)' },
-    { id: 'a09e15fd', label: 'Valkyrie (Cannon + Turrets)' },
+    { id: 'a09e15fd', label: 'Valkyrie (Nose Cannon + Turrets)' },
     { id: 'd4ae63d9', label: 'Sea Sparrow (Heli Weapons)' },
-    { id: '2189d250', label: 'APC (Heavy Cannon)' },
-    { id: 'd80f4a44', label: "'92 Patriot (Mounted Gun)" },
+  ];
+  const GA_MERGE_WEAPON_SPECS = [
+    { word: '0x750a50d2', label: 'Missile Turret Jet' },
+    { word: '0x163b0df6', label: 'Rhino Tank Cannon' },
+    { word: '0x33b3a657', label: 'Ridgway Tank Cannon' },
+    { word: '0x59af43d5', label: 'Water / Chem Spray' },
+    { word: '0x85e41350', label: 'Manure Spray' },
+  ];
+  const gaArmedList = v => Array.isArray(v) ? v.filter(Boolean) : (v ? [v] : []);
+  const GA_FLYBOAT_HULL_WORDS = [
+    '0xc387adfc', '0xcf4dd096', '0x804bbd09', '0x265fb922', '0x172cc303', '0xaacce8a4', '0xc450b9cc', '0xfb76ceb1',
+    '0x6fdfbf3f', '0xf33fd98e', '0xcb364a52', '0xd4fad341', '0x74151025', '0x5131ca5f', '0x866734bd', '0x5f60760d',
+    '0x3a4e602c', '0x2ea39a0e', '0xe34d5e0f', '0x5ea01ec8', '0xae68a004', '0xf3228b66', '0x6f2fdc35', '0x73070847',
+    '0x2b2c47f5', '0x232be68a', '0x0b592397', '0x8260e7e2', '0x82c0cea7', '0xb80e3882', '0xadb8c269', '0xfadb78bd',
+    '0xaa2588bd', '0xb0d9aa70', '0xaa14fedf', '0x92249557', '0xe5516571', '0x7c77445a', '0x912a1caa', '0xe2338a0d',
+    '0x0db63da0', '0x8b77176a', '0xa3fa6600', '0xedb789e7', '0xb30f3297', '0xe2463bd1', '0xebca8308', '0x21cf6442',
+    '0xfeecd000',
+  ];
+  // Exact 19-word PS5-verified Invisible Tempesta Tag-1 part list (extracted from SARC0008 Lucia's Tempesta)
+  const GA_INVISIBLE_TEMPESTA_WORDS = [
+    '0x502b23b2', '0x5f4312f0', '0xf805cc9d', '0xa6231a8b', '0x1a0723f2',
+    '0x9d6d6b4c', '0xbbde1e93', '0x9aead1e9', '0x3074256e', '0x56544852',
+    '0x8725995c', '0xb3ee1d37', '0x842b1b08', '0xe476e880', '0x184dd2f3',
+    '0xcaace9fb', '0xf33fd98e', '0x6fdfbf3f', '0xfb76ceb1',
+  ];
+  // 5 Confirmed Working on PS5 Modded Vehicles (dedicated Garage -> Modded Vehicles tab, no experimental toggle needed)
+  const GA_FLYING_VEHICLES = [
+    {
+      id: 'fly-boat-dodo',
+      label: 'Flying Boat Dodo',
+      base: 'Dodo Plane + Speedboat Hull & Orange/Teal Livery',
+      plate: 'FLYBOAT6',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/fly-boat-dodo.jpg',
+      tags: ['Working on PS5', 'Dodo Wings & Pontoons', 'Speedboat Hull + Orange/Teal Paint', 'Callable from Garage / Scooter Bros'],
+      model: 'ca495705',
+      specModel: 'ca495705',
+      callable: true,
+      dropWords: [
+        '0x08240402', '0xda2f6ccb', '0x7b31961f', '0xfcb20079', '0x9dbf0777', '0x80a306cf', '0x785d7af9', '0x78a686bb',
+        '0xb5b05fd4', '0x19e54102', '0xbcf151cd', '0x674d1aa8', '0x89f88ab3', '0x5ecf4c3f', '0x1771567a', '0x13dfa405',
+        '0x4b52fc69', '0x09ad1256', '0xe4b53d8d', '0x05f50f71', '0xfc8278d1', '0x5a7252f4', '0x502b23b2', '0x6da34d30',
+        '0x842b1b08', '0xe378a276', '0x42e82436', '0xff6bf80b', '0xf30fea59', '0xd84f37bb', '0xbfa91dfe', '0x72650815',
+        '0x76ef4ab3', '0xaa8fd187',
+      ],
+      addWords: GA_FLYBOAT_HULL_WORDS,
+    },
+    {
+      id: 'fly-boat-lazer',
+      label: 'Flying Boat P-996 LAZER (Jet)',
+      base: 'P-996 LAZER Fighter Jet + Speedboat Hull & Livery',
+      plate: 'JETBOAT6',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/fly-boat-lazer.jpg',
+      tags: ['Working on PS5', 'Fighter Jet Cannons & Missiles', 'Orange/Teal Speedboat Hull + Tail Fin', 'Callable from Garage / Scooter Bros'],
+      model: 'b39b0ae6',
+      specModel: 'b39b0ae6',
+      callable: true,
+      addWords: GA_FLYBOAT_HULL_WORDS,
+    },
+    {
+      id: 'fly-boat-buzzard',
+      label: 'Flying Boat Buzzard Gunship (Heli)',
+      base: 'Buzzard Attack Heli + Speedboat Hull & Rocket Pods',
+      plate: 'BUZZBOAT',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/fly-boat-buzzard.jpg',
+      tags: ['Working on PS5', 'Attack Helicopter Rotors & Skids', 'Armed Rockets + Miniguns + Boat Hull', 'Callable from Garage / Scooter Bros'],
+      model: '2f03547b',
+      specModel: '2f03547b',
+      armed: '2f03547b',
+      callable: true,
+      addWords: GA_FLYBOAT_HULL_WORDS,
+    },
+    {
+      id: 'fly-boat-seasparrow',
+      label: 'Flying Boat Sea Sparrow (Heli)',
+      base: 'Sea Sparrow Heli + Speedboat Hull, Floats & Guns',
+      plate: 'SPARROW6',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/fly-boat-seasparrow.jpg',
+      tags: ['Working on PS5', 'Sea Sparrow Floats & Rotor', 'Armed Weapons + Speedboat Hull', 'Callable from Garage / Scooter Bros'],
+      model: 'd4ae63d9',
+      specModel: 'd4ae63d9',
+      armed: 'd4ae63d9',
+      callable: true,
+      addWords: GA_FLYBOAT_HULL_WORDS,
+    },
+    {
+      id: 'mod-invisible-tempesta',
+      label: 'Invisible Tempesta (Wheels Only)',
+      base: 'Tempesta Supercar · 19-Word Stripped Tag-1 Body',
+      plate: 'GHOST6',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-invisible-tempesta.jpg',
+      tags: ['Working on PS5', 'Completely Invisible Body Shell', '4 Black High-End Wheels + Rear Box', 'Exact 19-Word SARC0008 Recipe'],
+      model: '1044926f',
+      specModel: '1044926f',
+      callable: false,
+      mode: 'exact',
+      addWords: GA_INVISIBLE_TEMPESTA_WORDS,
+    },
+    {
+      id: 'fly-boat-valkyrie',
+      label: 'Flying Boat Valkyrie Gunship (Heli)',
+      base: 'Valkyrie Gunship + Speedboat Hull & Nose Turret',
+      plate: 'VALKBOAT',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/fly-boat-valkyrie.jpg',
+      tags: ['Working on PS5', 'Black/Gold Speedboat Hull', 'Armed Nose Turret + Rocket Pods', 'Callable from Garage / Scooter Bros'],
+      model: 'a09e15fd',
+      specModel: 'a09e15fd',
+      armed: 'a09e15fd',
+      callable: true,
+      addWords: GA_FLYBOAT_HULL_WORDS,
+    },
+    {
+      id: 'fly-boat-shamal',
+      label: 'Flying Boat Shamal (Luxury Jet)',
+      base: 'Shamal Luxury Jet + Speedboat Hull & Twin Engines',
+      plate: 'SHAMBOAT',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/fly-boat-shamal.jpg',
+      tags: ['Working on PS5', 'White/Navy Speedboat Hull', 'Shamal Swept Wings & T-Tail Jet', 'Callable from Garage / Scooter Bros'],
+      model: 'b79c1bf5',
+      specModel: 'b79c1bf5',
+      callable: true,
+      addWords: GA_FLYBOAT_HULL_WORDS,
+    },
+    {
+      id: 'fly-boat-supervolito',
+      label: 'Flying Boat SuperVolito (Heli)',
+      base: 'SuperVolito Luxury Heli + Speedboat Hull',
+      plate: 'VOLIBOAT',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/fly-boat-supervolito.jpg',
+      tags: ['Working on PS5', 'Matte Olive/Black Speedboat Hull', 'SuperVolito Luxury Rotor & Skids', 'Callable from Garage / Scooter Bros'],
+      model: '2a54c47d',
+      specModel: '2a54c47d',
+      callable: true,
+      addWords: GA_FLYBOAT_HULL_WORDS,
+    },
+    {
+      id: 'mod-mast-lazer',
+      label: 'Sailboat Mast P-996 LAZER (Jet)',
+      base: 'P-996 LAZER Fighter Jet + Marquis 40-ft Sailboat Mast',
+      plate: 'YACHTJET',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-mast-lazer.jpg',
+      tags: ['Working on PS5', '40-ft Towering Sailboat Mast & Rigging', 'P-996 LAZER Jet + Missiles', 'Callable from Garage / Scooter Bros'],
+      model: 'b39b0ae6',
+      specModel: 'b39b0ae6',
+      donorModel: 'c1ce1183',
+      callable: true,
+      addWords: [],
+    },
+    {
+      id: 'mod-barge-seasparrow',
+      label: 'Flying Cargo Barge Sea Sparrow (Heli)',
+      base: 'Sea Sparrow Heli + Flatdeck Tank Container Barge',
+      plate: 'FLATDECK',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-barge-seasparrow.jpg',
+      tags: ['Working on PS5', 'Giant Yellow Industrial Tank Containers', 'Life Rings + Hanging Tire Bumpers', 'Callable from Garage / Scooter Bros'],
+      model: 'd4ae63d9',
+      specModel: 'd4ae63d9',
+      armed: 'd4ae63d9',
+      donorModel: '0273c534',
+      callable: true,
+      addWords: [],
+    },
   ];
   const GA_EXP_CARS = [
     {
@@ -12132,9 +12653,14 @@
     if (tv) {
       if (m.model && m.model === tv.model) m.model = '';
       if (m.specModel && m.specModel === tv.specModel) m.specModel = '';
-      if (m.armed && Array.isArray(tv.installedArmed) && tv.installedArmed.includes(m.armed)) m.armed = '';
+      if (m.armed) {
+        const inst = Array.isArray(tv.installedArmed) ? tv.installedArmed : [];
+        const kept = gaArmedList(m.armed).filter(id => !inst.includes(id));
+        m.armed = kept;
+      }
     }
-    if (!m.model && !m.syncSpec && !m.specModel && !m.armed && !m.donorKey && !m.donorModel && !(m.addWords?.length) && !(m.dropWords?.length) && !m.plate && !m.copyPlate) {
+    const hasArmed = gaArmedList(m.armed).length > 0;
+    if (!m.model && !m.syncSpec && !m.specModel && !hasArmed && !m.donorKey && !m.donorModel && !(m.addWords?.length) && !(m.dropWords?.length) && !m.plate && !m.copyPlate) {
       delete g.merges[key];
     }
   }
@@ -12181,7 +12707,9 @@
     });
     const toModelObj = cur.model ? X.byId.get(cur.model) : null;
     const specModelObj = cur.specModel ? X.byId.get(cur.specModel) : null;
-    const armedObj = cur.armed ? GA_MERGE_ARMED.find(a => a.id === cur.armed) : null;
+    const stagedArmedIds = gaArmedList(cur.armed);
+    const armedObjs = stagedArmedIds.map(id => GA_MERGE_ARMED.find(a => a.id === id)).filter(Boolean);
+    const armedSummaryLabel = armedObjs.map(a => a.label).join(' + ');
     const tvModelObj = X.byId.get(tv.model);
     const curSpecInstalledObj = tv.specModel && tv.specModel !== tv.model ? X.byId.get(tv.specModel) : null;
     const curArmedInstalled = (tv.installedArmed || []).map(id => GA_MERGE_ARMED.find(a => a.id === id)).filter(Boolean);
@@ -12267,12 +12795,14 @@
       const nm = d.other ? (d.other.label || d.other.model) : '';
       return `<option value="${esc(d.sp.id)}"${d.sp.id === moveTo ? ' selected' : ''}>${esc(pLabel)} · Spot ${d.sp.index + 1}${nm ? ` (swap with ${nm})` : ' (empty)'}</option>`;
     }).join('');
-    const tvWordSet = new Set((tv.recordWords || []).map(w => String(w).toLowerCase()));
+    const tvWordSet = new Set((tv.recordWords || []).map(w => String(w).toLowerCase().replace(/^0x/i, '')));
+    const hasWord = w => tvWordSet.has(String(w).toLowerCase().replace(/^0x/i, ''));
+    window.__gaPaintFilter = val => { S.ga.mergePaintQ = val; gaRender(); const el = document.getElementById('ga-merge-paint-q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } };
     const presetInstalled = p => {
       if (p.model && tv.model !== p.model) return false;
       if (p.specModel && tv.specModel !== p.specModel) return false;
       if (p.armed && !(tv.installedArmed || []).includes(p.armed)) return false;
-      if (p.addWords?.length && !p.addWords.every(w => tvWordSet.has(w.toLowerCase()))) return false;
+      if (p.addWords?.length && !p.addWords.every(hasWord)) return false;
       return Boolean(p.model || p.specModel || p.armed || p.addWords?.length);
     };
     const perfPills = [];
@@ -12305,12 +12835,13 @@
           <div>
             <div class="inf-mg-kicker">VEHICLE MERGE LAB · BODY + FLIGHT SPEC + WEAPONS</div>
             <h3>${esc(tvModelObj?.label || tv.label || tv.model)}${toModelObj ? ` <span class="inf-mg-arrow">→</span> <span class="inf-mg-new">${esc(toModelObj.label)}</span>` : ''}</h3>
-            <p class="note">Slot: <strong>${esc(tvModelObj?.class || 'Vehicle')}</strong>${specModelObj ? ` · Base Spec: <strong>${esc(specModelObj.label)}</strong>` : cur.syncSpec ? ' · Base Spec: <strong>Synced to Body</strong>' : curSpecInstalledObj ? ` · Base Spec: <strong>${esc(curSpecInstalledObj.label)} (installed)</strong>` : ' · Base Spec: <strong>Original Slot</strong>'}${armedObj ? ` · Weapons: <strong>${esc(armedObj.label)}</strong>` : ''}</p>
+            <p class="note">Slot: <strong>${esc(tvModelObj?.class || 'Vehicle')}</strong>${specModelObj ? ` · Base Spec: <strong>${esc(specModelObj.label)}</strong>` : cur.syncSpec ? ' · Base Spec: <strong>Synced to Body</strong>' : curSpecInstalledObj ? ` · Base Spec: <strong>${esc(curSpecInstalledObj.label)} (installed)</strong>` : ' · Base Spec: <strong>Original Slot</strong>'}${armedSummaryLabel ? ` · Weapons: <strong>${esc(armedSummaryLabel)}</strong>` : ''}</p>
             ${installedSummary.length ? `<p class="note" style="color:#ff9b6a;margin-top:4px"><strong>Already installed on this car:</strong> ${esc(installedSummary.join(' · '))}</p>` : ''}
             ${perfPills.length ? `<div class="inf-mg-pills" style="margin-top:6px">${perfPills.map(x => `<span class="inf-mg-pill is-on" style="cursor:default;font-size:11px;padding:3px 9px">${esc(x)}</span>`).join('')}</div>` : ''}
             ${curSpecInstalledObj ? `<p class="note" style="color:#ff6b57;margin-top:4px"><strong>Scooter Bros warning:</strong> Mismatched ${esc(curSpecInstalledObj.label)} spec on a ${esc(tvModelObj?.label || 'road car')} can make Scooter Bros say “Sorry, we couldn't deliver your vehicle.” Click <em>Restore Stock Spec</em> to fix delivery.</p>` : ''}
           </div>
           <div class="inf-mg-hero-acts">
+            <button type="button" class="btn small${cur.mode === 'exact' && cur._invis ? ' primary' : ''}" data-act="ga-merge-invisible" data-key="${esc(selKey)}" title="Strip this vehicle's Tag-1 body words down to the 19-word PS5-proven invisible wheels-only core">${cur.mode === 'exact' && cur._invis ? 'Invisible Mode Staged ✓' : 'Strip to Invisible (Wheels Only)'}</button>
             ${curSpecInstalledObj ? `<button type="button" class="btn small primary" data-act="ga-merge-fixspec" data-key="${esc(selKey)}" data-model="${esc(tv.model)}">${ic('wrench')}<span>Restore Stock Spec (Fix Scooter Bros)</span></button>` : ''}
             ${tv.bringEdit && tv.guid ? `<button type="button" class="btn small${g.bring?.[tv.guid] ? ' primary' : ''}" data-act="ga-bring" data-guid="${esc(tv.guid)}">${ic('map-pin')}<span>${g.bring?.[tv.guid] ? 'Bringing to you ✓' : 'Bring to me'}</span></button>` : ''}
             ${staged ? `<button type="button" class="btn small danger" data-act="ga-merge-clear" data-key="${esc(selKey)}">Clear merge</button>` : ''}
@@ -12400,12 +12931,24 @@
                 </select>
               </label>
               <div class="inf-mg-field">
-                <span>Attach Working Weapons (Armed Mounts)</span>
+                <span>Attach Working Weapons (Multi-Select · Stack Multiple)</span>
                 <div class="inf-mg-pills" style="margin-top:0">
-                  <button type="button" class="inf-mg-pill${!cur.armed ? ' is-on' : ''}" data-act="ga-merge-armed" data-armed="">None</button>
+                  <button type="button" class="inf-mg-pill${!stagedArmedIds.length ? ' is-on' : ''}" data-act="ga-merge-armed" data-armed="">Clear staged</button>
                   ${GA_MERGE_ARMED.map(a => {
                     const hasIt = (tv.installedArmed || []).includes(a.id);
-                    return `<button type="button" class="inf-mg-pill${cur.armed === a.id || hasIt ? ' is-on' : ''}" data-act="ga-merge-armed" data-armed="${esc(a.id)}"${hasIt ? ' title="Already installed on this car"' : ''}>${esc(a.label)}${hasIt ? ' ✓' : ''}</button>`;
+                    const stagedIt = stagedArmedIds.includes(a.id);
+                    return `<button type="button" class="inf-mg-pill${stagedIt || hasIt ? ' is-on' : ''}" data-act="ga-merge-armed" data-armed="${esc(a.id)}"${hasIt ? ' title="Already installed on this car"' : ' title="Click to toggle on/off — you can stack multiple weapons"'}>${esc(a.label)}${hasIt ? ' ✓' : stagedIt ? ' +' : ''}</button>`;
+                  }).join('')}
+                </div>
+                <span style="margin-top:8px">Vehicle Weapon Specs (Multi-Select · Experimental)</span>
+                <div class="inf-mg-pills" style="margin-top:0">
+                  ${GA_MERGE_WEAPON_SPECS.map(ws => {
+                    const cleanHex = ws.word.replace(/^0x/i, '').toLowerCase();
+                    const hasIt = targetWords.some(w => String(w).replace(/^0x/i, '').toLowerCase() === cleanHex);
+                    const stagedAdd = (cur.addWords || []).some(w => String(w).replace(/^0x/i, '').toLowerCase() === cleanHex);
+                    const stagedDrop = dropSet.has(cleanHex) || dropSet.has(ws.word);
+                    const isOn = (hasIt && !stagedDrop) || stagedAdd;
+                    return `<button type="button" class="inf-mg-pill${isOn ? ' is-on' : ''}" data-act="ga-merge-wspec" data-word="${esc(ws.word)}" title="${hasIt ? 'Installed on this car — click to stage removal' : 'Click to toggle on/off — stackable with turret mounts'}">${esc(ws.label)}${hasIt && !stagedDrop ? ' ✓' : stagedAdd ? ' +' : stagedDrop ? ' (removing)' : ''}</button>`;
                   }).join('')}
                 </div>
               </div>
@@ -12469,10 +13012,64 @@
               </div>
               <div class="inf-mg-presets" style="margin-top:10px">
                 ${GA_MERGE_CHIPS.map((c, i) => {
-                  const hasChip = c.words.every(w => tvWordSet.has(w.toLowerCase()));
-                  return `<button type="button" class="btn small${hasChip ? ' primary' : ''}" data-act="ga-merge-chip" data-chip="${i}">${hasChip ? `${esc(c.label)} (Installed ✓)` : `+ ${esc(c.label)}`}</button>`;
+                  const hasChip = c.words.every(hasWord);
+                  const stagedChip = !hasChip && c.words.every(w => (cur.addWords || []).some(aw => String(aw).toLowerCase().replace(/^0x/i, '') === w.toLowerCase().replace(/^0x/i, '')));
+                  return `<button type="button" class="btn small${hasChip || stagedChip ? ' primary' : ''}" data-act="ga-merge-chip" data-chip="${i}">${hasChip ? `${esc(c.label)} (Installed ✓)` : stagedChip ? `${esc(c.label)} (Staged ●)` : `+ ${esc(c.label)}`}</button>`;
                 }).join('')}
               </div>
+              ${(() => {
+                const ug = gaVehicleUnderglow(s.file, tv);
+                const ugCol = ug.color || '#ff2a2a';
+                const swatches = GA_UNDERGLOW_SWATCHES.map(sw => {
+                  const isOn = ug.active && ug.color === sw.hex;
+                  const ring = isOn ? '2px solid #ff5522;box-shadow:0 0 0 2px rgba(255,85,34,.45)' : '1px solid rgba(255,255,255,.22)';
+                  return `<button type="button" data-act="ga-merge-underglow" data-color="${esc(sw.hex)}" data-name="${esc(sw.name)}" title="${esc(sw.name)}${isOn ? ' · Active in 3D Showroom ✓' : ' · Click to stage & sync 3D Showroom neon'}" style="width:26px;height:26px;border-radius:6px;border:${ring};background:${esc(sw.hex)};cursor:pointer;padding:0;color:#fff;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000">${isOn ? '✓' : ''}</button>`;
+                }).join('');
+                return `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,60,60,.22);background:rgba(12,8,10,.6)">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                      <strong style="font-size:12px;color:#fff">Neon Underglow Preset (Syncs 3D Showroom)</strong>
+                      ${ug.active ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,60,60,.16);color:#fecaca;border:1px solid rgba(255,60,60,.38)">${ug.staged ? 'Staged' : 'Saved'}: ${esc(ug.name || ugCol.toUpperCase())} ${ug.staged ? '●' : '✓'}</span>` : '<span class="note" style="font-size:11px">Off</span>'}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <input type="color" value="${esc(ugCol)}" data-ga-merge-underglow-color aria-label="Custom underglow neon color" title="Pick custom underglow neon color" style="width:26px;height:26px;padding:1px;border-radius:6px;border:1px solid rgba(255,60,60,.45);background:#0c0a0d;cursor:pointer">
+                      ${ug.staged ? `<button type="button" class="btn small quiet" style="padding:2px 8px;font-size:11px" data-act="ga-merge-underglow-clear">Clear</button>` : ''}
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${swatches}</div>
+                </div>`;
+              })()}
+              ${Array.isArray(G.paintColors) && G.paintColors.length ? (() => {
+                const layer = S.ga.mergePaintLayer || 'primary';
+                const q = (S.ga.mergePaintQ || '').trim().toLowerCase();
+                const layerList = G.paintColors.filter(p => p[layer]);
+                const equipped = layerList.find(p => hasWord(p[layer]));
+                const stagedSet = new Set((cur.addWords || []).map(w => String(w).toLowerCase().replace(/^0x/i, '')));
+                const staged = layerList.find(p => stagedSet.has(String(p[layer]).toLowerCase()));
+                const shown = q ? layerList.filter(p => p.name.toLowerCase().includes(q) || (p.family || '').toLowerCase().includes(q)) : layerList;
+                const swatches = shown.map(p => {
+                  const isEq = equipped && equipped[layer] === p[layer];
+                  const isSt = staged && staged[layer] === p[layer];
+                  const ring = isSt ? '2px solid #ff5522;box-shadow:0 0 0 2px rgba(255,85,34,.45)' : isEq ? '2px solid #22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.4)' : '1px solid rgba(255,255,255,.22)';
+                  return `<button type="button" data-act="ga-merge-paint191" data-hash="0x${esc(p[layer])}" data-name="${esc(p.name)}" title="${esc(p.name)} (${esc(p.family)}${isEq ? ' · Equipped in save ✓' : isSt ? ' · Staged ●' : ''})" style="width:26px;height:26px;border-radius:6px;border:${ring};background:${esc(p.rgb)};cursor:pointer;padding:0;color:#fff;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000">${isEq ? '✓' : isSt ? '●' : ''}</button>`;
+                }).join('');
+                return `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(12,8,10,.6)">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                      <strong style="font-size:12px;color:#fff">191 Full GTA VI Paint Colors (${esc(layer)})</strong>
+                      ${equipped ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(34,197,94,.35)">Equipped: ${esc(equipped.name)} ✓</span>` : ''}
+                      ${staged ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,85,34,.18);color:#fdba74;border:1px solid rgba(255,85,34,.4)">Staged: ${esc(staged.name)} ●</span>` : ''}
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+                      <input type="search" id="ga-merge-paint-q" value="${esc(S.ga.mergePaintQ || '')}" placeholder="Filter colors..." style="width:120px;padding:3px 7px;font-size:11px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fff" oninput="window.__gaPaintFilter?.(this.value)">
+                      ${[['primary', 'Primary'], ['secondary', 'Secondary'], ['pearl', 'Pearlescent']].map(([lk, ll]) =>
+                        `<button type="button" class="btn small${layer === lk ? ' primary' : ' quiet'}" style="padding:2px 8px;font-size:11px" data-act="ga-merge-paintlayer" data-layer="${lk}">${ll}</button>`
+                      ).join('')}
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px;max-height:148px;overflow:auto">${swatches || '<span class="note">No matching colors.</span>'}</div>
+                </div>`;
+              })() : ''}
               <div class="inf-mg-row" style="margin-top:10px">
                 <input type="text" id="ga-merge-raw-in" placeholder="0x814a5969, 0xb8f23806 (raw u32 hex)" style="flex:1">
                 <button type="button" class="btn small primary" data-act="ga-merge-addraw">Inject Words</button>
@@ -12489,6 +13086,107 @@
     </div>`;
   }
 
+  function openModdedPreview(car) {
+    if (!car) return;
+    document.getElementById('inf-mod-preview-modal')?.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'inf-mod-preview-modal';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,4,6,.88);backdrop-filter:blur(6px)';
+    const imgUrl = car.previewImg || '';
+    wrap.innerHTML = `<div style="width:min(920px,100%);max-height:92vh;overflow:auto;border-radius:16px;border:1px solid rgba(255,69,34,.45);background:linear-gradient(165deg,#170a0d,#0b0709);box-shadow:0 24px 80px rgba(0,0,0,.78);padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong style="font-size:18px;color:#fff">${esc(car.label)}</strong>
+            <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.45);color:#86efac">✓ Working on PS5</span>
+            <span class="ga-mini-plate" data-no-i18n>${esc(car.plate)}</span>
+          </div>
+          <div style="font-size:13px;color:#ffb48a;font-weight:600;margin-top:4px">${esc(car.base)}</div>
+        </div>
+        <button type="button" class="btn small quiet" data-close-mod-preview aria-label="Close preview">✕ Close</button>
+      </div>
+      ${imgUrl ? `<div style="border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#050406">
+        <img src="${esc(imgUrl)}" alt="${esc(car.label)} PS5 in-game preview" style="display:block;width:100%;max-height:66vh;object-fit:contain;background:#050406">
+      </div>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${(car.tags || []).map(t => `<span style="font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(255,69,34,.14);border:1px solid rgba(255,69,34,.32);color:#f5d5cf">${esc(t)}</span>`).join('')}
+      </div>
+    </div>`;
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close-mod-preview]')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
+  }
+  // Dedicated Garage -> Modded Vehicles tab (5 Confirmed Working on PS5 builds, no experimental toggle required)
+  function gaFlyingVehicles(s, plan) {
+    const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file);
+    const freeSpots = (G.spots || []).filter(sp => sp.free && !g.add?.[sp.id]);
+    const freeByProp = new Map();
+    for (const sp of freeSpots) {
+      if (!freeByProp.has(sp.property)) freeByProp.set(sp.property, []);
+      freeByProp.get(sp.property).push(sp);
+    }
+    const flySpotVal = freeSpots.some(sp => sp.id === S.ga.flySpot) ? S.ga.flySpot : (freeSpots[0]?.id || '');
+    S.ga.flySpot = flySpotVal;
+    const flySpotOpts = [...freeByProp.entries()].map(([pid, sps]) => {
+      const pLabel = gaPropText(X.props.get(pid));
+      return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${flySpotVal === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
+    }).join('');
+    const garageCars = (G.vehicles || []).filter(v => v.mergeEdit && v.key);
+    const flyTargetVal = garageCars.some(v => v.key === S.ga.flyTarget) ? S.ga.flyTarget : (garageCars[0]?.key || '');
+    S.ga.flyTarget = flyTargetVal;
+    const flyTargetOpts = garageCars.map(v => {
+      const nm = v.appName || v.label || v.model;
+      const where = v.spotId ? gaSpotWords(s.file, v.spotId) : 'Garage';
+      return `<option value="${esc(v.key)}"${flyTargetVal === v.key ? ' selected' : ''}>${esc(nm)} (${esc(where)})</option>`;
+    }).join('');
+    const stagedFlyIds = new Set(Object.values(g.merges || {}).map(m => m?._flyId).filter(Boolean));
+    const cardsHtml = GA_FLYING_VEHICLES.map(car => {
+      const isStaged = stagedFlyIds.has(car.id);
+      return `<div style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px 15px;border-radius:12px;border:1px solid ${isStaged ? 'rgba(74,222,128,.65)' : 'rgba(74,222,128,.32)'};background:linear-gradient(160deg,rgba(18,28,22,.88),rgba(12,14,16,.94))">
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+            <strong style="font-size:14px;color:#fff">${esc(car.label)}</strong>
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(34,197,94,.18);border:1px solid rgba(74,222,128,.45);color:#86efac">✓ Working on PS5</span>
+          </div>
+          <div style="font-size:12px;color:#ffb48a;font-weight:600;margin-bottom:8px">${esc(car.base)} <span class="ga-mini-plate" style="margin-left:6px" data-no-i18n>${esc(car.plate)}</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            ${car.tags.map(t => `<span style="font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#e5e7eb">${esc(t)}</span>`).join('')}
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
+          <button type="button" class="btn small primary" data-act="ga-fly-spawn" data-fly="${esc(car.id)}"${flySpotVal ? '' : ' disabled'} style="flex:1;justify-content:center">${isStaged ? 'Added ✓ · Add Another' : '+ Add to Garage / Spot'}</button>
+          ${car.previewImg ? `<button type="button" class="btn small quiet" data-act="ga-fly-preview" data-fly="${esc(car.id)}" title="Preview in-game PS5 screenshot of this Modded Vehicle">Preview</button>` : ''}
+          <button type="button" class="btn small quiet" data-act="ga-fly-apply" data-fly="${esc(car.id)}"${flyTargetVal ? '' : ' disabled'} title="Replace the chosen garage car below with this Modded Vehicle">Replace Chosen Car</button>
+          ${isStaged ? `<button type="button" class="btn small quiet" data-act="ga-fly-undo" data-fly="${esc(car.id)}" title="Undo staged additions for this Modded Vehicle">Undo</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    return `<section class="group" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(34,197,94,.08);border:1px solid rgba(74,222,128,.28)">
+        <div>
+          <strong style="font-size:15px;color:#fff">Modded Vehicles · Working on PS5</strong>
+          <p class="note" style="margin:3px 0 0">Confirmed working on PS5 (Flying Boats &amp; Invisible Car). Click <strong>Preview</strong> to see the in-game PS5 photo, pick any empty spot (or replace an existing car), click Add, and save.</p>
+        </div>
+        <span style="font-size:12px;font-weight:700;color:#86efac">${GA_FLYING_VEHICLES.length} PS5-Confirmed · ${freeSpots.length} Empty Spots</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+        <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
+          <span><strong>Destination Garage / Parking Spot</strong> (for + Add to Garage / Spot)</span>
+          <select class="select" data-ga-fly-spot>${flySpotOpts || '<option value="" disabled selected>No empty garage or parking spots — free up a spot or unlock a garage</option>'}</select>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
+          <span><strong>Or Replace Existing Garage Vehicle</strong> (for Replace Chosen Car)</span>
+          <select class="select" data-ga-fly-target>${flyTargetOpts || '<option value="" disabled selected>No replaceable vehicles found</option>'}</select>
+        </label>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px">${cardsHtml}</div>
+    </section>`;
+  }
+
   function panelGarage(s) {
     const G = S.garage[s.file];
     const head = `<header class="vc-studio-banner vc-ga-banner">
@@ -12498,9 +13196,10 @@
         </div>
       </header>`;
     if (G.problem) return head + `<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
-    const plan = gaPlan(s.file), sub = ['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(S.ga.sub) ? S.ga.sub : 'mine';
+    const plan = gaPlan(s.file), sub = ['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'props', 'share', 'flying'].includes(S.ga.sub) ? S.ga.sub : 'mine';
     const body = sub === 'add' ? gaAddCar(s, plan)
       : sub === 'merge' ? gaMergeLab(s, plan)
+      : sub === 'flying' ? gaFlyingVehicles(s, plan)
       : sub === 'trunks' ? gaTrunks(s)
       : sub === 'share' ? vshTab(s, plan)
       : sub === 'police' ? gaPolice(s, plan)
@@ -12518,7 +13217,7 @@
     const [leadT, leadSteps] = GA3_LEAD[sub] || ['Manage your vehicles.', [GA3_SAVE]];
     const mineStep = sub !== 'mine' ? -1 : Object.keys(S.ga.open).some(k => k.startsWith(s.file + ':') && S.ga.open[k]) ? 2 : S.ga.garageKey ? 1 : 0;
     const lead = `<div class="ga3-lead vc-ga-lead"><p class="ga3-lead-t">${leadT}</p>${ga3Steps(leadSteps, mineStep)}</div>`;
-    return head + `<div class="ga-sum vc-ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>` + gaSubTabs(s, plan, sub) + expBar + `<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>`;
+    return head + `<div class="ga-sum vc-ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>` + gaSubTabs(s, plan, sub) + (sub === 'flying' ? '' : expBar) + `<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>`;
   }
 
   // Segmented sub-navigation bar inside Garage: Your garages · Add a car · Police & emergency · Edition & Special · Garages and properties
@@ -12550,6 +13249,7 @@
       ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount), specPicks],
       ['props', 'Garages and properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
       ['share', 'Share & import', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
+      ['flying', 'Modded Vehicles', 'send', `${nf.format(GA_FLYING_VEHICLES.length)} · Working on PS5`, Object.values(g.merges || {}).filter(m => m?._flyId).length],
     ];
     return `<nav class="ga-tabs vc-ga-tabs" role="tablist" aria-label="Garage sections">${tabs.map(([id, label, icon, count, staged, pulse]) => `
       <button type="button" class="ga-tab vc-ga-tab vc-ga-tab--${id}${sub === id ? ' is-on' : ''}${pulse ? ' is-pulse' : ''}" role="tab" id="ga-tab-${id}" aria-selected="${sub === id}" aria-controls="ga-stage" tabindex="${sub === id ? 0 : -1}" data-act="ga-sub" data-sub="${id}">
@@ -12734,6 +13434,7 @@
     special: ['Add edition cars, standout looks and special vehicles.', ['Pick a car', 'Select Add', GA3_SAVE]],
     props: ['Give your save garages and properties, so you have more spots.', ['Turn on a garage or property', GA3_SAVE]],
     share: ['Share your modded cars with short VV- codes, or import a shared car into a free garage spot.', ['Share a car or paste a VV- / VC- / SGV1- code', 'Check its parts and pick a garage spot', GA3_SAVE]],
+    flying: ['Import PS5-verified Modded Vehicles (Flying Boats & Invisible Car) directly into any garage or parking spot — click Preview to see each build in-game.', ['Click Preview on any card to inspect the PS5 screenshot', 'Pick an empty garage or parking spot (or a car to replace) and click + Add to Garage / Spot', GA3_SAVE]],
   };
   // the changes waiting on a spot: a car picked for it, a parked car removed, replaced or changed
   function ga3SpotWaiting(file, o) {
@@ -14786,7 +15487,10 @@
   function geForeign(file, car) {
     const out = {}, picks = gePicks(file, car);
     if (car.kind === 'car') for (const [sl, x] of Object.entries(car.v.mods?.slots || {})) if (x?.other && x.part) out[sl] = {part: x.part, from: String(x.other), saved: true};
-    for (const [sl, x] of Object.entries(geSwaps(file, car))) if (x?.part) out[sl] = x.from ? x : {...x, from: geDonorOf(x.part)};
+    for (const [sl, x] of Object.entries(geSwaps(file, car))) {
+      if (x?.remove) delete out[sl];
+      else if (x?.part) out[sl] = x.from ? x : {...x, from: geDonorOf(x.part)};
+    }
     for (const sl of Object.keys(picks)) delete out[sl];
     return out;
   }
@@ -14831,15 +15535,17 @@
     if (cat.error) return sec(`<p class="ge-fine">${esc(T('This car has no slots that parts from other cars go in.'))}</p>`);
     const donor = (E.psDonor ||= {})[car.id] || '', X = gaIndex(S.garage[s.file]);
     const nameOf = h => X.byId.get(h)?.label || cat.donors.find(d => d.model === h)?.label || h;
-    const mine = geSwaps(s.file, car), foreign = geForeign(s.file, car), labelOf = sl => T(cat.slots.find(x => x.slot === sl)?.label || sl);
+    const mine = geSwaps(s.file, car), foreign = geForeign(s.file, car), labelOf = sl => T(cat.slots.find(x => x.slot === sl)?.label || gmLabels()[sl] || sl);
     const legend = `<dl class="ge-ps-legend">${['fits', 'mayNotShow', 'unsupported'].map(g => `<div><dt><span class="ga-flag ge-ps-g is-${g}">${esc(T(GE_PS_GRADE[g]))}</span></dt><dd>${esc(T(g === 'fits' ? GE_PS_WHY.fits : g === 'mayNotShow' ? 'This car has the slot, but the part’s mount point isn’t known on it, so the game may leave it off.' : GE_PS_WHY.no_slot))}</dd></div>`).join('')}</dl>`;
     // what is on the car now from other cars: each with the way back
     const onNow = Object.entries(foreign).map(([sl, x]) => {
       const opt = (slots || []).find(y => y.slot === sl), back = x.saved ? (opt?.nullable !== false
-        ? `<button type="button" class="btn small quiet" data-act="ge-ps-stock" data-slot="${esc(sl)}"${writes ? '' : ' disabled'}>${ic('restore')}Back to stock</button>`
+        ? `<button type="button" class="btn small quiet" data-act="ge-ps-stock" data-slot="${esc(sl)}"${writes ? '' : ' disabled'}>${ic('restore')}${opt ? 'Back to stock' : 'Remove forced part'}</button>`
         : `<span class="ge-fine">${esc(T('To take it off, pick one of this car’s own parts for this slot under Parts.'))}</span>`)
         : `<button type="button" class="btn small quiet" data-act="ge-ps-off" data-slot="${esc(sl)}">${ic('restore')}Take it off this car</button>`;
-      return `<li><span>${esc(labelOf(sl))}:</span> ${x.from ? `<span data-no-i18n>${esc(nameOf(x.from))}</span>` : GE_PS.names[x.part] ? `<span data-no-i18n>${esc(GE_PS.names[x.part])}</span>` : `<span>${esc(T('A part from another car'))}</span>`} ${x.saved ? `<span class="ga-flag">${esc(T('In the save'))}</span>` : `<span class="ga-flag new">${esc(T(writes ? 'Will be fitted' : 'Tried on'))}</span>`} ${back}</li>`;
+      const stateTag = x.saved ? `<span class="ga-flag">${esc(T(opt ? 'In the save' : 'Forced in save'))}</span>`
+        : `<span class="ga-flag new">${esc(T(writes ? (x.force ? 'Will be force-fitted' : 'Will be fitted') : (x.force ? 'Force tried on' : 'Tried on')))}</span>`;
+      return `<li><span>${esc(labelOf(sl))}:</span> ${x.from ? `<span data-no-i18n>${esc(nameOf(x.from))}</span>` : GE_PS.names[x.part] ? `<span data-no-i18n>${esc(GE_PS.names[x.part])}</span>` : `<span>${esc(T('A part from another car'))}</span>`} ${stateTag} ${back}</li>`;
     }).join('');
     const picked = onNow ? `<div class="ge-ps-now"><h5 class="ga3-pgroup-h">${esc(T('On this car from other cars'))}</h5><ul class="ge-ps-list">${onNow}</ul></div>` : '';
     const tryNote = writes ? '' : `<p class="ge-fine">${esc(T(car.kind === 'model' ? 'Add this car to write its parts. You can try them on here.' : 'These are only tried on in 3D here. They are written into a parked car when Experimental is on.'))}</p>`;
@@ -14870,8 +15576,9 @@
         const forceOn = !!E.psForce;
         const forceBar = no.length ? `<div class="row" style="margin:6px 0 8px"><button type="button" class="btn small${forceOn ? ' primary' : ' quiet'}" data-act="ge-ps-force" aria-pressed="${forceOn}">${ic('wrench')}${forceOn ? 'Force fit: ON (all slots unlocked)' : 'Force fit unsupported parts'}</button></div>` : '';
         if (no.length) list += `${forceBar}<details class="ge-ps-no"${forceOn ? ' open' : ''}><summary>${esc(T(`${no.length} of its parts can’t be fitted normally: this car has no matching slot`))}</summary><ul class="ge-ps-list">${no.map(x => {
+          if (x.name) GE_PS.names[x.part] = x.name;
           const on = mine[x.slot]?.part === x.part;
-          return `<li class="ge-ps-part${on ? ' is-on' : ''}"><span class="ge-ps-nm">${esc(T(x.slot in gmLabels() ? gmLabels()[x.slot] : x.slot))}</span>${x.name ? ` <span data-no-i18n>${esc(x.name)}</span>` : ''}<span class="ga-flag ge-ps-g is-unsupported">${esc(T(GE_PS_GRADE.unsupported))}</span>${forceOn ? `<button type="button" class="btn small${on ? ' primary' : ''}" data-act="ge-ps-fit" data-slot="${esc(x.slot)}" data-part="${esc(x.part)}" data-from="${esc(donor)}" aria-pressed="${on}">${on ? 'Fitted (Forced)' : 'Force fit'}</button>` : ''}</li>`;
+          return `<li class="ge-ps-part${on ? ' is-on' : ''}"><span class="ge-ps-nm">${esc(T(x.slot in gmLabels() ? gmLabels()[x.slot] : x.slot))}</span>${x.name ? ` <span data-no-i18n>${esc(x.name)}</span>` : ''}<span class="ga-flag ge-ps-g is-unsupported">${esc(T(GE_PS_GRADE.unsupported))}</span>${forceOn ? `<button type="button" class="btn small${on ? ' primary' : ''}" data-act="ge-ps-fit" data-slot="${esc(x.slot)}" data-part="${esc(x.part)}" data-from="${esc(donor)}" data-force="1" aria-pressed="${on}">${on ? 'Fitted (Forced)' : 'Force fit'}</button>` : ''}</li>`;
         }).join('')}</ul></details>`;
       }
     }
@@ -14971,7 +15678,7 @@
     ['Flush (+2)', {spacing_all: 2, spacing_front: 0, spacing_rear: 0}],
     ['Street Grip', {spacing_all: 3, width_all: 2, camber_front: -1, camber_rear: -1, suspension_all: -3}],
     ['Drift Spec', {spacing_all: 5, width_all: 1, camber_front: -4, camber_rear: -2, suspension_all: -5}],
-    ['Drag Launch', {spacing_front: -1, spacing_rear: 6, width_rear: 4, size_rear: 3, suspension_front: 2, suspension_rear: -2}],
+    ['Drag Launch', {spacing_front: -1, spacing_rear: 6, width_rear: 4, wheel_size_rear: 3, suspension_front: 2, suspension_rear: -2}],
     ['Track (+8)', {spacing_all: 8, width_all: 3, camber_all: -2, suspension_all: -4}],
     ['Max (+10)', {spacing_all: 10, spacing_front: 0, spacing_rear: 0}],
     ['Staggered', {spacing_all: 0, spacing_front: 4, spacing_rear: 10}],
@@ -14982,8 +15689,8 @@
     ['Factory (0)', {suspension_all: 0, suspension_front: 0, suspension_rear: 0}],
     ['Drag Rake', {suspension_all: 0, suspension_front: 3, suspension_rear: -3}],
     ['Lifted (+6)', {suspension_all: 6, suspension_front: 0, suspension_rear: 0}],
-    ['Off-Road (+12)', {suspension_all: 12, spacing_all: 4, size_all: 4}],
-    ['Monster (+20)', {suspension_all: 20, spacing_all: 6, size_all: 6}],
+    ['Off-Road (+12)', {suspension_all: 12, spacing_all: 4, wheel_size_all: 4}],
+    ['Monster (+20)', {suspension_all: 20, spacing_all: 6, wheel_size_all: 6}],
   ];
   const GE_STANCE_FALLBACK = [
     {key: 'spacing_all', group: 'spacing', axle: 'all', label: 'Wheel spacing (all 4)', min: -5, max: 12, seenMin: -2, seenMax: 10, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_'},
@@ -14995,9 +15702,9 @@
     {key: 'camber_all', group: 'camber', axle: 'all', label: 'Wheel camber (all 4)', min: -5, max: 5, seenMin: -2, seenMax: 3, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_'},
     {key: 'camber_front', group: 'camber', axle: 'front', label: 'Front camber', min: -5, max: 5, seenMin: -1, seenMax: 5, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_front_'},
     {key: 'camber_rear', group: 'camber', axle: 'rear', label: 'Rear camber', min: -5, max: 5, seenMin: -3, seenMax: 2, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_rear_'},
-    {key: 'size_all', group: 'size', axle: 'all', label: 'Wheel & tire size (all 4)', min: -5, max: 10, seenMin: -3, seenMax: 7, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_'},
-    {key: 'size_front', group: 'size', axle: 'front', label: 'Front wheel size', min: -5, max: 10, seenMin: -2, seenMax: 1, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_front_'},
-    {key: 'size_rear', group: 'size', axle: 'rear', label: 'Rear wheel size', min: -5, max: 10, seenMin: -3, seenMax: 5, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_rear_'},
+    {key: 'wheel_size_all', group: 'size', axle: 'all', label: 'Wheel & tire size (all 4)', min: -5, max: 10, seenMin: -3, seenMax: 7, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_'},
+    {key: 'wheel_size_front', group: 'size', axle: 'front', label: 'Front wheel size', min: -5, max: 10, seenMin: -2, seenMax: 1, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_front_'},
+    {key: 'wheel_size_rear', group: 'size', axle: 'rear', label: 'Rear wheel size', min: -5, max: 10, seenMin: -3, seenMax: 5, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_rear_'},
     {key: 'suspension_all', group: 'suspension', axle: 'all', label: 'Suspension height (all)', min: -10, max: 20, seenMin: -10, seenMax: 20, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_'},
     {key: 'suspension_front', group: 'suspension', axle: 'front', label: 'Front suspension height', min: -10, max: 14, seenMin: -10, seenMax: 14, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_front_'},
     {key: 'suspension_rear', group: 'suspension', axle: 'rear', label: 'Rear suspension height', min: -6, max: 14, seenMin: -6, seenMax: 14, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_rear_'},
@@ -15315,7 +16022,7 @@
     const carCondDirty = !!(pv?.key && g.condition?.[pv.key]);
     const carRadioDirty = !!(pv?.guid && pv.guid in (g.radios || {}));
     const carModsN = new Set([...Object.keys(picks), ...Object.keys(swaps)]).size;
-    const carTotalEdits = carModsN + carStanceN + (carFuelDirty ? 1 : 0) + (carCondDirty ? 1 : 0) + (carRadioDirty ? 1 : 0) + (pv?.key && g.plates[pv.key] ? 1 : 0);
+    const carTotalEdits = carModsN + carStanceN + (carFuelDirty ? 1 : 0) + (carCondDirty ? 1 : 0) + (carRadioDirty ? 1 : 0) + (pv?.key && g.plates[pv.key] ? 1 : 0) + (pv?.key && gaVehicleUnderglow(s.file, car).dirty ? 1 : 0);
 
     const rail = GE_RAIL.some(([k]) => k === E.rail) ? E.rail : 'more';
     const drill = E.slot || '';
@@ -15560,7 +16267,38 @@
         const curLF = E.lampF[car.id] || '', curLR = E.lampR[car.id] || '';
         const lampTints = [['', 'Stock'], ['#2a2c32', 'Smoked'], ['#0c0d10', 'Blackout'], ['#ff9d2e', 'Amber'], ['#64d2ff', 'Ice Blue'], ['#ff2e1f', 'Hellfire Red']];
         const hasFrontTint = canWrite && lightSlots.some(sl => sl.slot === 'light_tint_front');
+        const ug = gaVehicleUnderglow(s.file, car);
+        const canSaveUg = !!(pv?.mergeEdit && pv?.key);
+        const ugLiveColor = geResolvedUnderglow(s.file, car);
+        const ugPickerCol = gePickerUnderglowColor(s.file, car, vw);
+        const ugKitLabel = ug.front && ug.back ? 'Front + Back' : ug.front ? 'Front Only' : ug.back ? 'Back Only' : ugLiveColor ? '3D Preview' : 'Off';
+        const ugSwatches = GA_UNDERGLOW_SWATCHES.map(sw => {
+          const isOn = !!ugLiveColor && ugLiveColor === sw.hex;
+          const ring = isOn ? '2px solid #ff5522;box-shadow:0 0 0 2px rgba(255,85,34,.45)' : '1px solid rgba(255,255,255,.22)';
+          return `<button type="button" data-act="ge-ug-swatch" data-color="${esc(sw.hex)}" data-name="${esc(sw.name)}" title="${esc(sw.name)}${isOn ? ' · Active ✓' : ''}" style="width:28px;height:28px;border-radius:7px;border:${ring};background:${esc(sw.hex)};cursor:pointer;padding:0;color:#fff;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000">${isOn ? '✓' : ''}</button>`;
+        }).join('');
         inspBody = `${expHint}
+          <div class="vc-insp-grp">
+            <div class="vc-insp-gh-row">
+              <h5 class="vc-insp-gh">NEON UNDERGLOW</h5>
+              <span class="vc-bound-pill">${canSaveUg ? esc(ugKitLabel) : '3D Preview'}</span>
+            </div>
+            ${canSaveUg ? `<div class="vc-preset-row" style="gap:6px;margin-top:6px">
+              <button type="button" class="vc-preset-chip${ug.front ? ' is-on' : ''}" data-act="ge-ug-kit" data-part="front">${ug.front ? 'Front ✓' : '+ Front'}</button>
+              <button type="button" class="vc-preset-chip${ug.back ? ' is-on' : ''}" data-act="ge-ug-kit" data-part="back">${ug.back ? 'Back ✓' : '+ Back'}</button>
+              <button type="button" class="vc-preset-chip${ug.front && ug.back ? ' is-on' : ''}" data-act="ge-ug-kit" data-part="both">Full Kit</button>
+              <button type="button" class="vc-preset-chip${!ug.front && !ug.back && !ugLiveColor ? ' is-on' : ''}" data-act="ge-ug-kit" data-part="off">Off</button>
+              ${ug.dirty ? `<button type="button" class="vc-preset-chip" data-act="ge-ug-reset">Undo</button>` : ''}
+            </div>` : ''}
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
+              ${ugSwatches}
+              <label style="display:inline-flex;align-items:center;gap:5px;margin-left:2px;font-size:11px;color:rgba(255,255,255,.75)">
+                <input type="color" value="${esc(ugPickerCol)}" data-ge-ug-picker aria-label="Custom neon underglow color" title="Pick custom neon underglow color" style="width:28px;height:28px;padding:1px;border-radius:7px;border:1px solid rgba(255,60,60,.45);background:#0c0a0d;cursor:pointer">
+                <span>Custom</span>
+              </label>
+            </div>
+            <p class="ge-fine" style="margin-top:6px">${canSaveUg ? 'Stages Front (0x52b492a1) &amp; Back (0x15ceb2aa) underglow words directly to this vehicle’s save record and updates the 3D Showroom live.' : 'Live 3D Showroom underglow preview. Park this car in a garage with a save record to write underglow words to your save.'}</p>
+          </div>
           ${lightSlots.length ? `<div class="vc-insp-grp"><h5 class="vc-insp-gh">LIGHTS &amp; FLAMES</h5><div class="vc-insp-rows">${lightSlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot))).join('')}</div></div>` : '<p class="note">No light or exhaust flame slots listed for this model.</p>'}
           ${hasFrontTint ? `<div class="vc-insp-grp">
             <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">HEADLIGHT TINT</h5><span class="vc-bound-pill">Saves to game</span></div>
@@ -15648,7 +16386,7 @@
         || GE_RAIL_SLOTS.wheels.some(sl => sl in picks),
       paint: GE_RAIL_SLOTS.paint.some(sl => sl in picks),
       body: GE_RAIL_SLOTS.body.some(sl => sl in picks || sl in swaps),
-      lights: GE_RAIL_SLOTS.lights.some(sl => sl in picks),
+      lights: GE_RAIL_SLOTS.lights.some(sl => sl in picks) || !!(pv?.key && gaVehicleUnderglow(s.file, car).dirty),
       interior: GE_RAIL_SLOTS.interior.some(sl => sl in picks),
       plate: !!(pv?.key && g.plates[pv.key]) || GE_RAIL_SLOTS.plate.some(sl => sl in picks),
       more: carFuelDirty || ['suspension_all', 'suspension_front', 'suspension_rear'].some(k => k in (g.stance?.[pv?.key] || {}))
@@ -15719,12 +16457,24 @@
           </div>
 
           <div class="vc-stage-ctrls" role="group" aria-label="Showroom camera and lighting">
-            <button type="button" class="vc-stage-cbtn${E.lightMode === 'room' ? ' is-on' : ''}" data-act="ge-light-toggle" title="Toggle Day / Night showroom lighting" aria-pressed="${E.lightMode === 'room'}">${ic('moon')}</button>
-            <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="reset" ${dis} title="Reset camera view">${ic('focus')}</button>
+            <button type="button" class="vc-stage-cbtn${vw?.stageMode === 'night' || vw?.stageMode === 'day' ? ' is-on' : ''}" data-act="ge-stage" data-mode="${vw?.stageMode === 'night' ? 'day' : vw?.stageMode === 'day' ? 'studio' : 'night'}" title="Lighting: ${esc(vw?.stageMode || 'studio')} (click to cycle Studio / Night / Day)" aria-pressed="${vw?.stageMode === 'night'}">${ic('moon')}</button>
+            <button type="button" class="vc-stage-cbtn${vw?.headlightsOn ? ' is-on' : ''}" data-act="ge-headlights" aria-pressed="${!!vw?.headlightsOn}" ${dis} title="Toggle Headlights &amp; Taillights">${ic('headlight')}</button>
+            <button type="button" class="vc-stage-cbtn${vw?.brakesOn ? ' is-on' : ''}" data-act="ge-brakes" aria-pressed="${!!vw?.brakesOn}" ${dis} title="Toggle Brake Lights">BRK</button>
+            <button type="button" class="vc-stage-cbtn${vw?.hazardsOn ? ' is-on' : ''}" data-act="ge-hazards" aria-pressed="${!!vw?.hazardsOn}" ${dis} title="Toggle Hazard Flashers">HZD</button>
+            <button type="button" class="vc-stage-cbtn${vw?.underglowColor ? ' is-on' : ''}" data-act="ge-underglow" aria-pressed="${!!vw?.underglowColor}" ${dis} title="Toggle Live Neon Underglow">NEON</button>
+            <input type="color" value="${esc(gePickerUnderglowColor(s.file, car, vw))}" data-ge-underglow-color aria-label="Underglow neon color" title="Pick Underglow Neon Color" ${dis} style="width:26px;height:26px;padding:1px;border-radius:6px;border:1px solid rgba(255,60,60,.45);background:#0c0a0d;cursor:pointer">
+            <button type="button" class="vc-stage-cbtn${vw?.wheelSpin ? ' is-on' : ''}" data-act="ge-wheelspin" aria-pressed="${!!vw?.wheelSpin}" ${dis} title="Spin Wheels">${ic('wheel')}</button>
+            <button type="button" class="vc-stage-cbtn" data-act="ge-cam" data-cam="auto" ${dis} title="Reset camera view">${ic('focus')}</button>
             <button type="button" class="vc-stage-cbtn${vw?.spin ? ' is-on' : ''}" data-act="ge-spin" aria-pressed="${!!vw?.spin}" ${dis} title="Turntable spin">${ic('refresh')}</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="in" ${dis} title="Zoom in">${ic('plus')}</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="out" ${dis} title="Zoom out">${ic('minus')}</button>
             ${vw?.hasSirens ? `<button type="button" class="vc-stage-cbtn${vw.sirens.on ? ' is-on' : ''}" data-act="ge-lights" aria-pressed="${!!vw.sirens.on}" ${dis} title="Light bar">${ic('sparkles')}</button>` : ''}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 0;justify-content:center;align-items:center" role="group" aria-label="Camera angle presets">
+            <span style="font-size:11px;opacity:.75;margin-right:4px">Stage: <strong>${esc((vw?.stageMode || 'studio').toUpperCase())}</strong></span>
+            ${[['auto', '3/4 Front'], ['front', 'Front'], ['side', 'Side'], ['rear', '3/4 Rear'], ['top', 'Top'], ['wheels', 'Wheels']].map(([k, lbl]) =>
+              `<button type="button" class="btn small${(vw?.camPreset || 'auto') === k ? ' primary' : ' quiet'}" style="padding:3px 9px;font-size:11px" data-act="ge-cam" data-cam="${k}" ${dis}>${lbl}</button>`
+            ).join('')}
           </div>
 
           <div class="vc-studio-dock">
@@ -15827,6 +16577,7 @@
       GE.viewer.setWindowTint?.(S.ga.ge.tint[car.id] || 0);
       if (S.ga.ge.lampF?.[car.id] || S.ga.ge.lampR?.[car.id]) GE.viewer.setLampTint?.(S.ga.ge.lampF?.[car.id] || null, S.ga.ge.lampR?.[car.id] || null);
       GE.viewer.setLights?.(S.ga.ge.lightMode === 'room' ? 'room' : 'studio');
+      GE.viewer.setUnderglow?.(s0 ? geResolvedUnderglow(s0.file, car) : null, true);
       if (same && GE.viewer.spin) GE.viewer.setSpin(false);
       GE.key = key; GE.fail = ''; GE.msg = '';
       drawn = true; m3dDrawn(done);
@@ -16008,33 +16759,113 @@
       if (stagedReal && dirty(s)) toast(`Staged ${lbl} headlight tint — click Save edits!`, 'ok');
       return;
     }
+    if (a === 'ge-ug-kit') {
+      const car = geCar(), pv = car?.kind === 'car' ? car.v : null;
+      if (!s || !car || !pv?.mergeEdit || !pv.key) return;
+      const part = b.dataset.part || 'both';
+      const curUg = gaVehicleUnderglow(s.file, car);
+      const wantFront = part === 'front' ? !curUg.front : part === 'both' ? true : part === 'off' ? false : curUg.front;
+      const wantBack = part === 'back' ? !curUg.back : part === 'both' ? true : part === 'off' ? false : curUg.back;
+      const m = gaMergeEnsure(s.file, pv.key);
+      m.addWords ||= [];
+      m.dropWords ||= [];
+      const setWord = (w, want, hasSaved) => {
+        m.addWords = m.addWords.filter(x => gaNormHex(x) !== w);
+        m.dropWords = m.dropWords.filter(x => gaNormHex(x) !== w);
+        if (want && !hasSaved) m.addWords.push('0x' + w);
+        if (!want && hasSaved) m.dropWords.push('0x' + w);
+      };
+      setWord('52b492a1', wantFront, curUg.savedFront);
+      setWord('15ceb2aa', wantBack, curUg.savedBack);
+      if (!wantFront && !wantBack && S.ga.mergeUnderglow) delete S.ga.mergeUnderglow[pv.key];
+      gaMergePrune(s.file, pv.key);
+      geSyncUnderglowForKey(s.file, pv.key);
+      gaTidy(s.file); gaRender();
+      if (dirty(s)) S.pendingCollapsed = false;
+      return;
+    }
+    if (a === 'ge-ug-swatch') {
+      const car = geCar(), hex = gaNormColor(b.dataset.color);
+      if (!s || !car || !hex) return;
+      const pv = car.kind === 'car' ? car.v : null;
+      if (pv?.mergeEdit && pv.key) {
+        const curUg = gaVehicleUnderglow(s.file, car);
+        if (!curUg.front && !curUg.back) {
+          const m = gaMergeEnsure(s.file, pv.key);
+          m.addWords ||= [];
+          m.dropWords = (m.dropWords || []).filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+          if (!curUg.savedFront && !m.addWords.some(w => gaNormHex(w) === '52b492a1')) m.addWords.push('0x52b492a1');
+          if (!curUg.savedBack && !m.addWords.some(w => gaNormHex(w) === '15ceb2aa')) m.addWords.push('0x15ceb2aa');
+        }
+        (S.ga.mergeUnderglow ||= {})[pv.key] = hex;
+        gaMergePrune(s.file, pv.key);
+        geSyncUnderglowForKey(s.file, pv.key);
+        gaTidy(s.file); gaRender();
+        toast(`Applied ${b.dataset.name || hex.toUpperCase()} neon underglow.`, 'ok');
+      } else {
+        (E.underglow ||= {})[car.id] = {color: hex, on: true, manual: true};
+        v?.setUnderglow?.(hex);
+        geRefresh();
+      }
+      return;
+    }
+    if (a === 'ge-ug-reset') {
+      const car = geCar(), pv = car?.kind === 'car' ? car.v : null;
+      if (!s || !car || !pv?.key) return;
+      const g = gaDraft(s.file), m = g.merges?.[pv.key];
+      if (m?.addWords) m.addWords = m.addWords.filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+      if (m?.dropWords) m.dropWords = m.dropWords.filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+      if (S.ga.mergeUnderglow) delete S.ga.mergeUnderglow[pv.key];
+      if (E.underglow) delete E.underglow[car.id];
+      gaMergePrune(s.file, pv.key);
+      geSyncUnderglowForKey(s.file, pv.key);
+      gaTidy(s.file); gaRender();
+      toast('Reset staged neon underglow edits.', 'ok');
+      return;
+    }
     if (a === 'ge-reset') {
       const car = geCar(), g = s && gaDraft(s.file);
-      if (car?.kind === 'car') { delete g.mods[car.v.key]; delete g.finishes[car.v.key]; delete g.swaps[car.v.key]; delete g.stance[car.v.key]; delete g.fuel[car.v.key]; delete g.condition[car.v.key]; if (car.v.guid) delete g.radios[car.v.guid]; } else if (car?.kind === 'add') delete car.a.mods; else if (car) delete E.look[car.id];
+      if (car?.kind === 'car') {
+        delete g.mods[car.v.key]; delete g.finishes[car.v.key]; delete g.swaps[car.v.key]; delete g.stance[car.v.key]; delete g.fuel[car.v.key]; delete g.condition[car.v.key];
+        if (car.v.guid) delete g.radios[car.v.guid];
+        const m = g.merges?.[car.v.key];
+        if (m?.addWords) m.addWords = m.addWords.filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+        if (m?.dropWords) m.dropWords = m.dropWords.filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+        if (S.ga.mergeUnderglow) delete S.ga.mergeUnderglow[car.v.key];
+        if (s) gaMergePrune(s.file, car.v.key);
+      } else if (car?.kind === 'add') delete car.a.mods; else if (car) delete E.look[car.id];
       if (car && E.psLook) delete E.psLook[car.id];
-      gaTidy(s.file); GE.viewer?.setStance?.(car ? geCurrentStance(s.file, car) : null); gaRender(); return;
+      if (car && E.underglow) delete E.underglow[car.id];
+      gaTidy(s.file); GE.viewer?.setStance?.(car ? geCurrentStance(s.file, car) : null); GE.viewer?.setUnderglow?.(car && s ? geResolvedUnderglow(s.file, car) : null); gaRender(); return;
     }
     if (a === 'ge-ps-open') { (E.ps ||= {})[E.sel] = true; geRefresh(); $('#ge-ps-donor')?.focus({preventScroll: true}); return; }
     if (a === 'ge-ps-force') { E.psForce = !E.psForce; geRefresh(); return; }
     if (a === 'ge-ps-fit' || a === 'ge-ps-off') {         // a part from another car on (or off) the car (PARTS FROM OTHER CARS)
       const car = geCar(), g = s && gaDraft(s.file), sl = b.dataset.slot;
       if (!car || !g || !/^[a-z0-9_]{1,40}$/.test(sl || '')) return;
+      const forced = b.dataset.force === '1';
+      if (a === 'ge-ps-fit' && forced && car.kind === 'car' && car.v.modEdit && !gaExpOn(s.file)) gaExpSet(true);
       const writes = geSwapWrites(s.file, car), store = writes ? (g.swaps[car.v.key] ||= {}) : ((E.psLook ||= {})[car.id] ||= {});
       const on = a === 'ge-ps-fit' && store[sl]?.part !== b.dataset.part && /^[0-9a-f]{8}$/.test(b.dataset.part || '');
-      if (on) store[sl] = {part: b.dataset.part, from: /^[0-9a-f]{8}$/.test(b.dataset.from || '') ? b.dataset.from : ''}; else delete store[sl];
+      if (on) store[sl] = {part: b.dataset.part, from: /^[0-9a-f]{8}$/.test(b.dataset.from || '') ? b.dataset.from : '', ...(forced ? {force: true} : {})}; else delete store[sl];
       // one part per slot: a mod picked for the slot gives way
       if (on && car.kind === 'car' && g.mods[car.v.key]) { delete g.mods[car.v.key][sl]; if (!Object.keys(g.mods[car.v.key]).length) delete g.mods[car.v.key]; }
       if (on && E.look[car.id]) delete E.look[car.id][sl];
       if (writes && !Object.keys(store).length) delete g.swaps[car.v.key];
-      gaTidy(s.file); E.want = E.want || gpAuto(); geRefresh();
+      gaTidy(s.file); E.want = E.want || gpAuto(); geRefresh(); renderPending(); renderCounts();
       $(`[data-act="ge-ps-fit"][data-slot="${CSS.escape(sl)}"][data-part="${CSS.escape(b.dataset.part || '')}"]`)?.focus({preventScroll: true});
       return;
     }
     if (a === 'ge-ps-stock') {                            // a part from another car in the save back to the stock (a mod)
       const car = geCar(), g = s && gaDraft(s.file), sl = b.dataset.slot;
       if (!car || car.kind !== 'car' || !geSwapWrites(s.file, car) || !/^[a-z0-9_]{1,40}$/.test(sl || '')) return;
-      (g.mods[car.v.key] ||= {})[sl] = null;
-      if (g.swaps[car.v.key]) { delete g.swaps[car.v.key][sl]; if (!Object.keys(g.swaps[car.v.key]).length) delete g.swaps[car.v.key]; }
+      const hasNativeSlot = (geSlots(s.file, car.model) || []).some(y => y.slot === sl);
+      if (hasNativeSlot) {
+        (g.mods[car.v.key] ||= {})[sl] = null;
+        if (g.swaps[car.v.key]) { delete g.swaps[car.v.key][sl]; if (!Object.keys(g.swaps[car.v.key]).length) delete g.swaps[car.v.key]; }
+      } else {
+        (g.swaps[car.v.key] ||= {})[sl] = {part: null, from: '', force: true, remove: true};
+      }
       gaTidy(s.file); gaRender(); return;
     }
     if (a === 'ge-siren-reset') {
@@ -16190,6 +17021,26 @@
     }
     if (!v) return;
     if (a === 'ge-3d') { geTurn(b.dataset.do); return; }
+    if (a === 'ge-cam') { v.setCamPreset?.(b.dataset.cam || 'auto'); geRefresh(); return; }
+    if (a === 'ge-stage') { v.setStageMode?.(b.dataset.mode || 'studio'); geRefresh(); return; }
+    if (a === 'ge-headlights') { v.setHeadlights?.(!v.headlightsOn); geRefresh(); return; }
+    if (a === 'ge-brakes') { v.setBrakes?.(!v.brakesOn); geRefresh(); return; }
+    if (a === 'ge-hazards') { v.setHazards?.(!v.hazardsOn); geRefresh(); return; }
+    if (a === 'ge-underglow') {
+      const car = geCar();
+      E.underglow ||= {};
+      if (v.underglowColor) {
+        if (car) E.underglow[car.id] = {color: v.underglowColor, on: false, manual: true};
+        v.setUnderglow?.(null);
+      } else {
+        const col = $('[data-ge-underglow-color]')?.value || (car && E.underglow[car.id]?.color) || (s && car && gaVehicleUnderglow(s.file, car).color) || '#ff2a2a';
+        if (car) E.underglow[car.id] = {color: col, on: true, manual: true};
+        v.setUnderglow?.(col);
+      }
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-wheelspin') { v.setWheelSpin?.(!v.wheelSpin); geRefresh(); return; }
     if (a === 'ge-spin') { v.setSpin(!v.spin); geRefresh(); return; }
     if (a === 'ge-lights') { v.setSirens(!v.sirens.on); geRefresh(); return; }
   }
@@ -16742,17 +17593,20 @@
     }),
     ...(g.fleet?.radioAll ? [{label: 'Fleet: Car radio (all cars)', value: '', newValue: (G.radioStations || []).find(x => x.id === g.fleet.radioAll)?.label || g.fleet.radioAll}] : []),
     ...Object.entries(g.merges || {}).map(([key, m]) => {
-      const v = (G.vehicles || []).find(x => x.key === key);
-      const toM = m.model ? X.byId.get(m.model)?.label || m.model : (v ? name(v.model) : key);
+      const isSpot = key.startsWith('spot:');
+      const v = isSpot ? null : (G.vehicles || []).find(x => x.key === key);
+      const targetLabel = isSpot ? gaSpotWords(file, key.slice(5)) : (v ? name(v.model) : key);
+      const toM = m.model ? X.byId.get(m.model)?.label || m.model : targetLabel;
       const parts = [];
       if (m.model) parts.push(`Morph → ${toM}${m.syncSpec ? ' (sync spec)' : ' (keep slot spec)'}`);
       if (m.donorKey) { const dv = (G.vehicles || []).find(x => x.key === m.donorKey); parts.push(`${m.mode === 'replace' ? 'Replace' : 'Stack'} mods from ${dv ? name(dv.model) : m.donorKey}`); }
       if (m.donorModel) parts.push(`${m.mode === 'replace' ? 'Replace' : 'Stack'} ${X.byId.get(m.donorModel)?.label || m.donorModel} parts`);
-      if (m.addWords?.length) parts.push(`+${m.addWords.length} word${m.addWords.length === 1 ? '' : 's'}`);
+      if (m.mode === 'exact' && m.addWords?.length) parts.push(`Exact ${m.addWords.length} parts`);
+      else if (m.addWords?.length) parts.push(`+${m.addWords.length} word${m.addWords.length === 1 ? '' : 's'}`);
       if (m.dropWords?.length) parts.push(`-${m.dropWords.length} word${m.dropWords.length === 1 ? '' : 's'}`);
       if (m.plate) parts.push(`Plate ${m.plate}`);
       else if (m.copyPlate) parts.push('Copy donor plate');
-      return {label: `Vehicle Merge: ${v ? name(v.model) : key}`, value: v ? name(v.model) : key, newValue: parts.join(' · ') || 'Merged'};
+      return {label: `Vehicle Merge: ${targetLabel}`, value: targetLabel, newValue: parts.join(' · ') || 'Merged'};
     }),
     ...Object.keys(g.bring || {}).map(id => {
       const v = (G.vehicles || []).find(x => x.guid === id || x.key === id);
@@ -18130,12 +18984,20 @@
     const activeWeatherId = typeof d.weather === 'string' ? d.weather : (W?.preset || '');
     const weatherPresets = (W?.presets || []).map(p => {
       const on = activeWeatherId === p.id;
-      return `<button type="button" class="btn small vc-tp-btn${on ? ' is-on' : ''}" data-act="vc-weather-preset" data-preset="${esc(p.id)}" aria-pressed="${on}">${esc(p.label)}</button>`;
+      const inSave = W?.preset === p.id;
+      return `<button type="button" class="btn small vc-tp-btn${on ? ' is-on' : ''}" data-act="vc-weather-preset" data-preset="${esc(p.id)}" aria-pressed="${on}">${esc(p.label)}${inSave ? ' <span style="opacity:.85;font-size:10px">✓ In save</span>' : ''}</button>`;
     }).join('');
     const weatherCard = W && weatherPresets ? worldField('Weather & Season Cycle', 'tested',
-      `Now ${esc(W.label || 'Unknown')} (SimpleVariables WeatherTypeSeason / WeatherTypeCycle). GTA VI picks daily weather from the active season cycle — Winter stays mostly clear, while Summer and Autumn bring heavy rain, storms and hurricanes.`,
+      `Now ${esc(W.label || 'Unknown')} (SimpleVariables & Persistence WeatherTypeSeason / WeatherTypeCycle). Pick a story season cycle or force direct weather like Snow, Blizzard, Xmas, Halloween, or Thunder.`,
       `<div class="vc-time-presets" role="group" aria-label="Weather season cycle presets" data-no-i18n>${weatherPresets}</div>
        ${d.weather ? pp3Waiting(`Will switch to ${esc((W.presets || []).find(p => p.id === d.weather)?.label || d.weather)}.`, `data-act="world-undo" data-what="weather"`) : ''}`) : '';
+    const TUT = w.tutorials;
+    const tutPending = (TUT?.remainingEscalations || 0) + (TUT?.remainingShopIntros || 0);
+    const tutorialsCard = TUT ? worldField('Tutorial Pop-ups & Shop Intros', 'tested',
+      TUT.allSilent ? 'All evidenced tutorial escalations and shop intro pop-ups are already marked seen in this save.'
+        : `${tutPending} tutorial/shop intro pop-up${tutPending === 1 ? '' : 's'} still pending in this save. Mark them seen to stop early-game tutorial interruptions.`,
+      d.skipTutorials ? pp3Waiting('Will silence all pending tutorial pop-ups & shop intros.', `data-act="world-undo" data-what="skipTutorials"`)
+        : `<button type="button" class="btn small" data-act="vc-skip-tutorials" ${TUT.allSilent ? 'disabled' : ''}>${TUT.allSilent ? 'All tutorials silenced ✓' : `Silence tutorial pop-ups (${tutPending})`}</button>`) : '';
     const GM = w.gameModes;
     const gmExp = !!S.keep.gameModesExp;
     const activeGm = typeof d.gameMode === 'string' ? d.gameMode : (d.gameMode?.mode || '');
@@ -18176,7 +19038,7 @@
       <section class="group pp3-group vc-world-sec" aria-labelledby="pp3-hp-h"><div class="vc-world-sec-h"><h3 id="pp3-hp-h">${ic('health')}Health &amp; Armour</h3><span class="vc-sec-sub">Shared vitality &amp; vest protection</span></div><div class="pp3-cards">${health}${armour}</div></section>
       ${relationshipGroup(w.player, d)}
       ${charStateGroup(s)}
-      ${mapGroup(s, time + weatherCard + gameModesCard)}
+      ${mapGroup(s, time + weatherCard + tutorialsCard + gameModesCard)}
       ${worldStateGroup(s)}
       ${radioPhoneGroup(s)}</div>`;
   }
@@ -18865,7 +19727,7 @@
         : `Something walkable is ${nf2.format(r.high - r.street)} m higher here (a roof, a bridge, an upper floor or a slope). Choose Upper floor or roof to use it.`);
     }
     if (c === 'shore') lines.push('At sea level next to water: this may be the beach or shallow water.');
-    if (c === 'named') lines.push(r.spot.kind === 'save' ? 'Where the game itself loaded a player in.' : 'A place the game recorded a crime at.', r.spot.high ? 'High up, maybe indoors.' : '');
+    if (c === 'named') lines.push(r.spot.kind === 'save' ? 'Where the game itself loaded a player in.' : r.spot.kind === 'poi' ? 'Named Leonida map location (verified walkable ground).' : r.spot.kind === 'interior' ? 'MLO building interior location (verified walkable ground).' : 'A place the game recorded a crime at.', r.spot.high ? 'High up, maybe indoors.' : '');
     if (c === 'custom') lines.push('Your own height: only checked against the lowest walkable ground here.');
     if (c === 'skyfall') lines.push('Launches the active protagonist 1,000 m straight up above their current position for a classic Skyfall drop.');
     if (c === 'halo') lines.push('Teleports the active protagonist to the 2,500 m stratosphere ceiling directly above their current coordinates.');
@@ -18891,10 +19753,13 @@
   // the named spots, filtered by the search: a button each, the chosen one pressed
   function tpList(P, st, t) {
     const q = (st.q || '').trim().toLowerCase();
-    const xs = P.spots.filter(x => !q || `${x.area} ${tpName(x)} ${x.what}`.toLowerCase().includes(q));
+    const xs = P.spots.filter(x => !q || `${x.area} ${tpName(x)} ${x.what} ${x.kind}`.toLowerCase().includes(q));
     if (!xs.length) return `<li class="note">No named spot matches.</li>`;
-    return xs.map(x => `<li><button type="button" class="tp-spot" data-act="tp-spot" data-id="${esc(x.id)}" aria-pressed="${t?.spot === x.id}">
-      <span class="t" data-no-i18n>${esc(tpName(x))}</span><small><span data-no-i18n>${esc(x.area)}</span>${x.high ? ', <span>high up, maybe indoors</span>' : ''}</small></button></li>`).join('');
+    const cap = q ? 250 : 160;
+    const shown = xs.slice(0, cap);
+    return shown.map(x => `<li><button type="button" class="tp-spot" data-act="tp-spot" data-id="${esc(x.id)}" aria-pressed="${t?.spot === x.id}">
+      <span class="t" data-no-i18n>${esc(tpName(x))}</span><small><span data-no-i18n>${esc(x.area)}</span>${x.kind === 'interior' ? ', <span>MLO interior</span>' : ''}${x.high ? ', <span>high up, maybe indoors</span>' : ''}</small></button></li>`).join('')
+      + (xs.length > cap ? `<li class="note">Showing ${cap} of ${xs.length} spots — type in the search box to filter all ${P.spots.length} Leonida locations &amp; interiors.</li>` : '');
   }
   // the map's marks for this save: the marker, where it loads in now, the named spots
   function tpMarks(file) {
@@ -19567,6 +20432,10 @@
     ['reviveAmbientEvents', 'Revive exhausted ambient world events', 'Zeroes FamilyEngagement exhaust, attract, and engage counts in place and clears exhausted ambient interactions for free-roam.', 'Revive ambient events', 'None exhausted'],
     ['unlockArcadeCabinets', 'Unlock retro arcade cabinets, stages & high scores', 'Unlocks all 4 retro arcade games in the unlock lists, unlocks cabinet levels in ScriptArcadeGames with champion 99,999 high scores, and marks arcade stages completed.', 'Unlock arcade & scores', 'Already unlocked'],
     ['unlockPodcasts', 'Unlock locked podcast episodes in save', 'Unlocks any locked episode rows currently listed in ScriptPodcastEpisode PodcastEpisodeSaveData.', 'Unlock listed episodes', 'No locked episodes'],
+    ['finishGangOps', 'Clear discovered unfinished gang operations', 'Marks discovered-but-unfinished gang operations in Enterprises (0xdee848ca) as cleared, resolving all tasks and filling timestamps. Experimental.', 'Clear gang operations', 'All discovered ops cleared ✓'],
+    ['finishSideObjectives', 'Finish active ambient side objectives', 'Advances active (State 2) ambient side objectives in 0x86572177 with verified State-3 Flags to completed. Experimental.', 'Finish side objectives', 'No active side objectives ✓'],
+    ['unlockRacingSeries', 'Unlock racing series & race challenges', 'Unlocks all 16 verified GTA VI racing series and race challenge flags in the save unlock tables. Experimental.', 'Unlock racing series', 'Already unlocked ✓'],
+    ['unlockArcadeDroneFlags', 'Unlock arcade & drone-racing payment flags', 'Unlocks all 4 arcade cabinet and 14 drone-racing venue payment flags in the save unlock tables. Experimental.', 'Unlock arcade & drone flags', 'Already unlocked ✓'],
   ];
   function worldStateGroup(s) {
     const W = S.world[s.file] || {}, WS = W.worldstate, d = draftOf(s.file).world, dws = d.worldstate || {};
@@ -22035,6 +22904,13 @@
     const worldList = [w.time && {label: (w.time.month != null && w.time.month !== now?.clock?.month) || (w.time.day != null && w.time.day !== now?.clock?.day) ? 'Date & time' : 'Time of day',
         value: now ? `${two(now.clock.hour)}:${two(now.clock.minute)}:${two(now.clock.second ?? 0)} (${now.clock.day} ${monthName(now.clock.month)})` : '',
         newValue: `${two(w.time.hour ?? now?.clock?.hour ?? 0)}:${two(w.time.minute ?? now?.clock?.minute ?? 0)}:${two(w.time.second ?? 0)}${w.time.month != null || w.time.day != null ? ` (${w.time.day ?? now?.clock?.day ?? 1} ${monthName(w.time.month ?? now?.clock?.month ?? 1)})` : ''}`},
+      w.weather && {label: 'Weather & season', value: now?.weather?.label || '', newValue: (now?.weather?.presets || []).find(p => p.id === w.weather)?.label || String(w.weather)},
+      w.skipTutorials && {label: 'Tutorial pop-ups & shop intros', value: `${(now?.tutorials?.remainingEscalations || 0) + (now?.tutorials?.remainingShopIntros || 0)} pending`, newValue: 'All silenced'},
+      w.gameMode && (() => {
+        const id = typeof w.gameMode === 'string' ? w.gameMode : (w.gameMode?.mode || '');
+        const lbl = (now?.gameModes?.modes || []).find(m => m.id === id)?.label || id;
+        return {label: 'Story Game Mode', value: 'Current save', newValue: lbl};
+      })(),
       w.health != null && {label: 'Health', value: now ? now.health : '', newValue: w.health},
       w.armour && {label: 'Armour', value: now ? now.armour : '', newValue: 'full'},
       w.radio?.unlock && {label: 'Locked radio tracks', value: now?.radio ? now.radio.lockedMusic + now.radio.lockedTalk : '', newValue: now?.radio ? (w.radio.unlock === 'all' ? 0 : now.radio.lockedTalk) : 0},
@@ -22471,6 +23347,13 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a === 'vc-skip-tutorials') {
+      const s = slotOf(S.slot), w = S.world[s?.file];
+      if (!s || !w || w.tutorials?.allSilent) return;
+      draftOf(s.file).world.skipTutorials = true;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
     if (a === 'gm-exp-toggle') {
       S.keep.gameModesExp = !!b.checked;
       const s = slotOf(S.slot);
@@ -22688,7 +23571,7 @@
       const job = S.state?.job || {};
       const lines = Array.isArray(job.log) ? job.log : [];
       const report = [
-        `InfamousGTA6 Editor v1.0.5 — PS5 Overwrite Lab Report`,
+        `InfamousGTA6 Editor v1.0.7 — PS5 Overwrite Lab Report`,
         `Mode: ${S.overwriteMode || 'default'} | Status: ${job.status || 'idle'} | Stage: ${job.stage || 'none'} | Hint: ${typeof job.hint === 'string' ? job.hint : (job.hint?.code || 'none')}`,
         `Firmware: ${S.state?.console?.firmware || 'unknown'} | Slot count: ${(S.state?.slots || []).length}`,
         `--- Activity Log (${lines.length} lines) ---`,
@@ -23047,6 +23930,15 @@
       return;
     }
     if (a.startsWith('cons-')) { onCons(a, b); return; }
+    if (a === 'dmg-undo') {
+      const s = slotOf(S.slot), d = s && draftOf(s.file);
+      if (d?.guns?.damageModes) {
+        d.guns.damageModes = d.guns.damageModes.filter(x => !(x.owner === b.dataset.who && x.guid === b.dataset.guid));
+        if (!d.guns.damageModes.length) delete d.guns.damageModes;
+        S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      }
+      return;
+    }
     if (a.startsWith('mammo-')) { onMissingAmmo(a, b); return; }
     if (a.startsWith('of-')) { onOutfits(a, b); return; }
     if (a.startsWith('rc-')) { onRemoveClothes(a, b); return; }
@@ -23140,7 +24032,11 @@
     }
     if (a === 'we-all-var' || a === 'we-all-mod') {
       const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who;
+      const G = S.detail[s.file]?.guns;
+      const ch = (G?.characters || []).find(c => c.key === who);
       const field = a === 'we-all-var' ? 'variants' : 'mods';
+      const left = Number(ch?.finishes?.[field] || 0);
+      if (!left) return;
       d.guns ||= {};
       d.guns[field] ||= {};
       if (d.guns[field][who] === 'all') delete d.guns[field][who]; else d.guns[field][who] = 'all';
@@ -23150,6 +24046,8 @@
     }
     if (a === 'we-discover') {
       const s = slotOf(S.slot), d = draftOf(s.file);
+      const left = Number(S.detail[s.file]?.guns?.discover?.missing || 0);
+      if (!left) return;
       d.guns ||= {};
       if (d.guns.discover) delete d.guns.discover; else d.guns.discover = true;
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
@@ -23786,7 +24684,168 @@
       const g = gaDraft(s.file), list = () => { const m = $('#ga-models'); if (m) m.innerHTML = gaModelList(s, gaPlan(s.file), gaCanAdd(s.file, gaPlan(s.file))); };
       if (a === 'ga-sub') {
         const sub = b.dataset.sub;
-        if (['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'props', 'share'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
+        if (['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'props', 'share', 'flying'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
+        return;
+      }
+      if (a === 'ga-fly-preview') {
+        const car = GA_FLYING_VEHICLES.find(x => x.id === b.dataset.fly);
+        if (car) openModdedPreview(car);
+        return;
+      }
+      if (a === 'ga-fly-undo') {
+        const fid = b.dataset.fly;
+        if (!fid) return;
+        let removed = 0;
+        for (const [mk, mv] of Object.entries(g.merges || {})) {
+          if (mv?._flyId === fid) {
+            delete g.merges[mk];
+            if (mk.startsWith('spot:')) {
+              const spId = mk.slice(5);
+              if (g.add?.[spId]) delete g.add[spId];
+            }
+            removed++;
+          }
+        }
+        gaTidy(s.file); gaRender();
+        if (removed) toast('Removed staged Modded Vehicle.', 'ok');
+        return;
+      }
+      if (a === 'ga-fly-spawn' || a === 'ga-fly-apply') {
+        try {
+          const car = GA_FLYING_VEHICLES.find(x => x.id === b.dataset.fly);
+          if (!car || !car.model || !/^[0-9a-f]{8}$/i.test(String(car.model))) {
+            toast('Invalid Modded Vehicle recipe — please reload and try again.', 'bad');
+            return;
+          }
+          const cleanWords = arr => Array.isArray(arr)
+            ? [...new Set(arr.map(w => String(w || '').trim()).filter(w => /^(0x)?[0-9a-f]{8}$/i.test(w)))]
+            : [];
+          const safeAdd = cleanWords(car.addWords);
+          const safeDrop = cleanWords(car.dropWords);
+          const safePlate = String(car.plate || '').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 8);
+          const isExact = car.mode === 'exact';
+          if (a === 'ga-fly-spawn') {
+            const spId = S.ga.flySpot || '';
+            if (!spId) { toast('No empty garage or parking spot available — free up a spot or use Replace Chosen Car.', 'bad'); return; }
+            g.add ||= {};
+            g.merges ||= {};
+            g.exp = true;
+            const entry = { model: car.model, spot: spId, record: 'donor' };
+            if (car.callable) entry.slotModel = 'c1e908d2';
+            if (car.armed && car.armed === car.model && car.callable) entry.armed = true;
+            g.add[spId] = entry;
+            g.merges['spot:' + spId] = {
+              _flyId: car.id,
+              specModel: car.specModel || car.model,
+              donorModel: car.donorModel || '',
+              armed: (car.armed && car.armed !== car.model) ? car.armed : '',
+              mode: isExact ? 'exact' : 'stack',
+              categories: GA_MERGE_CATS.map(([id]) => id),
+              addWords: safeAdd,
+              dropWords: safeDrop,
+              plate: safePlate,
+              copyPlate: false,
+            };
+            const spotLabel = gaSpotWords(s.file, spId);
+            S.ga.flySpot = '';
+            gaTidy(s.file); gaRender();
+            toast(`Added "${car.label}" (Working on PS5) to ${spotLabel}! Save edits to write it into your garage.`, 'ok');
+            return;
+          }
+          const targetKey = S.ga.flyTarget || '';
+          if (!targetKey) { toast('Pick a garage vehicle to replace first.', 'bad'); return; }
+          g.exp = true;
+          const m = gaMergeEnsure(s.file, targetKey);
+          m._flyId = car.id;
+          m.model = car.model;
+          m.specModel = car.specModel || car.model;
+          m.syncSpec = false;
+          m.donorModel = isExact ? '' : (car.donorModel || car.model);
+          m.armed = car.armed || '';
+          m.mode = isExact ? 'exact' : 'replace';
+          m.addWords = safeAdd;
+          m.dropWords = safeDrop;
+          m.plate = safePlate;
+          gaTidy(s.file); gaRender();
+          toast(`Staged "${car.label}" (Working on PS5) on your chosen garage vehicle! Save edits to apply.`, 'ok');
+        } catch (err) {
+          console.error('Modded vehicle error:', err);
+          toast(`Could not add Modded Vehicle: ${err?.message || err}`, 'bad');
+        }
+        return;
+      }
+      if (a === 'ga-lxml-clear') {
+        LXML.raw = ''; LXML.parsed = null; LXML.err = '';
+        gaRender();
+        return;
+      }
+      if (a === 'ga-lxml-apply') {
+        const p = LXML.parsed;
+        if (!p || !p.parts?.length) { toast('Load or paste a valid Leonida .xml first.', 'bad'); return; }
+        g.exp = true;
+        if (LXML.spot) {
+          if (!LXML.model) { toast('Pick a base vehicle model for the spawned XML build.', 'bad'); return; }
+          const X = gaIndex(G);
+          const mObj = X.byId.get(LXML.model);
+          const needsSlot = mObj && ['Aircraft', 'Watercraft', 'Trains', 'Trailers'].includes(mObj.class);
+          g.add ||= {};
+          g.merges ||= {};
+          const entry = { model: LXML.model, spot: LXML.spot, record: 'donor' };
+          if (needsSlot) entry.slotModel = 'c1e908d2';
+          g.add[LXML.spot] = entry;
+          g.merges['spot:' + LXML.spot] = {
+            specModel: LXML.model,
+            donorModel: '',
+            armed: '',
+            mode: 'exact',
+            categories: GA_MERGE_CATS.map(([id]) => id),
+            addWords: [...p.parts],
+            dropWords: [],
+            plate: '',
+            copyPlate: false,
+          };
+          const spotLbl = gaSpotWords(s.file, LXML.spot);
+          LXML.spot = '';
+          gaTidy(s.file); gaRender();
+          toast(`Staged "${p.name}" (${p.parts.length} exact parts) into ${spotLbl}! Save edits to apply.`, 'ok');
+          return;
+        }
+        if (!LXML.target) { toast('Pick a target vehicle first.', 'bad'); return; }
+        const m = gaMergeEnsure(s.file, LXML.target);
+        m.mode = 'exact';
+        m.donorKey = '';
+        m.donorModel = '';
+        m.addWords = [...p.parts];
+        m.dropWords = [];
+        gaTidy(s.file); gaRender();
+        toast(`Staged "${p.name}" (${p.parts.length} exact parts) onto your chosen car! Save edits to apply.`, 'ok');
+        return;
+      }
+      if (a === 'ga-lxml-export') {
+        const v = (G.vehicles || []).find(x => x.key === LXML.expKey);
+        if (!v || !Array.isArray(v.recordWords) || !v.recordWords.length) { toast('Chosen vehicle has no Tag-1 parts to export.', 'bad'); return; }
+        const X = gaIndex(G);
+        const defName = (v.appName || X.byId.get(v.model)?.label || v.label || v.model || 'vehicle').trim();
+        const buildName = (LXML.expName || defName).trim();
+        const author = (LXML.expAuthor || 'InfamousGTA6').trim();
+        const escXml = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const lines = [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<!-- Leonida Car XML exported by InfamousGTA6 Editor -->',
+          `<Vehicle version="1" name="${escXml(buildName)}" author="${escXml(author)}" model="0x${String(v.model || '00000000').toUpperCase()}">`,
+          ...v.recordWords.map(w => `  <Part hash="0x${String(w).replace(/^0x/i, '').toUpperCase()}"/>`),
+          '</Vehicle>',
+          '',
+        ];
+        const blob = new Blob([lines.join('\n')], { type: 'application/xml;charset=utf-8' });
+        const slug = buildName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'leonida_vehicle';
+        const aEl = document.createElement('a');
+        aEl.href = URL.createObjectURL(blob);
+        aEl.download = `${slug}.xml`;
+        document.body.appendChild(aEl);
+        aEl.click();
+        setTimeout(() => { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 1000);
+        toast(`Exported "${buildName}" (${v.recordWords.length} parts) as ${slug}.xml!`, 'ok');
         return;
       }
       if (a === 'ga-bring') {
@@ -23805,7 +24864,29 @@
         const X = gaIndex(G);
         if (a === 'ga-merge-sel') { S.ga.mergeKey = b.dataset.key; gaRender(); return; }
         if (a === 'ga-merge-cls') { S.ga.mergeCls = b.dataset.cls || 'ALL'; gaRender(); return; }
-        if (a === 'ga-merge-clear') { delete g.merges?.[b.dataset.key || selKey]; gaTidy(s.file); gaRender(); toast('Staged merge cleared.', 'ok'); return; }
+        if (a === 'ga-merge-clear') {
+          const k = b.dataset.key || selKey;
+          delete g.merges?.[k];
+          if (S.ga.mergeUnderglow) delete S.ga.mergeUnderglow[k];
+          geSyncUnderglowForKey(s.file, k);
+          gaTidy(s.file); gaRender(); toast('Staged merge cleared.', 'ok'); return;
+        }
+        if (a === 'ga-merge-invisible') {
+          const k = b.dataset.key || selKey;
+          const tv = (G.vehicles || []).find(v => v.key === k);
+          if (!tv) return;
+          const m = gaMergeEnsure(s.file, k);
+          m._invis = true;
+          m.mode = 'exact';
+          m.donorKey = '';
+          m.donorModel = '';
+          m.armed = '';
+          m.addWords = [...GA_INVISIBLE_TEMPESTA_WORDS];
+          m.dropWords = [];
+          gaTidy(s.file); gaRender();
+          toast(`Staged Invisible Mode (19-word stripped core) on ${tv.appName || tv.label || tv.model}! Save edits to apply.`, 'ok');
+          return;
+        }
         if (a === 'ga-merge-fixspec') {
           const targetModel = b.dataset.model || '';
           if (targetModel) {
@@ -23827,9 +24908,38 @@
         if (a === 'ga-merge-armed') {
           const tv = (G.vehicles || []).find(v => v.key === selKey);
           const pick = b.dataset.armed || '';
-          if (pick && tv && Array.isArray(tv.installedArmed) && tv.installedArmed.includes(pick)) toast('These weapon mounts are already installed on this car.', 'ok');
           const m = gaMergeEnsure(s.file, selKey);
-          m.armed = pick;
+          if (!pick) {
+            m.armed = [];
+          } else if (tv && Array.isArray(tv.installedArmed) && tv.installedArmed.includes(pick)) {
+            toast('These weapon mounts are already installed on this car.', 'ok');
+          } else {
+            const list = gaArmedList(m.armed);
+            const idx = list.indexOf(pick);
+            if (idx >= 0) list.splice(idx, 1);
+            else list.push(pick);
+            m.armed = list;
+          }
+          gaMergePrune(s.file, selKey); gaTidy(s.file); gaRender(); return;
+        }
+        if (a === 'ga-merge-wspec') {
+          const tv = (G.vehicles || []).find(v => v.key === selKey);
+          const word = (b.dataset.word || '').toLowerCase();
+          if (!word) return;
+          const cleanHex = word.replace(/^0x/i, '');
+          const m = gaMergeEnsure(s.file, selKey);
+          m.addWords ||= [];
+          m.dropWords ||= [];
+          const installed = (tv?.recordWords || []).some(w => String(w).replace(/^0x/i, '').toLowerCase() === cleanHex);
+          if (installed) {
+            const dIdx = m.dropWords.findIndex(w => String(w).replace(/^0x/i, '').toLowerCase() === cleanHex);
+            if (dIdx >= 0) m.dropWords.splice(dIdx, 1);
+            else m.dropWords.push(word);
+          } else {
+            const aIdx = m.addWords.findIndex(w => String(w).replace(/^0x/i, '').toLowerCase() === cleanHex);
+            if (aIdx >= 0) m.addWords.splice(aIdx, 1);
+            else m.addWords.push(word);
+          }
           gaMergePrune(s.file, selKey); gaTidy(s.file); gaRender(); return;
         }
         if (a === 'ga-merge-mode') {
@@ -23851,7 +24961,56 @@
           const m = gaMergeEnsure(s.file, selKey);
           m.addWords ||= [];
           for (const w of chip.words) if (!m.addWords.includes(w)) m.addWords.push(w);
+          if (chip.words.some(w => GA_UNDERGLOW_WORDS.includes(gaNormHex(w)))) geSyncUnderglowForKey(s.file, selKey);
           gaTidy(s.file); gaRender(); return;
+        }
+        if (a === 'ga-merge-underglow') {
+          const hex = gaNormColor(b.dataset.color);
+          if (!hex) return;
+          const tv = (G.vehicles || []).find(v => v.key === selKey);
+          const savedSet = new Set((tv?.recordWords || []).map(gaNormHex));
+          const m = gaMergeEnsure(s.file, selKey);
+          m.addWords ||= [];
+          m.dropWords = (m.dropWords || []).filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+          for (const w of GA_UNDERGLOW_WORDS) {
+            const full = '0x' + w;
+            if (!savedSet.has(w) && !m.addWords.some(aw => gaNormHex(aw) === w)) m.addWords.push(full);
+          }
+          (S.ga.mergeUnderglow ||= {})[selKey] = hex;
+          gaMergePrune(s.file, selKey);
+          geSyncUnderglowForKey(s.file, selKey);
+          gaTidy(s.file); gaRender();
+          toast(`Synced ${b.dataset.name || hex.toUpperCase()} neon underglow to 3D Showroom.`, 'ok');
+          return;
+        }
+        if (a === 'ga-merge-underglow-clear') {
+          if (S.ga.mergeUnderglow) delete S.ga.mergeUnderglow[selKey];
+          const m = g.merges?.[selKey];
+          if (m?.addWords) m.addWords = m.addWords.filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+          gaMergePrune(s.file, selKey);
+          geSyncUnderglowForKey(s.file, selKey);
+          gaTidy(s.file); gaRender();
+          toast('Cleared staged neon underglow.', 'ok');
+          return;
+        }
+        if (a === 'ga-merge-paintlayer') {
+          S.ga.mergePaintLayer = b.dataset.layer || 'primary';
+          gaRender(); return;
+        }
+        if (a === 'ga-merge-paint191') {
+          const h = (b.dataset.hash || '').toLowerCase();
+          if (!/^0x[0-9a-f]{8}$/.test(h)) return;
+          const layer = S.ga.mergePaintLayer || 'primary';
+          const m = gaMergeEnsure(s.file, selKey);
+          m.addWords ||= [];
+          // Replace any previously staged paint hash of the same layer so colors never conflict
+          const sameLayer = new Set((S.garage[s.file]?.paintColors || []).map(p => p[layer] ? '0x' + String(p[layer]).toLowerCase() : '').filter(Boolean));
+          m.addWords = m.addWords.filter(w => !sameLayer.has(String(w).toLowerCase()));
+          m.addWords.push(h);
+          if (!S.ga.mergeUnderglow?.[selKey]) geSyncUnderglowForKey(s.file, selKey, {resetManual: false});
+          gaTidy(s.file); gaRender();
+          toast(`Staged ${b.dataset.name || h} (${layer}) — click Save edits!`, 'ok');
+          return;
         }
         if (a === 'ga-merge-addraw') {
           const inp = $('#ga-merge-raw-in');
@@ -23867,12 +25026,15 @@
           m.addWords ||= [];
           for (const w of good) if (!m.addWords.includes(w)) m.addWords.push(w);
           if (inp) inp.value = '';
+          if (good.some(w => GA_UNDERGLOW_WORDS.includes(gaNormHex(w)))) geSyncUnderglowForKey(s.file, selKey);
           gaTidy(s.file); gaRender(); return;
         }
         if (a === 'ga-merge-rmadd') {
           const m = g.merges?.[selKey];
           if (m?.addWords) m.addWords = m.addWords.filter(w => w !== b.dataset.word);
-          gaMergePrune(s.file, selKey); gaTidy(s.file); gaRender(); return;
+          gaMergePrune(s.file, selKey);
+          geSyncUnderglowForKey(s.file, selKey, {resetManual: false});
+          gaTidy(s.file); gaRender(); return;
         }
         if (a === 'ga-merge-toggledrop') {
           const m = gaMergeEnsure(s.file, selKey);
@@ -23880,7 +25042,9 @@
           const w = b.dataset.word;
           if (m.dropWords.includes(w)) m.dropWords = m.dropWords.filter(x => x !== w);
           else m.dropWords.push(w);
-          gaMergePrune(s.file, selKey); gaTidy(s.file); gaRender(); return;
+          gaMergePrune(s.file, selKey);
+          geSyncUnderglowForKey(s.file, selKey, {resetManual: false});
+          gaTidy(s.file); gaRender(); return;
         }
         if (a === 'ga-copy-spawn-stage') {
           const spId = S.ga.copySpot || '', bm = S.ga.copyModel || '';
@@ -23909,43 +25073,67 @@
           return;
         }
         if (a === 'ga-exp-spawn' || a === 'ga-exp-apply') {
-          const car = GA_EXP_CARS.find(x => x.id === b.dataset.exp);
-          if (!car) return;
-          if (a === 'ga-exp-spawn') {
-            const spId = S.ga.expSpot || '';
-            if (!spId) { toast('No empty garage or parking spot available — free up a spot first.', 'bad'); return; }
-            g.add ||= {};
-            g.merges ||= {};
-            g.exp = true;
-            g.add[spId] = { model: car.model, spot: spId, record: 'donor' };
-            g.merges['spot:' + spId] = {
-              _expId: car.id,
-              armed: car.armed || '',
-              mode: 'stack',
-              categories: GA_MERGE_CATS.map(([id]) => id),
-              addWords: [...(car.addWords || [])],
-              dropWords: [],
-              plate: car.plate || '',
-              copyPlate: false,
-            };
-            const spotLabel = gaSpotWords(s.file, spId);
-            S.ga.expSpot = '';
+          try {
+            const car = GA_EXP_CARS.find(x => x.id === b.dataset.exp);
+            if (!car || !car.model || !/^[0-9a-f]{8}$/i.test(String(car.model))) {
+              toast('Invalid experimental build recipe — missing or malformed vehicle model hash.', 'bad');
+              return;
+            }
+            const cleanWords = arr => Array.isArray(arr)
+              ? [...new Set(arr.map(w => String(w || '').trim()).filter(w => /^(0x)?[0-9a-f]{8}$/i.test(w)))]
+              : [];
+            const safeAdd = cleanWords(car.addWords);
+            const safeDrop = cleanWords(car.dropWords);
+            const safePlate = String(car.plate || '').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 8);
+            if (a === 'ga-exp-spawn') {
+              const spId = S.ga.expSpot || '';
+              if (!spId) { toast('No empty garage or parking spot available — free up a spot first.', 'bad'); return; }
+              g.add ||= {};
+              g.merges ||= {};
+              g.exp = true;
+              const entry = { model: car.model, spot: spId, record: 'donor' };
+              if (car.callable) entry.slotModel = 'c1e908d2';
+              if (car.armed && car.armed === car.model && car.callable) entry.armed = true;
+              g.add[spId] = entry;
+              g.merges['spot:' + spId] = {
+                _expId: car.id,
+                specModel: car.specModel || '',
+                donorModel: car.donorModel || '',
+                armed: (car.armed && car.armed !== car.model) ? car.armed : '',
+                mode: 'stack',
+                categories: GA_MERGE_CATS.map(([id]) => id),
+                addWords: safeAdd,
+                dropWords: safeDrop,
+                plate: safePlate,
+                copyPlate: false,
+              };
+              const spotLabel = gaSpotWords(s.file, spId);
+              S.ga.expSpot = '';
+              gaTidy(s.file); gaRender();
+              toast(`Added "${car.label}" to ${spotLabel}! Save to write it into your garage.`, 'ok');
+              return;
+            }
+            if (!selKey) {
+              toast('Select a vehicle in your garage first before applying this build.', 'bad');
+              return;
+            }
+            const m = gaMergeEnsure(s.file, selKey);
+            m._expId = car.id;
+            m.model = car.model;
+            m.specModel = car.specModel || car.model;
+            m.syncSpec = !car.specModel;
+            m.donorModel = car.donorModel || car.model;
+            m.armed = car.armed || '';
+            m.mode = 'replace';
+            m.addWords = safeAdd;
+            m.dropWords = safeDrop;
+            m.plate = safePlate;
             gaTidy(s.file); gaRender();
-            toast(`Added "${car.label}" to ${spotLabel}! Save to write it into your garage.`, 'ok');
-            return;
+            toast(`Staged "${car.label}" on your selected car! Save to apply.`, 'ok');
+          } catch (err) {
+            console.error('Experimental build error:', err);
+            toast(`Could not stage experimental build: ${err?.message || err}`, 'bad');
           }
-          const m = gaMergeEnsure(s.file, selKey);
-          m._expId = car.id;
-          m.model = car.model;
-          m.specModel = car.model;
-          m.syncSpec = true;
-          m.donorModel = car.model;
-          m.armed = car.armed || '';
-          m.mode = 'replace';
-          m.addWords = [...(car.addWords || [])];
-          m.plate = car.plate || '';
-          gaTidy(s.file); gaRender();
-          toast(`Staged "${car.label}" on your selected car! Save to apply.`, 'ok');
           return;
         }
         if (a === 'ga-merge-preset') {
@@ -24597,7 +25785,10 @@
           if (flag === 'clearDirt') { delete cs.lucia; delete cs.jason; }
         }
         if (Object.keys(cs).length) d.charstate = cs; else delete d.charstate;
-      } else if (what === 'health') d.health = w.healthMax;
+      } else if (what === 'weather') delete d.weather;
+      else if (what === 'gameMode') delete d.gameMode;
+      else if (what === 'skipTutorials') delete d.skipTutorials;
+      else if (what === 'health') d.health = w.healthMax;
       else if (a === 'world-fill') d.armour = 'full';
       else delete d.armour;
       if (what === 'everything') {                // also fill the four bars and the special meter for that character
@@ -25091,6 +26282,51 @@
       return;
     }
     if (el.hasAttribute('data-cons-qty')) { onConsQty(el); return; }
+    if (el.hasAttribute('data-dmg-mode')) { onDamageModePick(el); return; }
+    if (el.hasAttribute('data-ge-underglow-color') || el.hasAttribute('data-ge-ug-picker')) {
+      const hex = gaNormColor(el.value);
+      const s = slotOf(S.slot), v = GE.viewer, car = geCar();
+      if (hex) {
+        if (el.hasAttribute('data-ge-ug-picker') && s && car?.kind === 'car' && car.v?.mergeEdit && car.v.key) {
+          const curUg = gaVehicleUnderglow(s.file, car);
+          if (!curUg.front && !curUg.back) {
+            const m = gaMergeEnsure(s.file, car.v.key);
+            m.addWords ||= [];
+            m.dropWords = (m.dropWords || []).filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+            if (!curUg.savedFront && !m.addWords.some(w => gaNormHex(w) === '52b492a1')) m.addWords.push('0x52b492a1');
+            if (!curUg.savedBack && !m.addWords.some(w => gaNormHex(w) === '15ceb2aa')) m.addWords.push('0x15ceb2aa');
+          }
+          (S.ga.mergeUnderglow ||= {})[car.v.key] = hex;
+          gaMergePrune(s.file, car.v.key);
+          geSyncUnderglowForKey(s.file, car.v.key);
+          gaTidy(s.file); gaRender();
+        } else {
+          if (car) (S.ga.ge.underglow ||= {})[car.id] = {color: hex, on: true, manual: true};
+          if (v) { v.setUnderglow?.(hex); geRefresh(); }
+        }
+      }
+      return;
+    }
+    if (el.hasAttribute('data-ga-merge-underglow-color')) {
+      const s = slotOf(S.slot), G = s && S.garage[s.file], hex = gaNormColor(el.value);
+      const selKey = S.ga.mergeKey;
+      if (s && G && selKey && hex) {
+        const tv = (G.vehicles || []).find(v => v.key === selKey);
+        const savedSet = new Set((tv?.recordWords || []).map(gaNormHex));
+        const m = gaMergeEnsure(s.file, selKey);
+        m.addWords ||= [];
+        m.dropWords = (m.dropWords || []).filter(w => !GA_UNDERGLOW_WORDS.includes(gaNormHex(w)));
+        for (const w of GA_UNDERGLOW_WORDS) {
+          const full = '0x' + w;
+          if (!savedSet.has(w) && !m.addWords.some(aw => gaNormHex(aw) === w)) m.addWords.push(full);
+        }
+        (S.ga.mergeUnderglow ||= {})[selKey] = hex;
+        gaMergePrune(s.file, selKey);
+        geSyncUnderglowForKey(s.file, selKey);
+        gaTidy(s.file); gaRender();
+      }
+      return;
+    }
     if (el.hasAttribute('data-local-folder')) {      // a folder: its save files go up as one zip, to see what it holds
       const files = Array.from(el.files);
       el.value = '';
@@ -25136,6 +26372,34 @@
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.hasAttribute('data-ge-underglow-color') || el.hasAttribute('data-ge-ug-picker')) {
+      const hex = gaNormColor(el.value);
+      const v = GE.viewer, car = geCar();
+      if (hex) {
+        if (el.hasAttribute('data-ge-ug-picker') && car?.kind === 'car' && car.v?.mergeEdit && car.v.key) {
+          (S.ga.mergeUnderglow ||= {})[car.v.key] = hex;
+          if (S.ga.ge.underglow) delete S.ga.ge.underglow[car.id];
+        } else if (car) {
+          (S.ga.ge.underglow ||= {})[car.id] = {color: hex, on: true, manual: true};
+        }
+        if (v) {
+          v.setUnderglow?.(hex);
+          const btn = main.querySelector('[data-act="ge-underglow"]');
+          if (btn) { btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true'); }
+          const hudInp = main.querySelector('[data-ge-underglow-color]');
+          if (hudInp && hudInp !== el) hudInp.value = hex;
+        }
+      }
+      return;
+    }
+    if (el.hasAttribute('data-ga-merge-underglow-color')) {
+      const s = slotOf(S.slot), hex = gaNormColor(el.value), selKey = S.ga.mergeKey;
+      if (s && selKey && hex) {
+        (S.ga.mergeUnderglow ||= {})[selKey] = hex;
+        geSyncUnderglowForKey(s.file, selKey);
+      }
+      return;
+    }
     if (el.hasAttribute('data-map-reg-q')) {
       (S.mapReg ||= {q: '', all52: false}).q = el.value;
       const s = slotOf(S.slot), F = s && S.world[s.file]?.fog;
@@ -25214,6 +26478,22 @@
       S.ga.q = el.value; S.ga.limit = GA_PAGE;
       clearTimeout(S.gaT);
       S.gaT = setTimeout(() => { const m = $('#ga-models'), s = slotOf(S.slot); if (m && s && S.garage[s.file]) { const plan = gaPlan(s.file); m.innerHTML = gaModelList(s, plan, gaCanAdd(s.file, plan)); } }, 160);
+    }
+    if (el.dataset.lxml === 'exp-name') { LXML.expName = el.value; return; }
+    if (el.dataset.lxml === 'exp-author') { LXML.expAuthor = el.value; return; }
+    if (el.dataset.lxml === 'raw') {
+      LXML.raw = el.value;
+      clearTimeout(S.lxmlT);
+      S.lxmlT = setTimeout(() => {
+        const res = parseLeonidaXml(LXML.raw);
+        LXML.parsed = res.parsed || null;
+        LXML.err = res.err || '';
+        const pos = el.selectionStart;
+        gaRender();
+        const ta = $('[data-lxml="raw"]');
+        if (ta) { ta.focus({preventScroll: true}); ta.setSelectionRange(pos, pos); }
+      }, 180);
+      return;
     }
     if (el.dataset.gaMineQ !== undefined) {
       S.ga.mineQ = el.value;
@@ -25455,6 +26735,44 @@
     }
     if (el.dataset.gaMergeDestspot !== undefined) { S.ga.mergeDestSpot = el.value || ''; return; }
     if (el.dataset.gaExpSpot !== undefined) { S.ga.expSpot = el.value || ''; return; }
+    if (el.dataset.gaFlySpot !== undefined) { S.ga.flySpot = el.value || ''; return; }
+    if (el.dataset.gaFlyTarget !== undefined) { S.ga.flyTarget = el.value || ''; return; }
+    if (el.dataset.lxml !== undefined) {
+      const k = el.dataset.lxml;
+      if (k === 'file') {
+        const f = el.files?.[0];
+        if (!f) return;
+        f.text().then(txt => {
+          LXML.raw = txt;
+          const res = parseLeonidaXml(txt);
+          LXML.parsed = res.parsed || null;
+          LXML.err = res.err || '';
+          gaRender();
+          if (LXML.parsed) toast(`Loaded "${LXML.parsed.name}" (${LXML.parsed.parts.length} parts) from ${f.name}.`, 'ok');
+        }).catch(err => {
+          LXML.err = `Could not read file: ${err?.message || err}`;
+          gaRender();
+        });
+        return;
+      }
+      if (k === 'raw') {
+        LXML.raw = el.value;
+        const res = parseLeonidaXml(el.value);
+        LXML.parsed = res.parsed || null;
+        LXML.err = res.err || '';
+        gaRender();
+        const ta = $('[data-lxml="raw"]');
+        if (ta) { ta.focus({preventScroll: true}); ta.setSelectionRange(ta.value.length, ta.value.length); }
+        return;
+      }
+      if (k === 'target') { LXML.target = el.value || ''; gaRender(); return; }
+      if (k === 'spot') { LXML.spot = el.value || ''; gaRender(); return; }
+      if (k === 'model') { LXML.model = el.value || ''; return; }
+      if (k === 'exp-key') { LXML.expKey = el.value || ''; return; }
+      if (k === 'exp-name') { LXML.expName = el.value; return; }
+      if (k === 'exp-author') { LXML.expAuthor = el.value; return; }
+      return;
+    }
     if (el.dataset.gaCopySpot !== undefined) { S.ga.copySpot = el.value || ''; gaRender(); return; }
     if (el.dataset.gaCopyModel !== undefined) { S.ga.copyModel = el.value || ''; gaRender(); return; }
     if (el.dataset.gaMergeQ !== undefined || el.dataset.gaMergeSync !== undefined || el.dataset.gaMergeSpecmodel !== undefined || el.dataset.gaMergeDonorkey !== undefined || el.dataset.gaMergeDonormodel !== undefined || el.dataset.gaMergeCopyplate !== undefined || el.dataset.gaMergePlate !== undefined) {
@@ -25595,6 +26913,18 @@
     api,
     toast,
     hasUnsaved: () => dirtySlots(S.state || {}).length > 0,
+    getZipDownload: () => {
+      const st = S.state;
+      const z = st?.localEdit && st?.selectionId && st?.platform?.sourceZipName;
+      if (!z) return null;
+      const base = String(z).replace(/\\/g, '/').split('/').pop() || 'save.zip';
+      const stem = base.toLowerCase().endsWith('.zip') ? base.slice(0, -4) : base;
+      const filename = (stem.toLowerCase().endsWith('-edited') ? stem : stem + '-edited') + '.zip';
+      return {
+        url: '/api/local-file?' + new URLSearchParams({selectionId: st.selectionId, package: 'zip'}).toString(),
+        filename,
+      };
+    },
     onReopened: st => {
       if (window.SGPlatformChoice?.getPlatform?.() === 'xbox') {
         window.SGPlatformChoice.selectPlatform('playstation');
@@ -25660,6 +26990,16 @@
     catch(err){msg.textContent='Could not copy this slot. Check your save and try again.'}
     finally{el.disabled=false}
   };
+  if (typeof window.__INFAMOUS_TEST_HOOK__ === 'function') {
+    window.__INFAMOUS_TEST_HOOK__({
+      S, GE,
+      GA_UNDERGLOW_WORDS, GA_UNDERGLOW_SWATCHES,
+      gaDraft, gaNormHex, gaNormColor, gaPaintColorFromWords, gaVehicleUnderglow,
+      gaMergeEnsure, gaMergePrune,
+      geResolvedUnderglow, gePickerUnderglowColor, geSyncUnderglowForKey,
+      geCar, geCars, geAct, geLoad, geClose, geDrop, geRefresh,
+    });
+  }
   poll();
   openHash();
 })();

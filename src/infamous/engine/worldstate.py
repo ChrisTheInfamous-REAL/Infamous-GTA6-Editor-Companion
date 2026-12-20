@@ -73,6 +73,61 @@ SEC_SCRIPT_SOCIAL = 0x557e6aef            # ScriptSaveBlock: ScriptSocialMedia
 SEC_SCRIPT_AMBIENT_INT = 0xa59a2a6d       # ScriptSaveBlock: ScriptAmbientInteraction
 SEC_SCRIPT_ARCADE = 0x8f773abc            # ScriptSaveBlock: ScriptArcadeGames
 SEC_SCRIPT_PODCAST = 0x658093ff           # ScriptSaveBlock: ScriptPodcastEpisode
+SEC_SCRIPT_SIDE_OBJ = 0x86572177          # ScriptSaveBlock: AmbientObjectiveSaveData
+
+# Verified Racing Series & Race Challenge unlock IDs (0 -> 2 in unlock lists 0x6df5d2cf / 0x7f587594)
+RACING_UNLOCK_IDS = (
+    0xf11c2f33, 0xa6fc9164, 0x13663ca8, 0xc74be3e7, 0xc52e4fbe, 0xc1c5ae31,
+    0xce7d6d3e, 0x7a771ecc, 0x7877ad26, 0x9a77ad5e, 0x9f5af4b9,
+    0x7efb3c56, 0x00fd99bf, 0xf02a9431, 0xeedfadaf, 0x11158c72,
+)
+# Verified Arcade Cabinet (4) + Drone-Racing Payment (14) unlock IDs (0 -> 2 in unlock lists)
+DRONE_PAYMENT_UNLOCK_IDS = (
+    0x47094af7, 0xfc2edb2c, 0xa16902b2, 0xc24a963e, 0x31da7953, 0x490134e2, 0xf27f1787,
+    0xe70c60ac, 0xdac773b8, 0x644a2f68, 0x062ff891, 0x42cf9475, 0xd92ca95e, 0xc6558264,
+)
+# Verified unique State-3 Flags values for ambient side objectives (0x86572177 -> AmbientObjectiveSaveData)
+K_SIDE_OBJ_DATA = fl.key('AmbientObjectiveSaveData')
+K_SIDE_OBJ_ID = '$0xe30a73b2'
+K_SIDE_OBJ_STATE = '$0x53261866'
+K_SIDE_OBJ_FLAGS = '$0x4b621302'
+SIDE_OBJECTIVE_FLAGS = {
+    '0x0827422f': 65, '0x12cc1ab7': 65, '0x1a132d06': 1089, '0xd6b633ab': 1089, '0x72acea45': 65,
+    '0xf7806a93': 1089, '0x47970f82': 1089, '0x0094c57a': 69, '0xb6ceddb4': 65, '0xa6ba36fb': 1089,
+    '0x0a8dc277': 65, '0x5e11feed': 65, '0x70a36489': 65, '0xdfa27b73': 1089, '0x045a67ea': 65,
+    '0xeef3f9c2': 65, '0xc834c95a': 1093, '0xa77562ab': 65, '0x8d988d0c': 65, '0x1e92251a': 65,
+    '0x5e14f15d': 65, '0x078b0066': 65, '0xaeea021d': 65, '0xe344a48c': 65, '0x6599a934': 65,
+    '0x86e4d4e8': 65, '0xe4488c98': 1089, '0x98e8a73a': 1089, '0x54de21eb': 1089, '0x0c98115c': 1089,
+    '0x85bc816b': 1089, '0x9851fab4': 1089, '0xd3f4235d': 1089, '0xf4855efb': 1089, '0x85808673': 1089,
+    '0x2a08cd77': 1089, '0x7a40ecb0': 1089, '0xad8fd465': 1089, '0x51f19d2a': 1089, '0xbba97098': 1089,
+    '0x8a0c5e29': 1089, '0xe01768b1': 1089, '0xd929aeae': 65, '0xc655f1b7': 1093, '0xc7a4a8c4': 1093,
+    '0x8729196d': 1093, '0x31263507': 65, '0x1138ca67': 65, '0xad8c8a22': 65, '0x0d385c23': 65,
+    '0x64407140': 65, '0x71283660': 1089, '0x1e386bf3': 1089, '0x9e67a8e8': 1089, '0x5adb77ea': 1089,
+    '0xcc55096c': 1093, '0xb9c704b2': 1093, '0x05e84bf3': 1093, '0x261dff95': 65, '0x19c96cdc': 65,
+    '0xc83c8454': 65, '0xced3fece': 1089, '0x89a7e3fa': 65, '0x2c884baf': 65, '0xd0cc1095': 1089,
+    '0x190fe06e': 1089, '0x6eb1641f': 65, '0x65a2b791': 1089, '0xcaa30a1e': 65, '0x8913a1db': 69,
+    '0xfe519aab': 69, '0x666760c3': 69, '0x64715a0e': 65, '0x6fd436c1': 69, '0xe6f825a6': 69,
+    '0x60d00c17': 1089, '0x184e1f2d': 1089, '0x3b2a3ea0': 1089, '0x381a4ecf': 69, '0x52c636b8': 65,
+    '0x4af76bca': 65, '0xe4ef6e2f': 65, '0x5a2b9258': 65, '0x4c7df6fd': 65, '0xb341c48b': 65,
+    '0xccae14cd': 1089, '0xb626623e': 1089, '0x9ee0b933': 1089, '0x61d739a1': 1089, '0x5a612ab1': 1089,
+    '0x5dd485c6': 1089, '0xd313bfa1': 1089, '0x570aea4d': 1089, '0xb3365e9a': 1089, '0x604139c5': 1089,
+    '0xf50e6361': 1089, '0x1fd6b7dd': 1089, '0x6806483b': 1089, '0x4d8d652c': 1089, '0x5388ced9': 1089,
+    '0x74bee2c0': 1089, '0xf122ddb6': 1089, '0x521a9d78': 1089, '0x603839b7': 1089, '0x8b4f8fe5': 1089,
+    '0x1bc38199': 1089, '0xb71da82f': 1089, '0xeab842ac': 69, '0x19a16c3e': 65, '0x8ee40b3d': 65,
+    '0xb3b6405f': 65, '0x461e34a9': 65, '0xbc36d416': 65, '0xaa528f6d': 65, '0x6ceb95fb': 65,
+    '0x610ac10e': 65, '0x5bcc93ee': 1089, '0x73179d99': 65, '0x5f2ef18a': 65, '0x98a169e2': 65,
+    '0x491fbd66': 65, '0x2b73bcb8': 65, '0x8565561c': 69, '0x961d2e98': 65, '0xf77b801c': 65,
+    '0xcc05398b': 1089, '0x2866eee3': 65, '0x713fd424': 65, '0x269ebbce': 1089, '0x41a07c0e': 1089,
+    '0x7304820e': 1089, '0x3c4716c9': 1089, '0x40d5dcc2': 1089, '0x3f2f3b5f': 1089, '0xb01828c8': 65,
+    '0x65531245': 65, '0x856c5073': 1089, '0x916b0d74': 65, '0xf2476212': 65, '0x55800245': 65,
+    '0x8d124c2a': 65, '0xa9bedeed': 65, '0x91c2cad4': 65, '0x7ae26cea': 65,
+}
+K_ENT_STATUS = fl.key('Status')
+K_ENT_TASKS = fl.key('Tasks')
+K_ENT_TASKS_UNLOCKED = fl.key('TasksUnlocked')
+K_ENT_PROGRESS = fl.key('Progress')
+K_ENT_IS_RESOLVED = fl.key('IsResolved')
+K_ENT_OP_TIMESTAMPS = (fl.key('EngagedTimestamp'), fl.key('AttackedTimestamp'), fl.key('RobbedTimestamp'))
 
 # Verified JSON keys (data/save/json_keys.tsv)
 K_UNLOCKS_NEW = '$0x3d41a182'             # UnlocksMarkedNew
@@ -176,6 +231,10 @@ ACTIONS = (
     'reviveAmbientEvents',
     'unlockArcadeCabinets',
     'unlockPodcasts',
+    'finishGangOps',
+    'finishSideObjectives',
+    'unlockRacingSeries',
+    'unlockArcadeDroneFlags',
 )
 ACTION_LABELS = {
     'clearNewBadges': 'Dismiss "New!" unlock badges',
@@ -191,6 +250,10 @@ ACTION_LABELS = {
     'reviveAmbientEvents': 'Revive exhausted ambient world events',
     'unlockArcadeCabinets': 'Unlock retro arcade cabinets, stages & high scores',
     'unlockPodcasts': 'Unlock locked podcast episodes in save',
+    'finishGangOps': 'Clear discovered unfinished gang operations',
+    'finishSideObjectives': 'Finish active ambient side objectives',
+    'unlockRacingSeries': 'Unlock racing series & race challenges',
+    'unlockArcadeDroneFlags': 'Unlock arcade & drone-racing payment flags',
 }
 
 _INT = re.compile(rb'-?(?:0|[1-9][0-9]*)')
@@ -663,6 +726,117 @@ def _plan_podcasts(s):
     return ({SEC_SCRIPT_PODCAST: edits} if edits else {}), count
 
 
+def _plan_finish_gang_ops(s):
+    if not _has_section(s, SEC_ENTERPRISES):
+        return {}, 0
+    t = s.text(SEC_ENTERPRISES)
+    root = _sec_root(t, SEC_ENTERPRISES, False)
+    if root is None:
+        return {}, 0
+    m = _spans(t, root[0])
+    if K_DATA not in m:
+        return {}, 0
+    # Compute max existing operation clock value from EngagedTimestamp/AttackedTimestamp/RobbedTimestamp
+    max_ts = 0
+    rows = fl.elements(t, m[K_DATA][0])
+    for rs, _ in rows:
+        rm = _spans(t, rs)
+        for tk in K_ENT_OP_TIMESTAMPS:
+            if tk in rm:
+                tok = t[slice(*rm[tk])]
+                if _INT.fullmatch(tok):
+                    v = int(tok)
+                    if v > max_ts:
+                        max_ts = v
+    if max_ts <= 0:
+        return {}, 0
+    edits, count = [], 0
+    for rs, _ in rows:
+        rm = _spans(t, rs)
+        if K_ENT_TASKS_UNLOCKED not in rm or t[slice(*rm[K_ENT_TASKS_UNLOCKED])] != b'true':
+            continue
+        if K_ENT_TASKS not in rm or K_ENT_STATUS not in rm:
+            continue
+        tasks = fl.elements(t, rm[K_ENT_TASKS][0])
+        if not tasks:
+            continue
+        st_tok = t[slice(*rm[K_ENT_STATUS])]
+        if not _INT.fullmatch(st_tok):
+            continue
+        cur_status = int(st_tok)
+        new_status = cur_status | 2238
+        if new_status not in (2238, 3262):
+            continue
+        row_edits = []
+        if new_status != cur_status:
+            row_edits.append((rm[K_ENT_STATUS][0], rm[K_ENT_STATUS][1], b'%d' % new_status))
+        for ts, _ in tasks:
+            tm = _spans(t, ts)
+            if K_ENT_PROGRESS in tm:
+                ptok = t[slice(*tm[K_ENT_PROGRESS])]
+                if _INT.fullmatch(ptok) and int(ptok) != 1:
+                    row_edits.append((tm[K_ENT_PROGRESS][0], tm[K_ENT_PROGRESS][1], b'1'))
+            if K_ENT_IS_RESOLVED in tm and t[slice(*tm[K_ENT_IS_RESOLVED])] != b'true':
+                row_edits.append((tm[K_ENT_IS_RESOLVED][0], tm[K_ENT_IS_RESOLVED][1], b'true'))
+        if row_edits:
+            for tk in K_ENT_OP_TIMESTAMPS:
+                if tk in rm:
+                    tok = t[slice(*rm[tk])]
+                    if _INT.fullmatch(tok) and int(tok) == 0:
+                        row_edits.append((rm[tk][0], rm[tk][1], b'%d' % max_ts))
+            edits.extend(row_edits)
+            count += 1
+    return ({SEC_ENTERPRISES: edits} if edits else {}), count
+
+
+def _plan_side_objectives(s):
+    if not _has_section(s, SEC_SCRIPT_SIDE_OBJ):
+        return {}, 0
+    t = s.text(SEC_SCRIPT_SIDE_OBJ)
+    root = _sec_root(t, SEC_SCRIPT_SIDE_OBJ, True)
+    if root is None:
+        return {}, 0
+    m = _spans(t, root[0])
+    if K_SIDE_OBJ_DATA not in m:
+        return {}, 0
+    edits, count = [], 0
+    for rs, _ in fl.elements(t, m[K_SIDE_OBJ_DATA][0]):
+        rm = _spans(t, rs)
+        if K_SIDE_OBJ_ID not in rm or K_SIDE_OBJ_STATE not in rm or K_SIDE_OBJ_FLAGS not in rm:
+            continue
+        st_tok = t[slice(*rm[K_SIDE_OBJ_STATE])]
+        if not _INT.fullmatch(st_tok) or int(st_tok) != 2:
+            continue
+        id_s, id_e = rm[K_SIDE_OBJ_ID]
+        if t[id_s] == ord('{'):
+            im = _spans(t, id_s)
+            if '$data' not in im:
+                continue
+            g = _HASH.fullmatch(t[slice(*im['$data'])])
+            oid = ('0x' + g.group(1).decode('ascii').lower()) if g else ''
+        else:
+            tok = t[id_s:id_e]
+            oid = ('0x%08x' % (int(tok) & 0xffffffff)) if _INT.fullmatch(tok) else ''
+        target_flag = SIDE_OBJECTIVE_FLAGS.get(oid)
+        if target_flag is None:
+            continue
+        edits.append((rm[K_SIDE_OBJ_STATE][0], rm[K_SIDE_OBJ_STATE][1], b'3'))
+        edits.append((rm[K_SIDE_OBJ_FLAGS][0], rm[K_SIDE_OBJ_FLAGS][1], b'%d' % target_flag))
+        count += 1
+    return ({SEC_SCRIPT_SIDE_OBJ: edits} if edits else {}), count
+
+
+def _plan_unlock_ids(s, ids):
+    if not any(_has_section(s, h) for h in (0x6df5d2cf, 0x7f587594)):
+        return [], 0
+    try:
+        found, _ = weaponunlocks._lists(s)
+    except Exception:
+        return [], 0
+    todo = [uid for uid in ids if uid in found and found[uid][2] == 0]
+    return todo, len(todo)
+
+
 _SIMPLE_PLANNERS = {
     'clearNewBadges': _plan_new_badges,
     'clearGangEscalation': _plan_gang_escalation,
@@ -676,6 +850,8 @@ _SIMPLE_PLANNERS = {
     'resetWorldEventCooldowns': _plan_world_event_cooldowns,
     'reviveAmbientEvents': _plan_revive_ambient,
     'unlockPodcasts': _plan_podcasts,
+    'finishGangOps': _plan_finish_gang_ops,
+    'finishSideObjectives': _plan_side_objectives,
 }
 
 
@@ -684,6 +860,7 @@ def read(b):
     """Summary of world-state resets, heat, cooldowns, arcade & in-save podcast unlocks (GET /api/world's 'worldstate')."""
     s = fl.Save(b)
     items = {}
+    has_unlocks = any(_has_section(s, h) for h in (0x6df5d2cf, 0x7f587594))
     section_presence = {
         'clearNewBadges': _has_section(s, SEC_NEW_BADGES),
         'clearGangEscalation': _has_section(s, SEC_ENTERPRISES) or _has_section(s, SEC_FACTIONS),
@@ -696,13 +873,21 @@ def read(b):
         'resetMediaClips': any(_has_section(s, h) for h in (SEC_INGAME_MEDIA, SEC_SCRIPT_MEDIA_DISP, SEC_SCRIPT_SOCIAL, SEC_RADIO_STATIONS)),
         'resetWorldEventCooldowns': _has_section(s, SEC_WORLD_EVENTS),
         'reviveAmbientEvents': _has_section(s, SEC_WORLD_EVENTS) or _has_section(s, SEC_SCRIPT_AMBIENT_INT),
-        'unlockArcadeCabinets': _has_section(s, SEC_SCRIPT_ARCADE) or _has_section(s, fl.STATS) or any(_has_section(s, h) for h in (0x6df5d2cf, 0x7f587594)),
+        'unlockArcadeCabinets': _has_section(s, SEC_SCRIPT_ARCADE) or _has_section(s, fl.STATS) or has_unlocks,
         'unlockPodcasts': _has_section(s, SEC_SCRIPT_PODCAST),
+        'finishGangOps': _has_section(s, SEC_ENTERPRISES),
+        'finishSideObjectives': _has_section(s, SEC_SCRIPT_SIDE_OBJ),
+        'unlockRacingSeries': has_unlocks,
+        'unlockArcadeDroneFlags': has_unlocks,
     }
     for key in ACTIONS:
         try:
             if key == 'unlockArcadeCabinets':
                 _, _, _, pending = _plan_arcade_cabinets(s)
+            elif key == 'unlockRacingSeries':
+                _, pending = _plan_unlock_ids(s, RACING_UNLOCK_IDS)
+            elif key == 'unlockArcadeDroneFlags':
+                _, pending = _plan_unlock_ids(s, ARCADE_UNLOCK_IDS + DRONE_PAYMENT_UNLOCK_IDS)
             else:
                 _, pending = _SIMPLE_PLANNERS[key](s)
         except (fl.FeatureError, KeyError, ValueError, TypeError, IndexError):
@@ -745,6 +930,13 @@ def apply(b, choice):
                 per_sec[sh].extend(eds)
             unlock_todo.extend(ut)
             stat_todo.extend(st_rows)
+            log.append({'what': 'worldstate', 'action': k, 'label': ACTION_LABELS[k], 'from': pending, 'to': 0})
+        elif k in ('unlockRacingSeries', 'unlockArcadeDroneFlags'):
+            ids = RACING_UNLOCK_IDS if k == 'unlockRacingSeries' else (ARCADE_UNLOCK_IDS + DRONE_PAYMENT_UNLOCK_IDS)
+            ut, pending = _plan_unlock_ids(s, ids)
+            if not pending:
+                continue
+            unlock_todo.extend(ut)
             log.append({'what': 'worldstate', 'action': k, 'label': ACTION_LABELS[k], 'from': pending, 'to': 0})
         else:
             se, pending = _SIMPLE_PLANNERS[k](s)

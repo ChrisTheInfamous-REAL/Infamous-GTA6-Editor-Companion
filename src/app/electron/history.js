@@ -104,8 +104,19 @@
     return shown;
   }
 
+  function formatTimestamp(ms, language = 'en') {
+    if (!ms) return '';
+    const date = new Date(ms);
+    if (Number.isNaN(date.getTime())) return '';
+    try {
+      return date.toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
+    } catch {
+      return date.toLocaleString();
+    }
+  }
+
   // Function = History Statistics
-  // Totals of the history and its three most frequent errors.
+  // Totals of the history and its three most frequent errors (with last-seen timestamp & kind).
   function historyStats(entries) {
     const finished = entries.filter(entry => ['done', 'error'].includes(entry.outcome));
     const done = entries.filter(entry => entry.outcome === 'done');
@@ -114,8 +125,14 @@
       if (entry.outcome !== 'error') continue;
       const key = String(entry.message || 'Unknown error');
       const text = uiText(key);
-      const item = errors.get(key) || { title: text.length > 110 ? `${text.slice(0, 107).trimEnd()}…` : text, full: text, count: 0 };
+      const ts = Number(entry.finished || entry.started || 0) || 0;
+      const kind = entry.kind === 'upload' ? 'upload' : 'download';
+      const item = errors.get(key) || { title: text.length > 110 ? `${text.slice(0, 107).trimEnd()}…` : text, full: text, count: 0, lastAt: 0, lastKind: kind };
       item.count++;
+      if (ts >= item.lastAt) {
+        item.lastAt = ts;
+        item.lastKind = kind;
+      }
       errors.set(key, item);
     }
     return {
@@ -123,7 +140,8 @@
       saves: done.reduce((sum, entry) => sum + (Number(entry.count) || 0), 0),
       bytes: done.reduce((sum, entry) => sum + (Number(entry.bytes) || 0), 0),
       success: finished.length ? Math.round(done.length * 100 / finished.length) : 0,
-      errors: [...errors.values()].sort((a, b) => b.count - a.count).slice(0, 3),
+      latestOutcome: entries[0]?.outcome || null,
+      errors: [...errors.values()].sort((a, b) => b.count - a.count || b.lastAt - a.lastAt).slice(0, 3),
     };
   }
 
@@ -141,9 +159,19 @@
     const list = document.getElementById('historyStatErrorList');
     if (!errorBox || !list) return;
     errorBox.hidden = stats.errors.length === 0;
+    const label = errorBox.querySelector('.history-stat-label');
+    if (label) {
+      label.textContent = stats.latestOutcome === 'done'
+        ? uiText('Past errors (all-time · latest transfer succeeded)')
+        : uiText('Most frequent errors (all-time)');
+    }
+    const language = document.documentElement?.lang || 'en';
     list.replaceChildren(...stats.errors.map(error => {
       const item = document.createElement('li');
-      item.textContent = `${error.title} (${error.count})`;
+      const kindLabel = error.lastKind === 'upload' ? uiText('Upload') : uiText('Download');
+      const whenText = formatTimestamp(error.lastAt, language);
+      const meta = whenText ? `${error.count}× · Last: ${kindLabel} · ${whenText}` : `${error.count}× · ${kindLabel}`;
+      item.textContent = `${error.title} (${meta})`;
       if (error.full !== error.title) item.title = error.full;
       return item;
     }));

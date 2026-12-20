@@ -271,7 +271,7 @@ export class Viewer {
     this.quality = quality === 'simple' || quality === 'web' ? quality : quality !== 'hd' && lowEnd() ? 'web' : 'hd';
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({antialias: this.quality !== 'simple', alpha: true, preserveDrawingBuffer: true, powerPreference: this.quality === 'hd' ? 'default' : 'low-power'});
+      renderer = new THREE.WebGLRenderer({antialias: this.quality !== 'simple', alpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance'});
     } catch (e) { throw new ModelError('webgl', String(e?.message || e)); }
     if (!renderer.getContext()) throw new ModelError('webgl');
     // a driver that draws in software: Simple, unless the player picked a quality themselves
@@ -1303,13 +1303,17 @@ export class Showroom extends Viewer {
     super(host, {view: [-0.68, 0.20, -1], backdrop: 'garage', ...o, quality, floor: false});
     const r = this.renderer;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.0;
+    r.toneMappingExposure = 1.18;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
-    // the Viewer's neutral studio (three.js's RoomEnvironment, made here) lights the car; of its key, fill and rim
-    // lights only soft ones stay, as a car's clear coat shows a strong light as a blown-out hot spot
+    // Studio showroom lighting: crisp automotive clearcoat reflections with strong key + rim contrast
     this.setLights('studio', false);
-    this.key.intensity = 1.1; this.fill.intensity = 0.3; this.rim.intensity = 0.55;
-    this.scene.environmentIntensity = 0.9;
+    this.key.intensity = 1.55; this.fill.intensity = 0.45; this.rim.intensity = 1.1;
+    this.scene.environmentIntensity = 1.15;
+    this.stageMode = 'studio';
+    this.headlightsOn = false;
+    this.wheelSpin = false;
+    this.camPreset = 'auto';
+    this.controls.enableDamping = false;
     this.floor = new THREE.Group();
     this.scene.add(this.floor);
     this.shadowTex = contactShadow();
@@ -1632,7 +1636,7 @@ export class Showroom extends Viewer {
         w.node.rotation.z = -side * cb * 0.032;
       }
     }
-    if (draw) { this.stage(); this.render(); }
+    if (draw) { this.stage(); if (this.underglowColor) this._positionUnderglow(); this.render(); }
   }
 
   // Smoothly focus the 3D Showroom camera on a car zone ('overview', 'wheels', 'front', 'rear', 'side', 'top')
@@ -2085,9 +2089,48 @@ export class Showroom extends Viewer {
     if (byUser) this.host.dispatchEvent(new CustomEvent('sg-spin', {detail: this.spin}));
     this.tick();
   }
-  // the frame loop runs only while something moves (the turntable, flashing lamps) and the page is visible
+  setWheelSpin(on) {
+    this.wheelSpin = !!on;
+    this.tick();
+  }
+  setHazards(on) {
+    this.hazardsOn = !!on;
+    this._hazardsT0 = performance.now();
+    if (!this.hazardsOn) this._applyHazardPhase(false);
+    this.tick();
+  }
+  _applyHazardPhase(lit) {
+    if (!this.vehicle?.root) return;
+    this.vehicle.root.traverse(o => {
+      if (!o.isMesh) return;
+      const oname = (o.name || '').toLowerCase();
+      for (const m of [].concat(o.material)) {
+        const mname = (m?.name || '').toLowerCase();
+        const isTurn = /indicator|turn|blinker|signal|amber|corner_light|hazard|headlight|taillight|lamp_/.test(mname)
+          || /indicator|turn|blinker|signal|hazard/.test(oname);
+        if (isTurn && m.emissive) {
+          if (m.userData._origEmissive === undefined) {
+            m.userData._origEmissive = m.emissive.clone();
+            m.userData._origEmissiveInt = m.emissiveIntensity ?? 1;
+          }
+          if (lit) {
+            m.emissive.setHex(0xff8c00);
+            m.emissiveIntensity = 3.6;
+          } else if (this.headlightsOn || this.brakesOn) {
+            this.setHeadlights(this.headlightsOn, false);
+            if (this.brakesOn) this.setBrakes(true, false);
+          } else {
+            m.emissive.copy(m.userData._origEmissive);
+            m.emissiveIntensity = m.userData._origEmissiveInt;
+          }
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+  // the frame loop runs only while something moves (the turntable, wheel spin, hazard flashers, flashing lamps) and the page is visible
   tick() {
-    const moving = this.renderer && !this.lost && (this.spin || (this.sirens.on && !REDUCED() && this.sirens.pattern !== 'steady')) && document.visibilityState !== 'hidden';
+    const moving = this.renderer && !this.lost && (this.spin || this.wheelSpin || (this.hazardsOn && !REDUCED()) || (this.sirens.on && !REDUCED() && this.sirens.pattern !== 'steady')) && document.visibilityState !== 'hidden';
     this.controls.autoRotate = !!this.spin;
     if (!moving) { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.render(); return; }
     if (this.raf) return;
@@ -2096,9 +2139,19 @@ export class Showroom extends Viewer {
       if (!this.renderer) return;
       // each side lit for 320 ms, then the other: about 1.6 flashes a second a side, under WCAG 2.3.1's three
       if (this.sirens.on && !REDUCED()) this.lightUp(Math.floor((performance.now() - this.sirens.t0) / 160) % 4 < 2 ? 0 : 1);
+      if (this.hazardsOn && !REDUCED()) {
+        const phase = Math.floor((performance.now() - (this._hazardsT0 || 0)) / 360) % 2 === 0;
+        if (phase !== this._lastHazardPhase) {
+          this._lastHazardPhase = phase;
+          this._applyHazardPhase(phase);
+        }
+      }
+      if (this.wheelSpin && this.vehicle?.root) {
+        for (const o of this.vehicle.root.children) if (o.userData?.sgRole === 'wheel') o.rotation.x += 0.14;
+      }
       this.controls.update();
       this.render();
-      if ((this.spin || (this.sirens.on && !REDUCED() && this.sirens.pattern !== 'steady')) && document.visibilityState !== 'hidden') this.raf = requestAnimationFrame(step);
+      if ((this.spin || this.wheelSpin || (this.hazardsOn && !REDUCED()) || (this.sirens.on && !REDUCED() && this.sirens.pattern !== 'steady')) && document.visibilityState !== 'hidden') this.raf = requestAnimationFrame(step);
     };
     this.raf = requestAnimationFrame(step);
   }
@@ -2235,7 +2288,171 @@ export class Showroom extends Viewer {
     if (draw) this.render();
     return n > 0;
   }
+  // Smooth camera angle presets (Front 3/4, Side, Rear 3/4, Top, Wheels, Auto)
+  setCamPreset(name = 'auto') {
+    this.camPreset = name;
+    if (!this.vehicle?.root) return;
+    const box = new THREE.Box3().setFromObject(this.vehicle.root);
+    if (box.isEmpty()) return;
+    const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+    const rad = Math.max(sz.x, sz.y, sz.z) * 0.58 || 2.4;
+    const dirs = {
+      auto:   [-0.68, 0.24, -1.0, 2.35],
+      front:  [0.0,   0.18, -1.0, 2.25],
+      side:   [-1.0,  0.16,  0.0, 2.35],
+      rear:   [0.68,  0.26,  1.0, 2.35],
+      top:    [-0.15, 1.0,  -0.3, 2.55],
+      wheels: [-0.95, 0.08, -0.35, 1.65],
+    };
+    const [dx, dy, dz, mul] = dirs[name] || dirs.auto;
+    const dir = new THREE.Vector3(dx, dy, dz).normalize();
+    this.controls.target.copy(c);
+    this.camera.position.copy(c).addScaledVector(dir, rad * mul);
+    this.camera.lookAt(c);
+    this.controls.update();
+    this.render();
+  }
+  // Showroom lighting mode: 'studio' (default dark glossy), 'night' (moody high-contrast), 'day' (bright daylight)
+  setStageMode(mode = 'studio') {
+    this.stageMode = mode;
+    if (mode === 'night') {
+      this.renderer.toneMappingExposure = 0.85;
+      this.key.intensity = 0.65; this.fill.intensity = 0.18; this.rim.intensity = 1.65;
+      this.scene.environmentIntensity = 0.55;
+      this.setHeadlights(true, false);
+    } else if (mode === 'day') {
+      this.renderer.toneMappingExposure = 1.32;
+      this.key.intensity = 2.05; this.fill.intensity = 0.85; this.rim.intensity = 0.8;
+      this.scene.environmentIntensity = 1.45;
+    } else {
+      this.renderer.toneMappingExposure = 1.18;
+      this.key.intensity = 1.55; this.fill.intensity = 0.45; this.rim.intensity = 1.1;
+      this.scene.environmentIntensity = 1.15;
+    }
+    this.render();
+  }
+  // Toggle emissive headlight & taillight glow on the 3D vehicle
+  setHeadlights(on, draw = true) {
+    this.headlightsOn = !!on;
+    if (!this.vehicle?.root) return;
+    this.vehicle.root.traverse(o => {
+      if (!o.isMesh) return;
+      const oname = (o.name || '').toLowerCase();
+      for (const m of [].concat(o.material)) {
+        const mname = (m?.name || '').toLowerCase();
+        const isHead = /headlight|lamp_f|light_f|drl|foglight|emissive/.test(mname) || /headlight|lamp_f/.test(oname);
+        const isTail = /taillight|brakelight|lamp_r|light_r|rear_light/.test(mname) || /taillight|brakelight/.test(oname);
+        if ((isHead || isTail) && m.emissive) {
+          if (m.userData._origEmissive === undefined) {
+            m.userData._origEmissive = m.emissive.clone();
+            m.userData._origEmissiveInt = m.emissiveIntensity ?? 1;
+          }
+          if (this.headlightsOn) {
+            m.emissive.setHex(isTail ? 0xff1e1e : 0xfff6e5);
+            m.emissiveIntensity = isTail ? 2.4 : 3.2;
+          } else {
+            m.emissive.copy(m.userData._origEmissive);
+            m.emissiveIntensity = m.userData._origEmissiveInt;
+          }
+          m.needsUpdate = true;
+        }
+      }
+    });
+    if (draw) this.render();
+  }
+  // Toggle bright crimson brake-light emissive glow on rear taillight/brake meshes
+  setBrakes(on, draw = true) {
+    this.brakesOn = !!on;
+    if (!this.vehicle?.root) return;
+    this.vehicle.root.traverse(o => {
+      if (!o.isMesh) return;
+      const oname = (o.name || '').toLowerCase();
+      for (const m of [].concat(o.material)) {
+        const mname = (m?.name || '').toLowerCase();
+        const isBrake = /taillight|brakelight|brake|lamp_r|light_r|rear_light|stop_light/.test(mname)
+          || /taillight|brakelight|brake/.test(oname);
+        if (isBrake && m.emissive) {
+          if (m.userData._origEmissive === undefined) {
+            m.userData._origEmissive = m.emissive.clone();
+            m.userData._origEmissiveInt = m.emissiveIntensity ?? 1;
+          }
+          if (this.brakesOn) {
+            m.emissive.setHex(0xff0d0d);
+            m.emissiveIntensity = 4.5;
+          } else if (this.headlightsOn) {
+            m.emissive.setHex(0xff1e1e);
+            m.emissiveIntensity = 2.4;
+          } else {
+            m.emissive.copy(m.userData._origEmissive);
+            m.emissiveIntensity = m.userData._origEmissiveInt;
+          }
+          m.needsUpdate = true;
+        }
+      }
+    });
+    if (draw) this.render();
+  }
+  // Position the neon underglow plane + downward point light directly beneath the current 3D vehicle
+  _positionUnderglow() {
+    if (!this._underglowMesh || !this._underglowLight || !this.vehicle?.root) return;
+    const box = new THREE.Box3().setFromObject(this.vehicle.root);
+    if (box.isEmpty()) return;
+    const sz = box.getSize(new THREE.Vector3());
+    const ct = box.getCenter(new THREE.Vector3());
+    this._underglowMesh.scale.set(Math.max(1.8, sz.x * 1.45), Math.max(2.6, sz.z * 1.28), 1);
+    this._underglowMesh.position.set(ct.x, box.min.y + 0.015, ct.z);
+    this._underglowLight.position.set(ct.x, box.min.y + 0.25, ct.z);
+  }
+  // Live neon underglow plane + downward point light beneath the 3D vehicle (colorHex string, [r,g,b], or null/false to turn off)
+  setUnderglow(colorHex = null, draw = true) {
+    let col = null;
+    if (Array.isArray(colorHex) && colorHex.length >= 3) {
+      col = new THREE.Color().setRGB(colorHex[0] / 255, colorHex[1] / 255, colorHex[2] / 255, THREE.SRGBColorSpace);
+    } else if (typeof colorHex === 'string' && colorHex.trim()) {
+      try { col = new THREE.Color(colorHex.trim()); } catch { col = null; }
+    }
+    if (!col) {
+      this.underglowColor = null;
+      if (this._underglowMesh) this._underglowMesh.visible = false;
+      if (this._underglowLight) this._underglowLight.visible = false;
+      if (draw) this.render();
+      return;
+    }
+    this.underglowColor = '#' + col.getHexString();
+    if (!this._underglowMesh) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 128, 16, 128, 128, 124);
+      g.addColorStop(0, 'rgba(255,255,255,0.92)');
+      g.addColorStop(0.45, 'rgba(255,255,255,0.48)');
+      g.addColorStop(0.78, 'rgba(255,255,255,0.14)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex, color: col, transparent: true, opacity: 0.9,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      });
+      this._underglowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      this._underglowMesh.rotation.x = -Math.PI / 2;
+      this._underglowMesh.renderOrder = 2;
+      this.scene.add(this._underglowMesh);
+      this._underglowLight = new THREE.PointLight(col, 2.4, 5.5, 1.6);
+      this.scene.add(this._underglowLight);
+    }
+    this._underglowMesh.material.color.copy(col);
+    this._underglowLight.color.copy(col);
+    this._positionUnderglow();
+    this._underglowMesh.visible = true;
+    this._underglowLight.visible = true;
+    if (draw) this.render();
+  }
   clear() {
+    if (this._underglowMesh) this._underglowMesh.visible = false;
+    if (this._underglowLight) this._underglowLight.visible = false;
+    this.hazardsOn = false; this.brakesOn = false; this.underglowColor = null;
     if (this.sirens) this.setSirenAudio('off');
     if (this.mirror) { this.floor.remove(this.mirror); this.mirror = null; }
     for (const l of this.sirens?.lights || []) l.parent?.remove(l);
@@ -2249,6 +2466,18 @@ export class Showroom extends Viewer {
     this.raf = 0;
     document.removeEventListener('visibilitychange', this.vis);
     this.clear();
+    if (this._underglowMesh) {
+      this.scene.remove(this._underglowMesh);
+      this._underglowMesh.geometry?.dispose();
+      this._underglowMesh.material?.map?.dispose();
+      this._underglowMesh.material?.dispose();
+      this._underglowMesh = null;
+    }
+    if (this._underglowLight) {
+      this.scene.remove(this._underglowLight);
+      this._underglowLight.dispose?.();
+      this._underglowLight = null;
+    }
     if (this.sixGar) {
       this.sixGar.job++;
       for (const entry of this.sixGar.cache.values()) {
