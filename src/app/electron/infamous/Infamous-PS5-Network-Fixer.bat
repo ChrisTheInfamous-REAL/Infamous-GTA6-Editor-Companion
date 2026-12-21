@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-title InfamousGTA6 Editor - PS5 Network & Firewall Fixer
+title InfamousGTA6 Editor - PS5 Network ^& Firewall Fixer
 
 :: ============================================================================
 :: InfamousGTA6 Editor - Windows PS5 Network & Firewall Fixer
@@ -17,21 +17,22 @@ set "INF_PY_EXE=%~3"
 set "INF_BAT_DIR=%~dp0"
 
 :: 1. Self-elevate once via Windows UAC if not already running as Administrator
-::    Uses environment variables + explicit quoting so spaces/special chars in paths never break.
+::    Uses cmd.exe /d /c ""bat" "ip" "app" "py"" so spaces in paths never break cmd.exe quote stripping.
 net session >nul 2>&1
-if %errorlevel% neq 0 (
+if errorlevel 1 (
     echo Requesting Windows Administrator permission...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath $env:INF_SELF -Verb RunAs"
-    if %errorlevel% neq 0 (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$q=[char]34; $a='/d /c '+$q+$q+$env:INF_SELF+$q+' '+$q+$env:INF_PS5_IP+$q+' '+$q+$env:INF_APP_EXE+$q+' '+$q+$env:INF_PY_EXE+$q+$q; Start-Process -FilePath 'cmd.exe' -ArgumentList $a -Verb RunAs"
+    if errorlevel 1 (
         echo.
         echo Could not elevate to Administrator. Right-click this .bat file and choose "Run as administrator".
         pause
+        exit /b 1
     )
-    exit /b %errorlevel%
+    exit /b 0
 )
 
 :: Run the embedded PowerShell script (everything after the marker line below)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$src = Get-Content -LiteralPath $env:INF_SELF -Raw; $m = '###_PS_' + 'START_###'; $idx = $src.LastIndexOf($m); if ($idx -lt 0) { Write-Error 'Internal script marker missing.'; exit 1 }; $code = $src.Substring($idx + $m.Length); & ([scriptblock]::Create($code))"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $src = [System.IO.File]::ReadAllText($env:INF_SELF); $m = '###_PS_' + 'START_###'; $idx = $src.LastIndexOf($m); if ($idx -lt 0) { throw 'Internal script marker missing.' }; $code = $src.Substring($idx + $m.Length); & ([scriptblock]::Create($code)) } catch { Write-Host ('[FAIL] ' + $_.Exception.Message) -ForegroundColor Red; exit 1 }"
 set "INF_EXIT=%errorlevel%"
 echo.
 pause

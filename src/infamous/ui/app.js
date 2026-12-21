@@ -23725,7 +23725,7 @@
       const job = S.state?.job || {};
       const lines = Array.isArray(job.log) ? job.log : [];
       const report = [
-        `InfamousGTA6 Editor v1.0.9 — PS5 Overwrite Lab Report`,
+        `InfamousGTA6 Editor v1.0.10 — PS5 Overwrite Lab Report`,
         `Mode: ${S.overwriteMode || 'default'} | Status: ${job.status || 'idle'} | Stage: ${job.stage || 'none'} | Hint: ${typeof job.hint === 'string' ? job.hint : (job.hint?.code || 'none')}`,
         `Firmware: ${S.state?.console?.firmware || 'unknown'} | Slot count: ${(S.state?.slots || []).length}`,
         `--- Activity Log (${lines.length} lines) ---`,

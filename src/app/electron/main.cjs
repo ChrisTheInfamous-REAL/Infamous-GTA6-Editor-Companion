@@ -1301,16 +1301,17 @@ ipcMain.handle('windows:ps5-network-fixer', async (event, ps5Ip = '') => {
   const appExe = cleanLine(process.execPath || '');
   const pyExe = cleanLine(pythonBin() || '');
 
-  // Run the read-only bundled .bat directly from the install folder (never write an elevated script into %TEMP%).
+  // Run the read-only bundled .bat directly from the install folder via cmd.exe /c ""bat" "ip" "app" "py""
+  // Outer quotes prevent cmd.exe /c from stripping quotes when paths contain spaces (e.g. "InfamousGTA6 Editor").
   const psQuote = v => `'${String(v || '').replace(/'/g, "''")}'`;
-  const psPath = psQuote(batPath);
-  const psArgs = [cleanIp, appExe, pyExe].map(v => psQuote(`"${v}"`)).join(', ');
+  const cmdInner = `""${batPath}" "${cleanIp}" "${appExe}" "${pyExe}""`;
+  const psArgList = `/d /c ${cmdInner}`;
   await new Promise((resolve, reject) => {
     const child = spawn('powershell.exe', [
       '-NoProfile',
       '-ExecutionPolicy', 'Bypass',
       '-WindowStyle', 'Hidden',
-      '-Command', `Start-Process -FilePath ${psPath} -ArgumentList @(${psArgs}) -Verb RunAs`,
+      '-Command', `Start-Process -FilePath 'cmd.exe' -ArgumentList ${psQuote(psArgList)} -Verb RunAs`,
     ], {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
