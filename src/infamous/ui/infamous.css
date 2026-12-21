@@ -933,4 +933,5 @@ body:has(.inf-welcome) .local-picker .file-pick{background-color:#1b1214!importa
   margin-left: 7px;
 }
 body:has(#pending:not([hidden])) .inf-donate-fab { bottom: 76px; }
+
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}

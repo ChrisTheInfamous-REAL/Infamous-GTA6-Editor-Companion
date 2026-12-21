@@ -46,7 +46,7 @@ GROUP_TYPES = {
 }
 # Values are kept non-negative: no stat in a real save is negative, and counters below zero make no sense.
 TYPE_RANGE = {'int32': (0, 2**31 - 1), 'u32': (0, 2**32 - 1), 'int64': (0, 2**63 - 1), 'int16': (0, 2**15 - 1),
-              'u8': (0, 255), 'float': (0.0, 1e12)}
+              'u8': (0, 2**8 - 1), 'float': (0.0, 1e12)}
 # Rows that money.py keeps in sync with the bank, savings, stash and cash balances: never edited here. A save's base-name
 # table says which they are (money.money_bases / money.stash_base, by name); MONEY_BASES are their indexes where a save doesn't say.
 MONEY_GROUP = '$0x97232209'
@@ -450,6 +450,10 @@ def apply(b, edits):
         import weaponunlocks                         # their unlock state to the owned one, 15 (PS5-confirmed by Necrul)
         b, vlog = _step('fixVariants', weaponunlocks.apply, b, edits['fixVariants'])
         log += vlog
+    if edits.get('giveTools'):
+        import givetools
+        b, tlog = _step('giveTools', givetools.apply, b, edits['giveTools'])
+        log += tlog
     if edits.get('consumables'):                     # Lucia's and Jason's consumables, to the most a character carries (issue #44)
         import consumables
         b, clog = _step('consumables', consumables.apply, b, edits['consumables'])
@@ -475,6 +479,12 @@ def apply(b, edits):
         import outfits                               # after the Wardrobe items, so it adds only the garments still missing
         b, olog = _step('outfits', outfits.apply, b, saved_outfits)
         log += olog
+    if edits.get('clearTrunkOutfits'):               # Save Garage #645/#643: clear stuck vehicle trunk outfit slots (0xe20d2759)
+        import outfits
+        val = edits['clearTrunkOutfits']
+        who = val if val in ('lucia', 'jason') else (val.get('who') if isinstance(val, dict) else None)
+        b, tlog = _step('outfits', outfits.clear_trunk_assignments, b, who)
+        log += tlog
     if edits.get('equip'):                           # equip/unequip an item by hash (equip.py, experimental); after the items and
         import equip                                 # outfits, so an item added above is there to be worn
         b, elog = _step('equip', equip.apply, b, edits['equip'], evidence=looks0)
@@ -510,11 +520,18 @@ def apply(b, edits):
     if edits.get('npcDress'):                        # Dress an NPC look directly in worn outfit 9d26590d (npcdress.py)
         b, dlog = _step('npcDress', npcdress.apply, b, edits['npcDress'])
         log += dlog
+    if edits.get('npcWear'):                         # Wear curated NPC garments now with their render-cache entry
+        import npcwear                               # (npcwear.py, experimental): after npcDress
+        b, wlog = _step('npcWear', npcwear.apply, b, edits['npcWear'])
+        log += wlog
+    if edits.get('eyeColour'):                       # Swap worn eye kit in head-set look records with render-cache
+        import eyecolour                             # entry (eyecolour.py, experimental): holes-only
+        b, elog = _step('eyeColour', eyecolour.apply, b, edits['eyeColour'])
+        log += elog
     comp = edits.get('completion') or {}
     if comp:
         import compendium, discovery, challenges, gyms, activities, checklist, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, tasks, gangs, sidemissions, hideoutwatches, heistprep
         import collectibles2 as collectibles
-        from contrib import standout_discovery, stunt_completion, waink_scans, activities_complete, fishing_log, explore_unlock
         steps = [('compendium', compendium.apply), ('discovery', discovery.apply), ('challenges', challenges.apply),
                  ('cheats', challenges.apply_cheats), ('awards', challenges.apply_awards), ('gyms', gyms.apply),
                  ('activities', activities.apply), ('robberies', robberies.apply), ('fencing', fencing.apply),
@@ -524,10 +541,7 @@ def apply(b, edits):
                  ('gangs', gangs.apply), ('collectibles', collectibles.apply), ('tasks', tasks.apply),
                  ('sidemissions', sidemissions.apply),
                  ('missedEvents', socialposts.apply), ('storyFixes', storyfixes.apply),
-                 ('hideoutWatches', hideoutwatches.apply), ('heistPrep', heistprep.apply),
-                 ('standoutDiscovery', standout_discovery.apply), ('stuntsPack', stunt_completion.apply),
-                 ('wainkScans', waink_scans.apply), ('activitiesComplete', activities_complete.apply),
-                 ('fishingLog', fishing_log.apply), ('exploreUnlock', explore_unlock.apply)]
+                 ('hideoutWatches', hideoutwatches.apply), ('heistPrep', heistprep.apply)]
         steps = [(k, fn, comp.get(k)) for k, fn in steps]
         if comp.get('stuntDiscovery'):         # the stunt categories in the map's Discovery section follow the stunts
             try:
@@ -583,10 +597,6 @@ def apply(b, edits):
             if choice:
                 b, plog = _step(part, mod.apply, b, choice)
                 log += plog
-        if w.get('gameMode'):
-            import gamemodes
-            b, gmlog = _step('world.gameMode', gamemodes.apply, b, w['gameMode'])
-            log += gmlog
     if saved_outfits and log:                        # saved outfits an earlier version offered, picked then: left out, said so
         import outfits                               # (only next to real changes: on their own they change nothing)
         for who, names in outfits.retired_picks(saved_outfits).items():
@@ -647,6 +657,8 @@ FEATURED = [
     Spec('overall_pct', 'progress', '100% completion', 'Overall completion, shown in the game as 100% COMPLETION. Changing it does not unlock anything.', 'caution', 'percent', 'totalprogressmade', 0, (0,)),
     Spec('story_pct', 'progress', 'Story completion', 'The story part of 100% completion. Changing it does not unlock or skip missions.', 'caution', 'percent', 'totalprogressmade', 'story', (0,)),
     Spec('styles_pct', 'progress', 'Styles completion', 'The styles part of 100% completion.', 'caution', 'percent', 'totalprogressmade', 'styles', (0,)),
+    Spec('pool_pct', 'progress', 'Pool opponents defeated', 'The pool part of 100% completion, shown in the game as POOL OPPONENTS DEFEATED. Changing it does not unlock anything.', 'caution', 'percent', 'totalprogressmade', 'pool', (0,)),
+    Spec('books_pct', 'progress', 'Magazines, books and comics', 'The magazines, books and comics part of 100% completion, shown in the game as MAGAZINES, BOOKS & COMICS FOUND. Changing it does not unlock anything.', 'caution', 'percent', 'totalprogressmade', 'booksandmagazines', (0,)),
     Spec('side_tasks', 'progress', 'Side tasks completed', 'Side tasks finished.', 'caution', 'count', 'sidetaskscompleted', 0, LUCIA_JASON),
     Spec('overpowers_health', 'skills', 'Health overpowers', 'Shown in the game as HEALTH OVERPOWERS. Tested on PS5: the game keeps an edited value.', 'tested', 'count', OVERPOWERS, 'health', LUCIA_JASON),
     Spec('overpowers_stamina', 'skills', 'Stamina overpowers', 'Shown in the game as STAMINA OVERPOWERS. Tested on PS5: the game keeps an edited value.', 'tested', 'count', OVERPOWERS, 'stamina', LUCIA_JASON),
@@ -896,7 +908,7 @@ STUNT_GROUPS = (
 )
 STUNTS_FOR_100 = 300            # the 100% checklist asks for any 300 of the game's 397 stunts
 COMPLETION_PARTS = ('compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles',
-                    'tasks', 'gangs', 'sidemissions', 'standoutDiscovery', 'stuntsPack', 'wainkScans', 'activitiesComplete', 'fishingLog', 'exploreUnlock')       # tasks and gangs: counter-only experiments (tasks.apply, gangs.apply);
+                    'tasks', 'gangs', 'sidemissions')       # tasks and gangs: counter-only experiments (tasks.apply, gangs.apply);
 # gangs also takes {'clear_found': [ids] | 'all', 'experimental': True}: operations already found cleared in all three
 # places (gangs.py THE SAFE SUBSET, experimental, tested on a PS5 by NexusRisen); it runs before 'hideoutWatches', which
 # then has nothing to do at a hideout whose watch the clear took (issue #116), and since 1.55.0 before 'collectibles',

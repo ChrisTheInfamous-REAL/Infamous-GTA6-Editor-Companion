@@ -470,7 +470,7 @@
     bad_archive: 'the download holds unsafe files', bad_package: 'the download isn’t a InfamousGTA6 Editor build for this computer',
     disk: 'the update couldn’t be saved on this computer', install_failed: 'the new version couldn’t be put in place',
     start_failed: 'the new version didn’t start', internal: 'something went wrong'};
-  const RELEASES = 'https://github.com/NexusRisen/Vice-Custom/releases';
+  const RELEASES = 'https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion/releases';
   // why a GarlicSaves sign-in stopped (state.garlic.signin.error; {0} is the HTTP status of GarlicSaves' answer)
   const SIGNIN_ERR = {
     unreachable: ERR.garlic_unreachable, rate_limited: RATE_LIMITED,
@@ -1331,7 +1331,7 @@
     const altReady = (be?.chain || []).filter(x => x.ready && x.id !== 'garlic');
     const sign = !g ? null
       : g.signedIn && g.refused ? ['bad', 'GarlicSaves sign-in refused']
-      : g.signedIn ? ['ok', (g.authKind === 'apikey' ? 'GarlicSaves Priority' : 'GarlicSaves Free') + (altReady.length ? ' + Failback' : '')]
+      : g.signedIn ? ['ok', (g.isPriority || g.authKind === 'apikey' ? 'GarlicSaves Priority' : 'GarlicSaves Free') + (altReady.length ? ' + Failback' : '')]
       : be?.cryptoReady ? ['ok', `${altReady[0]?.label || 'Backup backend'} ready`]
       : ['wait', 'Sign in or set backend'];
     const signPill = !sign ? '' : running()
@@ -1738,7 +1738,7 @@
   // what the sign-in step (and the callouts on Pair and Download) show; the countdown is renderSigninLeft's
   const signinKey = st => {
     const g = st.garlic || {}, s = g.signin || {};
-    return [g.signedIn, g.username, g.stored, g.devKey, g.refused, g.authKind, g.keyHint, g.hasFree, g.freeUsername, g.hasPriority, g.priorityKeyHint, s.status, s.code, s.link, s.error, s.http, S.signinFor, st.console?.host, st.paired, st.hasSession,
+    return [g.signedIn, g.username, g.stored, g.devKey, g.refused, g.authKind, g.isPriority, g.accountTier, g.linkedFromDesktop, g.keyHint, g.hasFree, g.freeUsername, g.hasPriority, g.priorityKeyHint, s.status, s.code, s.link, s.error, s.http, S.signinFor, st.console?.host, st.paired, st.hasSession,
       JSON.stringify(st.backends || null)].join(',');
   };
 
@@ -2677,11 +2677,13 @@
     const bePanel = window.VCBackends ? window.VCBackends.renderPanel(st, busy || running()) : '';
     if (g.signedIn && !busy) {
       const isApiKey = g.authKind === 'apikey';
+      const isPrio = !!g.isPriority || isApiKey;
+      const syncNote = g.linkedFromDesktop ? ' (synced automatically from InfamousGTA6 Editor settings)' : '';
       return `
-      <section class="title-card st3-head">${chip}<h1>${isApiKey ? 'GarlicSaves Priority Active (Optional)' : 'Signed in to GarlicSaves (Free)'}</h1>
-        ${isApiKey ? `<p>Using your optional GarlicSaves Priority Donor API key: <code data-no-i18n>${esc(g.keyHint || 'saved')}</code>${g.hasFree ? ` · Free account (<strong class="vc-priv-id" data-no-i18n>${esc(g.freeUsername || 'saved')}</strong>) is saved for 1-click switching.` : ''}</p>`
-          : g.username ? `<p>Free GarlicSaves account: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong>${g.hasPriority ? ` · Optional Priority key (<code data-no-i18n>${esc(g.priorityKeyHint || 'saved')}</code>) also saved.` : ''}</p>` : ''}
-        <p>InfamousGTA6 Editor uses your <strong>free GarlicSaves account by default</strong> and lets you optionally switch to your own $5/mo Priority Donor key anytime — or add a Local Exploited PS5 / Secondary Backup Provider below.</p></section>
+      <section class="title-card st3-head">${chip}<h1>${isPrio ? 'GarlicSaves Priority Queue Active' : 'Signed in to GarlicSaves (Free)'}</h1>
+        ${isApiKey ? `<p>Using your GarlicSaves Priority Donor API key: <code data-no-i18n>${esc(g.keyHint || 'saved')}</code>${syncNote}${g.hasFree ? ` · Free account (<strong class="vc-priv-id" data-no-i18n>${esc(g.freeUsername || 'saved')}</strong>) is saved for 1-click switching.` : ''}</p>`
+          : g.username ? `<p>${isPrio ? 'Priority Queue account detected' : 'Free GarlicSaves account'}: <strong class="vc-priv-id" data-no-i18n>${esc(g.username)}</strong>${syncNote}${!isPrio && g.hasPriority ? ` · Optional Priority key (<code data-no-i18n>${esc(g.priorityKeyHint || 'saved')}</code>) also saved.` : ''}</p>` : ''}
+        <p>${isPrio ? 'Your GarlicSaves Priority Queue membership was detected automatically — decrypt and encrypt jobs skip the free queue.' : 'InfamousGTA6 Editor auto-detects whether your signed-in GarlicSaves account has Priority Queue or Free access, and also lets you paste a Priority Donor key or backup backend below.'}</p></section>
       <div class="stack st3-body">
         ${g.refused ? `<div class="pb-host" data-pb-key="signin-refused">${problemCard('key_disabled', {ctx: {kind: 'signin'}, noFix: true})}</div>` : `<p class="st3-done">${ic('check-circle')}<span>You’re ready to go. Continue below, switch between Free and Priority, or configure optional backup backends.</span></p>`}
         ${err}
@@ -3671,6 +3673,9 @@
     if (a.barber && typeof a.barber === 'object' && bbCount(a.barber)) d.barber = bbEdit(a.barber);   // saved with Barber picks
     if (a.charLooks && typeof a.charLooks === 'object' && clCount(a.charLooks)) d.charLooks = clClone(a.charLooks);
     if (a.npcDress && typeof a.npcDress === 'object' && ndCount(a.npcDress)) d.npcDress = ndEdit(a.npcDress);
+    if (Array.isArray(a.giveTools?.give) && a.giveTools.give.length) d.giveTools = [...a.giveTools.give];
+    if (a.npcWear && typeof a.npcWear === 'object' && nwCount(a.npcWear)) d.npcWear = nwEdit(a.npcWear);
+    if (a.eyeColour && typeof a.eyeColour === 'object' && ecCount(a.eyeColour)) d.eyeColour = ecEdit(a.eyeColour);
     if (a.magazineStyles && msCount(a.magazineStyles)) d.magazineStyles = msEdit(a.magazineStyles);
     if (a.garage) gaMerge(d, a.garage, true);
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
@@ -3807,6 +3812,39 @@
     value: '',
     newValue: `${v.kits.length} piece${v.kits.length === 1 ? '' : 's'}`,
   }));
+  const gtCount = x => Array.isArray(x) ? x.length : 0;
+  function nwEdit(x) {
+    const out = {};
+    for (const w of ['lucia', 'jason']) {
+      const ks = x?.[w]?.kits;
+      if (!Array.isArray(ks)) continue;
+      const clean = ks.filter(k => Array.isArray(k) && k.length === 2 && ND_HEX.test(String(k[0])) && ND_HEX.test(String(k[1])))
+        .map(k => [String(k[0]).toLowerCase(), String(k[1]).toLowerCase()]);
+      if (clean.length) out[w] = {kits: clean};
+    }
+    return out;
+  }
+  const nwCount = x => Object.values(nwEdit(x)).reduce((n, v) => n + v.kits.length, 0);
+  const nwStagedWho = (file, who) => nwEdit(draftOf(file).npcWear)[who]?.kits || [];
+  const nwReview = (x, file) => Object.entries(nwEdit(x)).flatMap(([w, v]) => {
+    const offer = S.items[file]?.npcWear?.[w]?.offer || [];
+    return v.kits.map(([h]) => ({label: `NPC piece worn now (${w === 'jason' ? 'Jason' : 'Lucia'}, experimental)`, value: '', newValue: offer.find(o => o.hash === h)?.label || h}));
+  });
+  function ecEdit(x) {
+    const out = {};
+    for (const w of ['lucia', 'jason']) {
+      const k = x?.[w]?.kit;
+      if (typeof k === 'string' && ND_HEX.test(k)) out[w] = {kit: k.toLowerCase()};
+    }
+    return out;
+  }
+  const ecCount = x => Object.keys(ecEdit(x)).length;
+  const ecStagedWho = (file, who) => ecEdit(draftOf(file).eyeColour)[who]?.kit || '';
+  const ecReview = (x, file) => Object.entries(ecEdit(x)).map(([w, v]) => {
+    const R = S.items[file]?.eyeColour?.[w];
+    const lbl = R?.offer?.find(o => o.hash === v.kit)?.label || v.kit;
+    return {label: `Eye colour (${w === 'jason' ? 'Jason' : 'Lucia'}, experimental)`, value: R?.currentLabel || R?.current || '', newValue: lbl};
+  });
   const ndActiveLook = (file, who) => {
     const d = draftOf(file)?.charLooks?.[who];
     const cl = S.items[file]?.charLooks;
@@ -3833,6 +3871,10 @@
                            ...(wdCount(d.items) ? {items: {add: Object.values(d.items)}} : {}), ...(rmCount(d.removeItems) ? {removeItems: {remove: Object.values(d.removeItems)}} : {}),
                            ...(rcCount(d.removeClothes) ? {removeClothing: rcEdit(d.removeClothes)} : {}),
                            ...(d.fixVariants ? {fixVariants: true} : {}),
+                           ...(gtCount(d.giveTools) ? {giveTools: {experimental: true, give: [...d.giveTools]}} : {}),
+                           ...(nwCount(d.npcWear) ? {npcWear: {experimental: true, ...nwEdit(d.npcWear)}} : {}),
+                           ...(ecCount(d.eyeColour) ? {eyeColour: {experimental: true, ...ecEdit(d.eyeColour)}} : {}),
+                           ...(d.clearTrunkOutfits ? {clearTrunkOutfits: d.clearTrunkOutfits} : {}),
                            ...(fiCount(d.fixInventory) ? {fixInventory: {characters: [...d.fixInventory]}} : {}),
                            ...(shCount(d.storyHair) ? {storyHair: shEdit(d.storyHair)} : {}),
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
@@ -3915,9 +3957,9 @@
     + (Array.isArray(g?.weaponMods) ? g.weaponMods.length : 0)
     + (Array.isArray(g?.damageModes) ? g.damageModes.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
-                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
-                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
+                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
+                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
   const mapListKey = m => Object.fromEntries(Object.entries(m || {}).filter(([, v]) => Array.isArray(v) && v.length).map(([k, v]) => [k, [...v].sort()]));
@@ -3965,7 +4007,7 @@
     const out = {...d};
     for (const k of DRAFT_PARTS) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
     if (out.fixInventory != null && !Array.isArray(out.fixInventory)) delete out.fixInventory;
-    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'charLooks', 'npcDress', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
+    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'charLooks', 'npcDress', 'npcWear', 'eyeColour', 'magazineStyles', 'removeClothes']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
     try { norm(draftList(out)); editCount(out, ''); } catch { return null; }
     return out;
   }
@@ -5554,14 +5596,14 @@
   // of rows at a time, so a category of 1,000 items never puts 1,000 rows on the page. Item names are the game's.
   const WD_CATS = [['tops', 'Tops', 1], ['bottoms', 'Bottoms', 1], ['shoes', 'Shoes', 1], ['hats', 'Hats and masks', 1], ['glasses', 'Glasses', 1],
     ['jewellery', 'Jewellery and watches', 1], ['underwear', 'Underwear and swimwear', 1], ['bags', 'Bags and gloves', 1], ['other', 'Other clothing', 1],
-    ['npc', 'Worn by other characters'],
-    ['cosmetics', 'Makeup, nails and grillz'], ['piercings', 'Piercings'], ['hair', 'Hair'], ['tattoos', 'Tattoos'], ['phone', 'Phone cases and mods'],
+    ['npc', 'Worn by other characters'], ['npcwear', 'NPC chains & clothes'],
+    ['cosmetics', 'Makeup, nails and grillz'], ['piercings', 'Piercings'], ['hair', 'Hair'], ['tattoos', 'Tattoos'], ['eyecolour', 'Eye colour'], ['phone', 'Phone cases and mods'],
     ['weapons', 'Weapons'], ['gear', 'Weapon parts']];
   const WD_CAT_ICON = {tops: 'shirt', bottoms: 'pants', shoes: 'shoe', hats: 'hat', glasses: 'glasses', jewellery: 'gem', underwear: 'tag',
-    bags: 'bag', other: 'hanger', npc: 'hanger', cosmetics: 'sparkles', piercings: 'gem', hair: 'scissors', tattoos: 'palette', phone: 'phone', weapons: 'gun', gear: 'wrench'};
+    bags: 'bag', other: 'hanger', npc: 'hanger', npcwear: 'sparkles', cosmetics: 'sparkles', piercings: 'gem', hair: 'scissors', tattoos: 'palette', eyecolour: 'eye', phone: 'phone', weapons: 'gun', gear: 'wrench'};
   const WD_STYLE_GROUPS = [
-    ['Clothing', ['tops', 'bottoms', 'shoes', 'hats', 'glasses', 'jewellery', 'underwear', 'bags', 'other', 'npc']],
-    ['Salon & body', ['cosmetics', 'piercings', 'hair', 'tattoos'], true],
+    ['Clothing', ['tops', 'bottoms', 'shoes', 'hats', 'glasses', 'jewellery', 'underwear', 'bags', 'other', 'npc', 'npcwear']],
+    ['Salon & body', ['cosmetics', 'piercings', 'hair', 'tattoos', 'eyecolour'], true],
     ['Phone cases and mods', ['phone']],
   ];
   const WD_STYLE_SET = new Set(WD_STYLE_GROUPS.flatMap(([, ids]) => ids));
@@ -7723,7 +7765,7 @@
   function wdClothingStage(s, gunsHere) {
     const W = S.wd, who = W.who, X = WDX, catNow = wdActiveCat();
     const catLabel = id => (WD_CATS.find(c => c[0] === id) || [id, id])[1];
-    const picked = cat => wdPicks(s.file, who).filter(p => cat === 'npc' ? (X.byId.get(p.item)?.wb || X.byId.get(p.item)?.wm) : X.byId.get(p.item)?.cat === cat).length;
+    const picked = cat => cat === 'npcwear' ? nwStagedWho(s.file, who).length : cat === 'eyecolour' ? (ecStagedWho(s.file, who) ? 1 : 0) : wdPicks(s.file, who).filter(p => cat === 'npc' ? (X.byId.get(p.item)?.wb || X.byId.get(p.item)?.wm) : X.byId.get(p.item)?.cat === cat).length;
     const cats = WD_STYLE_GROUPS.map(([groupName, ids, salon]) => {
       const items = ids.map(id => {
         const n = id === 'tattoos' ? ttOffered(s.file, who) : wdOffered(s.file, who, id).length, p = id === 'tattoos' ? ttPicked(s.file, who) : picked(id);
@@ -7757,6 +7799,7 @@
     const fixes = [wdRemoveShops(s, who), wdRemoveClothes(s, who), wdFixVariants(s), wdFixInventory(s, who)].filter(Boolean).join('');
     return wd3Intro('wrench', 'Equip items by hash code, clean up owned clothing, and fix broken shops, weapon variants, or inventory layouts.', '', `<button type="button" class="link" data-act="wd-tattoos">Tattoos are under Clothing &amp; style</button>`) + `<div class="wd-tools-grid">
       <section class="group wd-tool-sec">${eqMain(s, who)}</section>
+      ${gtBlock(s)}
       ${fixes ? `<div class="wd-fixes-wrap">${fixes}</div>` : ''}</div>`;
   }
   // 1.53.0 redesign: the title and one sentence (the rest under How it works), Who (two big toggles), the five parts as
@@ -7950,6 +7993,21 @@
   // given by swapping the hair kit in each of her looks in the save (her inventory and saved outfits stay as they are).
   // What she has now comes with GET /api/items (storyHair); the pick is d.storyHair = {lucia: {style: hex, colour:
   // 'story' | 'keep'}}, and no key while nothing is picked. Two styles are PS5-tested, the other seven not yet.
+  const GT_NAMES = {snapgun: 'Snap Gun', keycloner: 'Key Cloner'};
+  function gtBlock(s) {
+    const g = S.items[s.file]?.giveTools, picked = draftOf(s.file).giveTools || [];
+    if (!g || g.problem || !g.tools?.length || (!wdExp() && !picked.length)) return '';
+    const who = t => t.lucia && t.jason ? 'Lucia and Jason have it' : t.lucia ? 'Only Lucia has it' : t.jason ? 'Only Jason has it' : 'Not given yet';
+    const rows = g.tools.map(t => {
+      const on = picked.includes(t.id);
+      return `<div class="row"><button class="btn${on ? ' quiet' : ''}" data-act="wd-give-tool" data-tool="${esc(t.id)}" aria-pressed="${on}"${!t.canGive && !on ? ' disabled' : ''}>${ic(on ? 'restore' : 'check')}${esc(on ? `Don’t give the ${GT_NAMES[t.id] || t.name}` : `Give the ${GT_NAMES[t.id] || t.name}`)}</button>
+        <span class="note">${esc(who(t))}</span></div>`;
+    }).join('');
+    return `<section class="group wd-tool-sec wd-givetools"><h3>${ic('wrench')}${esc('Give tools early')} ${riskTag('experimental')}</h3>
+      <p class="note">${esc('Gives a tool to Lucia and Jason before the story hands it over, the way the game records it: the item, its award, its unlock and the “acquired” stat. On an Xbox Series X both worked straight away. The story still plays where it hands them over, without the Snap Gun’s hand-over cutscene or the Key Cloner’s phone install, and nothing is given twice. Keep a backup of this save.')}</p>
+      ${rows}</section>`;
+  }
+
   const SH_COLOURS = [['story', 'Story dark colour'], ['keep', 'Keep her current colour']];
   // what is different when her hair can't be changed (storyhair.read's problemReason), said under the message
   const SH_REASON = {entry_missing: 'This save has no appearance entry for Lucia.',
@@ -8522,9 +8580,52 @@
   }
 
   // the category's tools and a page of its items (visual gun picker & part filters for Weapon parts; Grid/List for Weapons)
+  // Curated NPC garments worn now with 0xcabbe057 render-cache drawing data (engine/npcwear.py, Experimental)
+  function nwMain(s, who) {
+    const R = S.items[s.file]?.npcWear?.[who], offer = R?.offer || [];
+    const expOn = wdExp() || nwStagedWho(s.file, who).length > 0;
+    const wornSet = new Set(R?.worn || []), staged = nwStagedWho(s.file, who).map(([h]) => h);
+    const body = !R ? `<div class="callout">${esc('NPC garment render-cache data could not be read from this save.')}</div>`
+      : !R.on ? `<div class="callout warn">${esc(`${whoName(who)} is currently wearing a saved outfit instead of the active worn outfit. In the game, change any piece of clothing so they wear their active outfit, save, and reopen here.`)}</div>`
+      : `<div class="vc-nw-grid">${offer.map(o => {
+          const isWorn = wornSet.has(o.hash), isOn = staged.includes(o.hash);
+          const tag = isWorn ? '<span class="ga-flag">Already worn</span>' : isOn ? '<span class="ga-flag new">Will wear</span>' : '';
+          return `<button type="button" class="vc-nw-card${isOn ? ' is-on' : ''}${isWorn ? ' is-worn' : ''}" data-act="wd-nw-toggle" data-who="${who}" data-kit="${esc(o.hash)}" data-slot="${esc(o.slot || o.hash)}" aria-pressed="${isOn}" ${!expOn || isWorn ? 'disabled' : ''}>
+            <span class="vc-nw-left"><span class="vc-nw-pic">${w3ePic(who, o.hash, 'vc-nw-img')}</span><span class="vc-nw-meta"><strong>${esc(o.label)}</strong><small data-no-i18n>0x${esc(o.hash)}</small></span></span>${tag}</button>`;
+        }).join('')}</div>`;
+    return `<section class="group vc-nw-sec"><div class="section-head"><h3>NPC chains &amp; clothes (wear now)</h3>${riskTag('experimental')}
+      <p>Adds curated NPC-only garments and chains directly to ${whoName(who)}’s active outfit together with their drawing data (render cache), placing entries only into empty cache slots so existing save data is never overwritten.</p>
+      ${expOn ? '' : `<p class="note">${esc(WD_EXP_GO)}</p>`}</div>
+      ${body}
+      <p class="note" style="margin-top:.75rem">Two pieces that share the same model slot (such as two chains on the same necklace slot) swap automatically. Experimental, not tested on a console yet — keep a backup of your save.</p></section>`;
+  }
+  // Curated eye-colour kits with 0xcabbe057 render-cache drawing data (engine/eyecolour.py, Experimental)
+  function ecMain(s, who, inline = false) {
+    const R = S.items[s.file]?.eyeColour?.[who], offer = R?.offer || [];
+    if (!R) return inline ? '' : `<div class="callout">${esc('Eye colour data could not be read from this save.')}</div>`;
+    const cur = R.current || '', picked = ecStagedWho(s.file, who), expOn = wdExp() || !!picked;
+    const body = !R.on ? `<p class="note">${esc(`No replaceable eye kit was found in ${whoName(who)}’s head look records in this save.`)}</p>`
+      : `<div class="vc-ec-grid">${offer.map(o => {
+          const isCur = cur === o.hash, isOn = picked === o.hash;
+          const sw = o.hash === '56fa904d' ? 'is-blue' : 'is-own';
+          const tag = isOn ? '<span class="ga-flag new">Will apply</span>' : isCur ? '<span class="ga-flag">In save</span>' : '';
+          return `<button type="button" class="vc-ec-card${isOn ? ' is-on' : ''}${isCur ? ' is-cur' : ''}" data-act="wd-ec-pick" data-who="${who}" data-kit="${esc(o.hash)}" aria-pressed="${isOn}" ${!expOn ? 'disabled' : ''}>
+            <span style="display:flex;align-items:center;gap:.65rem;min-width:0"><span class="vc-ec-swatch ${sw}" aria-hidden="true"></span><span class="vc-nw-meta"><strong>${esc(o.label)}</strong><small data-no-i18n>0x${esc(o.hash)}</small></span></span>${tag}</button>`;
+        }).join('')}</div>`;
+    return `<section class="group vc-ec-sec"><div class="section-head"><h3>Eye colour</h3>${riskTag('experimental')}
+      <p>Swaps ${whoName(who)}’s worn eye kit in the head look records and adds its drawing data into an empty render-cache slot. ${R.currentLabel ? `Currently wearing: <strong>${esc(R.currentLabel)}</strong>.` : cur ? `Currently wearing: <code data-no-i18n>0x${esc(cur)}</code>.` : ''}</p>
+      ${expOn ? '' : `<p class="note">${esc(WD_EXP_GO)}</p>`}
+      ${picked ? `<div class="row" style="margin-top:.4rem"><button type="button" class="btn small quiet" data-act="wd-ec-clear" data-who="${who}">${ic('restore')}Reset eye colour</button></div>` : ''}</div>
+      ${body}
+      <p class="note" style="margin-top:.75rem">Experimental — Lucia’s Blue eye kit (<code>0x56fa904d</code>) was confirmed on a PS5 by the community; each character’s own game eye kits are included so you can always revert. Keep a backup first.</p></section>`;
+  }
+
+
   function wdMain(s, gunsHere) {
     const W = S.wd, who = W.who, X = WDX, cat = wdActiveCat();
-    if (cat === 'tattoos') return ttMain(s, who);     // 1.55.0: the parlours' tattoos (engine/tattoos.py), row and kit together
+    if (cat === 'tattoos') return ttMain(s, who);
+    if (cat === 'npcwear') return nwMain(s, who);
+    if (cat === 'eyecolour') return ecMain(s, who);     // 1.55.0: the parlours' tattoos (engine/tattoos.py), row and kit together
     gunsHere ||= [...wdGuns(s.file, who)].filter(g => (X.fits[g] || []).length).sort((a, b) => (X.byId.get(a)?.name || a).localeCompare(X.byId.get(b)?.name || b));
     if (cat === 'gear' && !gunsHere.length) return empty('This character has no guns yet. Pick some under Weapons first.', 'gun');
     if (cat === 'gear' && !gunsHere.includes(W.gun)) W.gun = gunsHere[0] || null;
@@ -9397,7 +9498,145 @@
         diff: edited ? {gone: [...origIds].filter(id => !kits.some(k => k[0] === id))} : null,
         stage: ready ? '' : flatStage(x.name || `Outfit ${i + 1}`, slotArt)});
     }
-    return head + o;
+    return head + o + oeLeonidaXmlSection(s, who, c);
+  }
+
+  // ---- Dedicated Leonida Outfit XML (Import & Export) — XML_COMMUNITY.md v0.7 ----
+  const LOXML = { raw: '', parsed: null, err: '', slot: '', expKey: '', expName: '', expAuthor: 'InfamousGTA6', allowExp: true };
+  function parseXmlNum32(raw) {
+    const t = String(raw || '').trim();
+    if (!t) return null;
+    if (/^0x[0-9a-f]{1,8}$/i.test(t)) return parseInt(t.slice(2), 16) >>> 0;
+    if (/^\d+$/.test(t)) { const n = Number(t); return Number.isSafeInteger(n) && n >= 0 && n <= 0xffffffff ? (n >>> 0) : null; }
+    if (/^[0-9a-f]{8}$/i.test(t)) return parseInt(t, 16) >>> 0;
+    return null;
+  }
+  function parseLeonidaOutfitXml(raw) {
+    const txt = String(raw || '').trim();
+    if (!txt) return { err: '' };
+    try {
+      const doc = new DOMParser().parseFromString(txt, 'application/xml');
+      if (doc.querySelector('parsererror')) return { err: 'Invalid XML syntax — make sure you pasted or selected a valid Leonida <Outfit> XML file.' };
+      const root = doc.querySelector('Outfit');
+      if (!root) return { err: 'Missing <Outfit> element (supports standalone Leonida Outfit XML and Spooner <PedProperties><Outfit> XML).' };
+      const items = [];
+      const seen = new Set();
+      let metaSkipped = 0;
+      for (const el of root.querySelectorAll('Item')) {
+        const hNum = parseXmlNum32(el.getAttribute('hash'));
+        if (!hNum) continue;
+        // XML_COMMUNITY.md: 0xF0F10000-0xF0F103FF are LeonidaMenu internal tag-map/size records, not game items
+        if (hNum >= 0xf0f10000 && hNum <= 0xf0f103ff) { metaSkipped++; continue; }
+        const id = hNum.toString(16).padStart(8, '0');
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const vNum = parseXmlNum32(el.getAttribute('variant'));
+        const variant = vNum ? vNum.toString(16).padStart(8, '0') : '';
+        items.push({ id, variant });
+      }
+      if (!items.length) return { err: 'No valid wearable <Item hash="0x..."/> tags found in this Outfit XML.' };
+      // Auto-detect Lucia vs. Jason from model hash or item catalog membership
+      const modelRaw = (root.getAttribute('model') || doc.querySelector('ModelHash')?.textContent || '').trim();
+      const mLow = modelRaw.toLowerCase();
+      let detectedWho = '';
+      if (mLow.includes('d058819f') || mLow.includes('lucia')) detectedWho = 'lucia';
+      else if (mLow.includes('072b3ff4') || mLow.includes('jason')) detectedWho = 'jason';
+      else if (typeof WDX !== 'undefined' && WDX?.byId) {
+        let lScore = 0, jScore = 0;
+        for (const it of items) {
+          const ce = WDX.byId.get(it.id);
+          if (ce?.c) {
+            if (ce.c.includes('L') && !ce.c.includes('J')) lScore++;
+            else if (ce.c.includes('J') && !ce.c.includes('L')) jScore++;
+          }
+        }
+        if (lScore > jScore) detectedWho = 'lucia';
+        else if (jScore > lScore) detectedWho = 'jason';
+      }
+      const baseNum = parseXmlNum32(root.getAttribute('base'));
+      return {
+        parsed: {
+          name: (root.getAttribute('name') || 'Imported Leonida Outfit').trim(),
+          author: (root.getAttribute('author') || '').trim(),
+          modelRaw,
+          base: baseNum ? baseNum.toString(16).padStart(8, '0') : '',
+          detectedWho,
+          items,
+          metaSkipped,
+        },
+        err: '',
+      };
+    } catch (e) {
+      return { err: `Could not parse Outfit XML: ${e?.message || e}` };
+    }
+  }
+  function oeLeonidaXmlSection(s, who, c) {
+    const slots = c.slots || [];
+    const freeSlot = slots.find(sl => oeFree(s.file, who, c, sl))?.slot || slots[0]?.slot || '';
+    if (!slots.some(sl => sl.slot === LOXML.slot)) LOXML.slot = freeSlot;
+    const slotOpts = slots.map((sl, idx) => {
+      const free = oeFree(s.file, who, c, sl);
+      const held = oeSlotLabel(c, sl, s.file, who).name;
+      const lbl = free ? `Outfit ${idx + 1} (Empty)` : `Outfit ${idx + 1}: ${held || 'Outfit'} (Replace)`;
+      return `<option value="${esc(sl.slot)}"${LOXML.slot === sl.slot ? ' selected' : ''}>${esc(lbl)}</option>`;
+    }).join('');
+    // Exportable outfits: Wearing now + every populated slot
+    const expChoices = [];
+    if (c.current?.kits?.length) expChoices.push({ key: 'current', label: `Wearing now (${c.current.kits.length} pieces)` });
+    slots.forEach((sl, idx) => {
+      const now = oeNow(s.file, who, c, sl.slot);
+      if (now?.kits?.length) {
+        const nm = oeSlotLabel(c, sl, s.file, who).name || `Outfit ${idx + 1}`;
+        expChoices.push({ key: sl.slot, label: `Outfit ${idx + 1}: ${nm} (${now.kits.length} pieces)` });
+      }
+    });
+    if (!expChoices.some(x => x.key === LOXML.expKey)) LOXML.expKey = expChoices[0]?.key || '';
+    const expOpts = expChoices.map(x => `<option value="${esc(x.key)}"${LOXML.expKey === x.key ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
+
+    const p = LOXML.parsed;
+    const wrongWho = p?.detectedWho && p.detectedWho !== who;
+    const summaryHtml = p ? `<div style="padding:10px 12px;border-radius:10px;border:1px solid ${wrongWho ? 'rgba(251,191,36,.45)' : 'rgba(74,222,128,.4)'};background:${wrongWho ? 'rgba(245,158,11,.08)' : 'rgba(34,197,94,.08)'};margin-top:8px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+        <strong style="color:#fff">${esc(p.name)}</strong>
+        <span style="font-size:12px;font-weight:700;color:${wrongWho ? '#fcd34d' : '#86efac'}">${p.items.length} wearable piece${p.items.length === 1 ? '' : 's'} ready${p.metaSkipped ? ` · ${p.metaSkipped} menu metadata stripped` : ''}</span>
+      </div>
+      <div style="font-size:12px;color:#d1d5db;margin-top:4px">${p.author ? `Author: <strong>${esc(p.author)}</strong> · ` : ''}${p.modelRaw ? `Model: <code>${esc(p.modelRaw)}</code> · ` : ''}${p.detectedWho ? `Detected: <strong>${esc(whoName(p.detectedWho))}</strong>` : `Applying to <strong>${esc(whoName(who))}</strong>`}</div>
+      ${wrongWho ? `<div style="margin-top:6px"><button type="button" class="btn small" data-act="wd-who" data-who="${p.detectedWho}">Switch to ${esc(whoName(p.detectedWho))}</button></div>` : ''}
+    </div>` : '';
+    const errHtml = LOXML.err ? `<div class="w3e-note is-bad" style="margin-top:8px">${ic('sign-caution')}<div><p>${esc(LOXML.err)}</p></div></div>` : '';
+
+    return `<div class="group vsh" style="border-color:rgba(255,69,34,.35);margin-top:20px">
+      <div class="section-head">
+        <h3>Leonida Outfit XML (Import &amp; Export)</h3>${riskTag('share')}
+        <p>Import jailbroken PS5 LeonidaMenu <code>/data/leonida/xml/outfits/*.xml</code> files directly into ${esc(whoName(who))}’s saved outfit slots for transfer to a non-jailbroken console (automatically strips LeonidaMenu <code>0xF0F1*</code> metadata), or export any saved outfit back to Leonida <code>.xml</code>.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:10px">
+        <div style="padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(16,10,12,.72);display:flex;flex-direction:column;gap:10px">
+          <strong style="font-size:14px;color:#fff">Import Leonida .xml Outfit</strong>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <label class="btn small primary file-btn">${ic('upload')}<span>Choose .xml file</span><input type="file" accept=".xml,text/xml,application/xml" data-loxml="file" class="vh"></label>
+            ${LOXML.raw ? '<button type="button" class="btn small quiet" data-act="oe-loxml-clear">Clear</button>' : ''}
+          </div>
+          <textarea class="in" rows="4" data-loxml="raw" placeholder="Or paste Leonida &lt;Outfit&gt;...&lt;Item hash=&quot;0x...&quot; variant=&quot;0x...&quot;/&gt;...&lt;/Outfit&gt; XML here..." spellcheck="false" autocomplete="off" data-no-i18n>${esc(LOXML.raw)}</textarea>
+          ${errHtml}${summaryHtml}
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
+            <label class="ga-sel"><span>Target Outfit Slot (${esc(whoName(who))})</span><select data-loxml="slot">${slotOpts || '<option value="">No outfit slots available</option>'}</select></label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#d1d5db;cursor:pointer"><input type="checkbox" data-loxml="allow-exp"${LOXML.allowExp ? ' checked' : ''}><span>Allow unowned / experimental pieces (recommended for jailbreak-to-retail transfers)</span></label>
+            <button type="button" class="btn small primary" data-act="oe-loxml-apply"${p && !wrongWho && LOXML.slot ? '' : ' disabled'}>${ic('check')}<span>Stage Leonida XML Outfit into Slot</span></button>
+          </div>
+        </div>
+        <div style="padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(16,10,12,.72);display:flex;flex-direction:column;gap:10px">
+          <strong style="font-size:14px;color:#fff">Export Save Outfit as Leonida .xml</strong>
+          <p class="note" style="margin:0">Exports ${esc(whoName(who))}’s worn or saved outfit into a LeonidaMenu v0.7 <code>&lt;Outfit&gt;</code> XML file ready for <code>/data/leonida/xml/outfits/</code>.</p>
+          <label class="ga-sel"><span>Choose Outfit to Export</span><select data-loxml="exp-key">${expOpts || '<option value="">No populated outfits found</option>'}</select></label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <label class="ga-sel"><span>XML Outfit Name</span><input type="text" class="in" data-loxml="exp-name" value="${esc(LOXML.expName)}" placeholder="e.g. Vice Beach Look" autocomplete="off"></label>
+            <label class="ga-sel"><span>Author</span><input type="text" class="in" data-loxml="exp-author" value="${esc(LOXML.expAuthor)}" placeholder="InfamousGTA6" autocomplete="off"></label>
+          </div>
+          <button type="button" class="btn small primary" data-act="oe-loxml-export"${LOXML.expKey ? '' : ' disabled'}>${ic('download')}<span>Download Leonida .xml</span></button>
+        </div>
+      </div>
+    </div>`;
   }
   async function oeAddHash(s, who, slot, hash) {
     const c = oeChar(s.file, who);
@@ -9449,6 +9688,80 @@
     const s = slotOf(S.slot); if (!s) return;
     const who = S.wd.who, c = oeChar(s.file, who); if (!c) return;
     const sel = oeSel(s.file, who, c);
+    if (a === 'oe-loxml-clear') {
+      LOXML.raw = ''; LOXML.parsed = null; LOXML.err = '';
+      wdRender(true);
+      return;
+    }
+    if (a === 'oe-loxml-apply') {
+      const p = LOXML.parsed;
+      if (!p || !p.items?.length) { toast('Load or paste a valid Leonida <Outfit> .xml first.', 'bad'); return; }
+      if (p.detectedWho && p.detectedWho !== who) {
+        toast(`This outfit is for ${whoName(p.detectedWho)}. Switch to ${whoName(p.detectedWho)} first.`, 'bad');
+        return;
+      }
+      if (!LOXML.slot) { toast('Pick a target outfit slot first.', 'bad'); return; }
+      const seenMap = new Map([c.current, ...(c.slots || [])].flatMap(x => x?.kits || []).map(k => [k.id, k.state]));
+      const kits = p.items.map(it => {
+        const st = it.variant || seenMap.get(it.id) || c.shown?.[it.id]?.[0] || c.modelStates?.[it.id] || c.guessStates?.[it.id] || '44e21c90';
+        return [it.id, st];
+      });
+      const defLabel = c.labels?.find(l => l.name === 'Outfit')?.hash || 'cbe62f7c';
+      oeSet(s.file, who, LOXML.slot, {
+        kits,
+        label: defLabel,
+        flag: 0,
+        ...(LOXML.allowExp ? { allowUnwritten: true } : {}),
+      });
+      if (LOXML.allowExp) {
+        const dr = (draftOf(s.file).outfitEditor ||= {});
+        (dr[who] ||= { slots: {} }).acknowledgeUnverified = true;
+      }
+      (OE.sel[s.file] ||= {})[who] = LOXML.slot;
+      delete OE.check[s.file];
+      oeAutoCheck(s.file);
+      wdRender(true);
+      const slotIdx = (c.slots || []).findIndex(sl => sl.slot === LOXML.slot) + 1;
+      toast(`Staged Leonida XML "${p.name}" (${kits.length} pieces) into ${whoName(who)}’s Outfit ${slotIdx || ''}! Click Save edits to apply.`, 'ok');
+      return;
+    }
+    if (a === 'oe-loxml-export') {
+      if (!LOXML.expKey) { toast('Choose an outfit to export.', 'bad'); return; }
+      let kits = [], defName = 'Outfit';
+      if (LOXML.expKey === 'current') {
+        kits = (c.current?.kits || []).map(k => [k.id, k.state]);
+        defName = `${whoName(who)} Worn Outfit`;
+      } else {
+        const now = oeNow(s.file, who, c, LOXML.expKey);
+        kits = now?.kits || [];
+        const sl = (c.slots || []).find(x => x.slot === LOXML.expKey);
+        defName = (sl && oeSlotLabel(c, sl, s.file, who).name) || `${whoName(who)} Outfit`;
+      }
+      if (!kits.length) { toast('Chosen outfit has no pieces to export.', 'bad'); return; }
+      const buildName = (LOXML.expName || defName).trim();
+      const author = (LOXML.expAuthor || 'InfamousGTA6').trim();
+      const modelHex = who === 'lucia' ? '0xD058819F' : '0x072B3FF4';
+      const escXml = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<!-- Leonida Outfit (XML_COMMUNITY.md). Copy into /data/leonida/xml/outfits/ -->',
+        `<Outfit version="1" name="${escXml(buildName)}" author="${escXml(author)}" model="${modelHex}">`,
+        ...kits.map(([id, st]) => `  <Item hash="0x${String(id).replace(/^0x/i, '').toUpperCase().padStart(8, '0')}" variant="0x${String(st || '00000000').replace(/^0x/i, '').toUpperCase().padStart(8, '0')}"/>`),
+        '</Outfit>',
+        '',
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'application/xml;charset=utf-8' });
+      const safePart = t => String(t || '').replace(/[^A-Za-z0-9 _-]+/g, '_').trim().slice(0, 40) || 'outfit';
+      const fname = `${safePart(buildName)}_by_${safePart(author)}.xml`;
+      const aEl = document.createElement('a');
+      aEl.href = URL.createObjectURL(blob);
+      aEl.download = fname;
+      document.body.appendChild(aEl);
+      aEl.click();
+      setTimeout(() => { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 1000);
+      toast(`Exported "${buildName}" (${kits.length} pieces) as ${fname}!`, 'ok');
+      return;
+    }
     if (a === 'oe-pick') { (OE.sel[s.file] ||= {})[who] = b.dataset.slot; OE.q = ''; W3.hidden.clear(); wdRender(true); $(`[data-act="oe-pick"][data-slot="${b.dataset.slot}"]`)?.focus({preventScroll: true}); return; }
     if (a === 'oe-copy') {                                     // a garment's hash to the clipboard, as Help's commands
       const text = b.dataset.hash, done = () => toast('Copied.', 'ok');
@@ -9916,7 +10229,7 @@
     yellow_hi_vis: '(yellow hi-vis)', cream_suit: '(cream suit)', bandana: '(bandana)', chapter_2_jacket: '(Chapter 2 jacket)',
     cap_vest_jeans: '(cap, vest, jeans)', blacked_out: '(blacked-out biker)', hospital_gown: '(hospital gown)',
     waitress: '(waitress)', bunny_pyjamas: '(bunny pyjamas)', blue_crop_jeans: '(blue crop top, jeans)', blue_crop_shorts: '(blue crop top, shorts)'};
-  const OF_DISCORD = 'https://discord.gg/vicecustom';   // the InfamousGTA6 Editor Discord (README), whose outfit showcase shows every outfit
+  const OF_DISCORD = 'https://discord.gg/NN2HZtgbdX';   // the InfamousGTA6 Editor Discord
   const ofLimit = file => ofData(file)?.limit || 10;   // the most saved outfits the game lists a character
   const ofData = file => { const R = S.items[file]; return R && !R.failed ? R.outfits || null : null; };
   // the outfit slot the character wears directly (outfits.py THE OUTFIT BEING WORN): never removed or replaced
@@ -10273,6 +10586,19 @@
         <span class="ga-bar" aria-hidden="true"><span class="${projFree === 0 ? 'is-warn' : 'is-cool'}" style="width:${pct}%"></span></span></div>
       ${c.over ? `<div class="callout of-over" role="status">All ${nf.format(c.inUse)} outfit slots are in use, but the game shows ${nf.format(lim)}, so one of these outfits may not show.</div>` : ''}
       ${ofUnknownNote(c)}
+      ${(() => {
+        const tr = S.items[s.file]?.trunkOutfits;
+        if (!tr?.supported || !tr.occupied) return '';
+        const staged = !!draftOf(s.file).clearTrunkOutfits;
+        const w = c.key || c.character || S.wd?.who || 'lucia';
+        const bc = tr.byCharacter?.[w];
+        const cnt = bc?.occupied > 0 ? bc.occupied : tr.occupied;
+        const target = bc?.occupied > 0 ? w : 'all';
+        return `<div class="callout of-trunk-fix${staged ? ' is-on' : ''}" role="status">
+          <p><strong>${nf.format(cnt)} vehicle trunk outfit slot${cnt === 1 ? '' : 's'} occupied</strong> (${nf.format(tr.occupied)} total in save). Clear stuck trunk slots back to 0 without touching your 10 saved wardrobe outfits.</p>
+          <button type="button" class="btn small${staged ? ' danger' : ''}" data-act="of-clear-trunk" data-who="${esc(target)}">${staged ? 'Undo clear trunk slots' : `Clear ${target === 'all' ? 'all' : (target === 'lucia' ? 'Lucia’s' : 'Jason’s')} trunk outfit slots`}</button>
+        </div>`;
+      })()}
       ${c.leftovers ? `<p class="note of-leftovers">${c.leftovers === 1 ? 'One outfit slot holds a name but no garments: the game emptied it and doesn’t list it.'
         : esc(`${nf.format(c.leftovers)} outfit slots hold a name but no garments: the game emptied them and doesn’t list them.`)} InfamousGTA6 Editor counts these as empty and may put an outfit there (not tested on a PS5 yet).</p>` : ''}
       ${viewBar}
@@ -10434,6 +10760,15 @@
   // Adding picks the outfits listed first, as many as there are empty slots, and keeps any clears/replaces already chosen;
   // Clear picks drops that character's picks and replaces, and keeps the slots removed under Your outfit slots
   async function onOutfits(a, b) {
+    if (a === 'of-clear-trunk') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const d = draftOf(s.file);
+      if (d.clearTrunkOutfits) delete d.clearTrunkOutfits;
+      else { const w = b.dataset.who; d.clearTrunkOutfits = (w === 'lucia' || w === 'jason') ? w : true; }
+      wdRender(true);
+      return;
+    }
     if (a === 'of-preview') {
       const id = b.dataset.id;
       if (!id) return;
@@ -11513,7 +11848,40 @@
       ${cars.length ? `<ul class="vsh-list vsh-mine">${rows}</ul>` : '<p class="note">This save has no vehicles yet.</p>'}</div>
       ${gaLeonidaXmlSection(s, plan)}`;
   }
-  const LXML = { raw: '', parsed: null, err: '', target: '', spot: '', model: '', expKey: '', expName: '', expAuthor: 'InfamousGTA6' };
+  const LXML = { raw: '', parsed: null, err: '', target: '', spot: '', model: '', autoModel: null, overrideModel: false, expKey: '', expName: '', expAuthor: 'InfamousGTA6' };
+  const LEONIDA_NEON_COLORS = [
+    null,
+    { name: 'Red', hex: '#ff2a2a' },
+    { name: 'Green', hex: '#22c55e' },
+    { name: 'Blue', hex: '#3b82f6' },
+    { name: 'Pink', hex: '#ec4899' },
+    { name: 'Purple', hex: '#a855f7' },
+    { name: 'White', hex: '#f8fafc' },
+    { name: 'Cyan', hex: '#06b6d4' },
+    { name: 'Yellow', hex: '#facc15' },
+    { name: 'Orange', hex: '#f97316' },
+    { name: 'Rainbow', hex: '#ff2a85' },
+  ];
+  const LEONIDA_PLATE_CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  function decodeLeonidaPlateTag(val) {
+    const vvv = val & 0xfff;
+    const c1 = (vvv >> 6) & 0x3f, c2 = vvv & 0x3f;
+    if (c1 >= LEONIDA_PLATE_CHARS.length || c2 >= LEONIDA_PLATE_CHARS.length) return null;
+    return LEONIDA_PLATE_CHARS[c1] + LEONIDA_PLATE_CHARS[c2];
+  }
+  function encodeLeonidaPlateTags(plateText) {
+    const clean = String(plateText || '').toUpperCase().replace(/[^0-9A-Z ]/g, '').slice(0, 8);
+    if (!clean.trim()) return [];
+    const padded = clean.padEnd(8, ' ');
+    const tags = [];
+    for (let i = 0; i < 4; i++) {
+      const c1 = Math.max(0, LEONIDA_PLATE_CHARS.indexOf(padded[i * 2]));
+      const c2 = Math.max(0, LEONIDA_PLATE_CHARS.indexOf(padded[i * 2 + 1]));
+      const tag = ((0xfeec9 + i) << 12) | ((c1 & 0x3f) << 6) | (c2 & 0x3f);
+      tags.push('0x' + (tag >>> 0).toString(16).toUpperCase().padStart(8, '0'));
+    }
+    return tags;
+  }
   function parseLeonidaXml(raw) {
     const txt = String(raw || '').trim();
     if (!txt) return { err: '' };
@@ -11522,23 +11890,61 @@
       if (doc.querySelector('parsererror')) return { err: 'Invalid XML syntax — make sure you pasted or selected a valid Leonida <Vehicle> XML file.' };
       const veh = doc.querySelector('Vehicle');
       if (!veh) return { err: 'Missing <Vehicle> root tag.' };
+      const props = veh.querySelector('VehicleProperties') || veh;
       const parts = [];
       const seen = new Set();
-      for (const el of doc.querySelectorAll('Part')) {
-        const h = (el.getAttribute('hash') || '').trim();
-        const m = h.match(/^(?:0x)?([0-9a-f]{8})$/i);
-        if (m) {
-          const norm = '0x' + m[1].toLowerCase();
-          if (!seen.has(norm)) { seen.add(norm); parts.push(norm); }
+      const platePairs = {};
+      let plateBad = false;
+      let tyreSmoke = null, dirtPct = null, metaSkipped = 0;
+      for (const el of props.querySelectorAll('Part')) {
+        const num = parseXmlNum32(el.getAttribute('hash'));
+        if (!num) continue;
+        // XML_COMMUNITY.md: 0xFEECkvvv special metadata tags (except real shop part 0xFEEC40D2)
+        if ((num >>> 16) === 0xfeec && num !== 0xfeec40d2) {
+          const k = (num >>> 12) & 0xf;
+          if (k >= 0x9 && k <= 0xc) {
+            const pair = decodeLeonidaPlateTag(num);
+            if (!pair || (k in platePairs)) plateBad = true;
+            else platePairs[k] = pair;
+            metaSkipped++;
+            continue;
+          }
+          if (k === 0xd) {
+            const vvv = num & 0xfff;
+            tyreSmoke = vvv & 0xf;
+            const dVal = (vvv >> 4) & 0xff;
+            if (dVal <= 100) dirtPct = dVal;
+            metaSkipped++;
+            continue;
+          }
+          // Legacy handling tags (0-8, F) are menu-only and must not enter retail Tag-1 parts
+          if (k <= 0x8 || k === 0xf) { metaSkipped++; continue; }
         }
+        const norm = '0x' + num.toString(16).padStart(8, '0');
+        if (!seen.has(norm)) { seen.add(norm); parts.push(norm); }
       }
       if (!parts.length) return { err: 'No valid 32-bit <Part hash="0x..."/> tags found in this XML.' };
+      let plate = '';
+      if (!plateBad && Object.keys(platePairs).length) {
+        plate = [0x9, 0xa, 0xb, 0xc].map(k => platePairs[k] || '  ').join('').trim();
+      }
+      const neonRaw = parseInt((props.getAttribute('neon') ?? veh.getAttribute('neon') ?? '0').trim(), 10);
+      const neonIdx = Number.isInteger(neonRaw) && neonRaw >= 1 && neonRaw <= 10 ? neonRaw : 0;
+      const neonInfo = LEONIDA_NEON_COLORS[neonIdx] || null;
+      const modelRaw = (veh.getAttribute('model') || veh.querySelector('ModelHash')?.textContent || '').trim();
       return {
         parsed: {
           name: (veh.getAttribute('name') || 'Imported XML Vehicle').trim(),
           author: (veh.getAttribute('author') || '').trim(),
-          modelRaw: (veh.getAttribute('model') || '').trim(),
+          modelRaw,
           parts,
+          plate,
+          neonIdx,
+          neonName: neonInfo?.name || '',
+          neonHex: neonInfo?.hex || '',
+          tyreSmoke,
+          dirtPct,
+          metaSkipped,
         },
         err: '',
       };
@@ -11577,12 +11983,21 @@
       return `<option value="${esc(v.key)}"${LXML.expKey === v.key ? ' selected' : ''}>${esc(nm)} (${esc(where)} · ${v.recordWords.length} parts)</option>`;
     }).join('');
     const p = LXML.parsed;
+    const autoHit = LXML.autoModel;
+    const showModelPicker = !!LXML.spot && (!autoHit || LXML.overrideModel);
+    const extraBadges = p ? [
+      autoHit ? `Auto-detected: ${autoHit.label}` : '',
+      p.plate ? `Plate: ${p.plate}` : '',
+      p.neonName ? `Neon: ${p.neonName}` : '',
+      p.dirtPct != null ? `Dirt: ${p.dirtPct}%` : '',
+      p.metaSkipped ? `${p.metaSkipped} menu tag${p.metaSkipped === 1 ? '' : 's'} decoded/stripped` : '',
+    ].filter(Boolean).join(' · ') : '';
     const summaryHtml = p ? `<div style="padding:10px 12px;border-radius:10px;border:1px solid rgba(74,222,128,.4);background:rgba(34,197,94,.08);margin-top:8px">
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
         <strong style="color:#fff">${esc(p.name)}</strong>
-        <span style="font-size:12px;font-weight:700;color:#86efac">${p.parts.length} exact Tag-1 parts ready</span>
+        <span style="font-size:12px;font-weight:700;color:#86efac">${p.parts.length} clean Tag-1 parts ready</span>
       </div>
-      <div style="font-size:12px;color:#d1d5db;margin-top:4px">${p.author ? `Author: <strong>${esc(p.author)}</strong> · ` : ''}${p.modelRaw ? `XML Model ID: <code>${esc(p.modelRaw)}</code> · ` : ''}Writes exact <code>&lt;Part&gt;</code> list (Exact-Strip mode)</div>
+      <div style="font-size:12px;color:#d1d5db;margin-top:4px">${p.author ? `Author: <strong>${esc(p.author)}</strong> · ` : ''}${p.modelRaw ? `XML Model ID: <code>${esc(p.modelRaw)}</code> · ` : ''}${extraBadges ? `${esc(extraBadges)} · ` : ''}Retail-safe Exact-Strip mode</div>
     </div>` : '';
     const errHtml = LXML.err ? `<div class="w3e-note is-bad" style="margin-top:8px">${ic('sign-caution')}<div><p>${esc(LXML.err)}</p></div></div>` : '';
     return `<div class="group vsh" style="border-color:rgba(255,69,34,.35)">
@@ -11601,11 +12016,10 @@
           ${errHtml}${summaryHtml}
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
             <label class="ga-sel"><span>Apply to Existing Vehicle (Exact-Strip)</span><select data-lxml="target">${targetOpts || '<option value="">No editable vehicles in save</option>'}</select></label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <label class="ga-sel"><span>Or Spawn into Empty Spot</span><select data-lxml="spot"><option value="">— Apply to Existing Car Above —</option>${spotOpts}</select></label>
-              <label class="ga-sel"><span>Base Model (when spawning)</span><select data-lxml="model"${LXML.spot ? '' : ' disabled'}>${modelOpts}</select></label>
-            </div>
-            <button type="button" class="btn small primary" data-act="ga-lxml-apply"${p && (LXML.spot ? LXML.model : LXML.target) ? '' : ' disabled'}>${ic('check')}<span>${LXML.spot ? 'Stage XML Spawn into Empty Spot' : 'Stage Exact XML Parts on Chosen Car'}</span></button>
+            <label class="ga-sel"><span>Or Spawn into Empty Spot</span><select data-lxml="spot"><option value="">— Apply to Existing Car Above —</option>${spotOpts}</select></label>
+            ${LXML.spot && autoHit && !LXML.overrideModel ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(74,222,128,.35);background:rgba(34,197,94,.08);font-size:12px"><span>Spawning as auto-detected <strong>${esc(autoHit.label)}</strong></span><button type="button" class="btn small quiet" data-act="ga-lxml-override">Override model</button></div>` : ''}
+            ${showModelPicker ? `<label class="ga-sel"><span>Base Model ${autoHit ? '(Manual Override)' : '(Not in XML — pick chassis)'}</span><select data-lxml="model">${modelOpts}</select></label>` : ''}
+            <button type="button" class="btn small primary" data-act="ga-lxml-apply"${p && (LXML.spot ? LXML.model : LXML.target) ? '' : ' disabled'}>${ic('check')}<span>${LXML.spot ? `Stage XML Spawn${autoHit && !LXML.overrideModel ? ` (${autoHit.label})` : ''} into Empty Spot` : 'Stage Exact XML Parts on Chosen Car'}</span></button>
           </div>
         </div>
         <div style="padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(16,10,12,.72);display:flex;flex-direction:column;gap:10px">
@@ -12479,163 +12893,6 @@
       addWords: [],
     },
   ];
-  const GA_EXP_CARS = [
-    {
-      id: 'exp-hellfire-demon',
-      label: 'Hellfire Demon Interceptor',
-      base: 'Gauntlet Hellfire',
-      plate: 'HELLFIRE',
-      badge: 'VCPD Muscle · Red Flame',
-      tags: ['Hidden VBPD Livery + Lights', 'Slammed -10 · Widebody +12', 'Red Flame · Nitrous + KERS', 'Supercharger + Turbo · Bulletproof'],
-      model: '734c5e50',
-      addWords: [
-        '0x706cdacc', '0xeceabcd5', '0xe98f6ca0', // VBPD Hellfire livery + hidden red/blue lights + siren
-        '0x6d067daf', '0x7b19eed8', '0x2d5d4dc2', '0x50da2049', // slammed -10, spacing +12, width +5, camber -3
-        '0x8c94ad51', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // red flame, nitrous, kers, turbo, supercharger, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-squatted-rocket-sandking',
-      label: 'Squatted Rocket Sandking',
-      base: 'Sandking XT',
-      plate: 'ROCKETXT',
-      badge: 'PS5 Rockets · Carolina Squat',
-      tags: ['Peacemaker Rocket Pods', 'Carolina Squat (+20F / -10R)', 'Giant Wheels +10 · Coal Roll', 'Chrome Finish · Bulletproof'],
-      model: '5255a737',
-      armed: '2f03547b',
-      addWords: [
-        '0x261a9a58', '0xacc57803', '0x92c71104', '0x2d5d4dc2', '0x7b19eed8', // front +20, rear -10, wheel size +10, width +5, spacing +12
-        '0xd7d4faba', '0xe82e4e98', '0x147395c8', // Chrome finish
-        '0x23546542', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // Coal Roll, Nitrous, Supercharger, Trans 3, Engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-purple-donk',
-      label: 'Boomazoom Hyper-Donk',
-      base: "'95 Impaler SZ",
-      plate: 'DONK666',
-      badge: 'Chameleon Flip · 27" Donk',
-      tags: ['Unshopped Chameleon Flip', 'Lift +18 · Giant Wheels +10', '7-Spoke 27" Donk Rims', 'Purple Flame · Nitrous · Bulletproof'],
-      model: 'e3788bb1',
-      addWords: [
-        '0xb303d07e', '0x17b213b5', '0x2a78a955', // Donk Boomazoom chameleon flip
-        '0xa0dd2bf1', '0x92c71104', '0x020845bc', '0x30f7ca29', '0x7b19eed8', // lift +18, wheel size +10, 7-spoke donk rims, size 27, spacing +12
-        '0x4b04cc43', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // purple flame, nitrous, kers, turbo, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-chrome-ghost-emerus',
-      label: 'Chrome Ghost Hypercar',
-      base: 'Emerus',
-      plate: 'GHOSTV6',
-      badge: 'Full Chrome · Cyan Flame',
-      tags: ['Mirror Chrome Finish', 'Slammed -10 · Widebody +10', 'Cyan Flame · Nitrous + KERS', 'Turbo + Stage 4 · Bulletproof'],
-      model: '4ee74355',
-      addWords: [
-        '0xd7d4faba', '0xe82e4e98', '0x147395c8', // Chrome finish
-        '0x6d067daf', '0x4e3e1521', '0x2d5d4dc2', '0x64d74843', // slammed -10, spacing +10, width +5, camber -2
-        '0xac33f140', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // cyan flame, nitrous, kers, turbo, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-clown-golfer',
-      label: 'Turbo Clown Hot-Rod Cart',
-      base: "'32 Golfer",
-      plate: 'GOLFRODS',
-      badge: 'Glitter Flip · Tiny Wheels',
-      tags: ['Large Flake Glitter Flip', 'Tiny Wheels -5 · Camber -5', 'Police Roofbar + Siren', 'Hot Pink Flame · Nitrous + KERS'],
-      model: '77f52591',
-      addWords: [
-        '0xcc01bc50', '0x833e9362', '0x15931dde', // Large Flake Glitter Flip
-        '0x6d067daf', '0x4548fb38', '0x3e057aa0', '0x7b19eed8', // slammed -10, tiny wheels -5, camber -5, spacing +12
-        '0x5d95d924', '0xe98f6ca0', // roofbar + police siren
-        '0x7da6ac13', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // hot pink flame, nitrous, kers, turbo, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-rocket-marshall',
-      label: 'Rocket Marshall Monster',
-      base: "'20 Marshall",
-      plate: 'MONSTER6',
-      badge: 'Peacemaker Rockets · +20 Lift',
-      tags: ['Peacemaker Rocket Pods', 'Max Lift +20 · Giant Wheels +10', 'Brushed Metal · Red Flame', 'Nitrous + Supercharger · Bulletproof'],
-      model: '49863e9c',
-      armed: '2f03547b',
-      addWords: [
-        '0xcf8f7112', '0x8780f007', '0x442e22c6', // Brushed Metal
-        '0x5c912476', '0x92c71104', '0x2d5d4dc2', '0x7b19eed8', // lift +20, wheel size +10, width +5, spacing +12
-        '0x8c94ad51', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // red flame, nitrous, supercharger, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-vcpd-tempesta',
-      label: 'VCPD Tempesta Interceptor',
-      base: 'Tempesta',
-      plate: 'VCPD999',
-      badge: 'Hidden Police Supercar',
-      tags: ['Hidden Tempesta Police Livery', 'Red/Blue Lights + Siren', 'Slammed -8 · Blue Flame', 'Nitrous + KERS · Bulletproof'],
-      model: '1044926f',
-      addWords: [
-        '0x37691cad', '0xeceabcd5', '0xe98f6ca0', // Tempesta hidden police livery + lights + siren
-        '0xb6a20f91', '0xa904d169', '0x2d5d4dc2', // slammed -8, spacing +8, width +5
-        '0x5760579b', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // blue flame, nitrous, kers, turbo, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-war-rig-phantom',
-      label: 'War Rig Rocket Semi',
-      base: "'81 Phantom Custom",
-      plate: 'WARRIG6',
-      badge: 'Armed Semi · Coal Roll',
-      tags: ['Peacemaker Rocket Pods', 'Tinted Roofbar + Police Siren', 'Giant Wheels +8 · Coal Roll', 'Nitrous + Supercharger · Bulletproof'],
-      model: '0a90ed5c',
-      armed: '2f03547b',
-      addWords: [
-        '0x60199928', '0xe98f6ca0', // tinted roofbar + police siren
-        '0xeac5444f', '0x2d5d4dc2', '0xa904d169', // wheel size +8, width +5, spacing +8
-        '0x23546542', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // coal roll, nitrous, supercharger, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-madmax-buggy',
-      label: 'Mad Max Rocket Buggy',
-      base: "'67 Dominator Buggy",
-      plate: 'MADMAX6',
-      badge: 'Off-Road Rockets · Lime Flame',
-      tags: ['Peacemaker Rocket Pods', 'Lift +15 · Giant Wheels +8', 'Widebody +10 · Lime Flame', 'Nitrous + Supercharger · Bulletproof'],
-      model: 'fe6d9e0b',
-      armed: '2f03547b',
-      addWords: [
-        '0x602d2a8e', '0xeac5444f', '0x2d5d4dc2', '0x4e3e1521', // lift +15, wheel size +8, width +5, spacing +10
-        '0x9c6dde50', '0x587b20f4', '0xa543027c', '0x20d4dd0a', '0x05f7b77f', // lime flame, nitrous, supercharger, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-    {
-      id: 'exp-drift-tractor',
-      label: 'Slammed Drift Tractor',
-      base: "'99 Fieldmaster",
-      plate: 'TRACTOR6',
-      badge: 'Purple Flip · Camber -5',
-      tags: ['Purple Drank Chameleon Flip', 'Slammed -10 · Camber -5', 'Police Siren · White Flame', 'Nitrous + KERS · Bulletproof'],
-      model: '843b73de',
-      addWords: [
-        '0xab4440d7', '0xe25ba909', '0xc78ce387', // Purple Drank chameleon flip
-        '0x6d067daf', '0x3e057aa0', '0x7b19eed8', // slammed -10, camber -5, spacing +12
-        '0xe98f6ca0', // police siren
-        '0xd680efa0', '0x587b20f4', '0x1b6f6504', '0x03b0dbd7', '0x20d4dd0a', '0x05f7b77f', // white flame, nitrous, kers, turbo, trans 3, engine 4
-        '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9', // full bulletproof
-      ],
-    },
-  ];
   function gaMergeEnsure(file, key) {
     const g = gaDraft(file);
     g.merges ||= {};
@@ -12761,32 +13018,6 @@
       const pLabel = gaPropText(X.props.get(pid));
       return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${S.ga.copySpot === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
     }).join('');
-    const expSpotVal = freeSpots.some(sp => sp.id === S.ga.expSpot) ? S.ga.expSpot : (freeSpots[0]?.id || '');
-    S.ga.expSpot = expSpotVal;
-    const expSpotOpts = [...freeByProp.entries()].map(([pid, sps]) => {
-      const pLabel = gaPropText(X.props.get(pid));
-      return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${expSpotVal === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
-    }).join('');
-    const stagedExpIds = new Set(Object.values(g.merges || {}).map(m => m?._expId).filter(Boolean));
-    const expCardsHtml = GA_EXP_CARS.map(car => {
-      const isStaged = stagedExpIds.has(car.id);
-      return `<div style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:10px;border:1px solid ${isStaged ? 'rgba(74,222,128,.55)' : 'rgba(255,69,34,.28)'};background:linear-gradient(160deg,rgba(30,12,16,.88),rgba(14,7,10,.92))">
-        <div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
-            <strong style="font-size:13px;color:#fff">${esc(car.label)}</strong>
-            <span class="ga-mini-plate" data-no-i18n>${esc(car.plate)}</span>
-          </div>
-          <div style="font-size:11px;color:#ff9b6a;font-weight:700;margin-bottom:6px">${esc(car.base)} · ${esc(car.badge)}</div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px">
-            ${car.tags.map(t => `<span style="font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(255,69,34,.14);border:1px solid rgba(255,69,34,.25);color:#f3d2cc">${esc(t)}</span>`).join('')}
-          </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
-          <button type="button" class="btn small primary" data-act="ga-exp-spawn" data-exp="${esc(car.id)}"${expSpotVal ? '' : ' disabled'} style="flex:1;justify-content:center">${isStaged ? 'Staged ✓ · Add Another' : '+ Add to Garage / Spot'}</button>
-          <button type="button" class="btn small quiet" data-act="ga-exp-apply" data-exp="${esc(car.id)}" title="Transform your currently selected garage car into this build">Apply to Selected</button>
-        </div>
-      </div>`;
-    }).join('');
     const moveKey = tv.spotId && tv.guid ? gaMoveKey(tv) : '';
     const moveTo = moveKey ? gaMoveOf(s.file, tv) : '';
     const moveDests = moveKey ? gaMoveSim(s.file, moveKey).dests(tv) : [];
@@ -12878,25 +13109,6 @@
           <div>
             <div class="note" style="font-weight:700;color:#4ade80;margin-bottom:6px">3. Verified Armed Truck &amp; Bulletproof Armor Upgrades (Works on PS5)</div>
             <div class="inf-mg-presets">${renderPresetRow('exp')}</div>
-          </div>
-        </div>
-
-        <div class="inf-mg-box" style="border-color:rgba(255,69,34,.45)">
-          <div class="inf-mg-box-h">
-            <h4>Experimental Custom Lab Cars (Pre-Built Wild Part Combos)</h4>
-            <span class="inf-mg-count">${GA_EXP_CARS.length} builds · ${freeSpots.length} empty spots</span>
-          </div>
-          <p class="note">Custom-forged GTA VI builds with matched stock specs (PS5-drivable) stacked with extreme stance, Carolina squat, 27" donk / tiny clown wheels, unshopped Chameleon/Chrome/Glitter Flip finishes, colored exhaust flames, Nitrous + KERS, hidden police sirens, Peacemaker rocket pods, and full bulletproof armor. Pick a garage or parking spot and click <strong>+ Add to Garage / Spot</strong>.</p>
-          <div style="margin:10px 0 12px;padding:10px 12px;border:1px solid rgba(255,69,34,.35);border-radius:10px;background:rgba(28,11,14,.65)">
-            <label class="inf-mg-field">
-              <span>Target Garage / Parking Spot for Experimental Cars</span>
-              <select data-ga-exp-spot>
-                ${expSpotOpts || '<option value="" disabled selected>No empty garage or parking spots available — free up a spot first</option>'}
-              </select>
-            </label>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px">
-            ${expCardsHtml}
           </div>
         </div>
 
@@ -18566,6 +18778,15 @@
         ${cp3Fold('compWatches', S.keep.compWatches ?? (hw?.offered || hwKeys), 'Gang hideout watches', !hw || hw.problem ? '' : hw.offered || hwKeys ? 'A repair is offered for this save' : 'No repair needed for this save', `${hideoutWatches(s)}`, hwPick)}
         ${C.collectibles ? cp3Fold('compCollExp', S.keep.compCollExp ?? cePick, 'Card sets and Wyman’s shells', ceOk ? 'An undo is offered for this save' : '', collectibleExperiments(s), cePick) : ''}
         ${cp3Fold('compHeists', S.keep.compHeists ?? hpOk, 'Heist prep', !hp || hp.problem ? '' : hpOk ? 'Cell towers can be added in this save' : 'Read only for this save', heistPrep(s), !!d.heistPrep?.towers)}
+        ${(() => {
+          const hr = C.houseRepairs;
+          if (!hr?.supported) return '';
+          const bag = hr.punchingBag?.installed === true ? 'Installed' : hr.punchingBag?.installed === false ? 'Not hung yet' : 'Unknown';
+          const snk = hr.snake ? (hr.snake.isBlocked ? `Cooldown (${nf.format(Math.ceil((hr.snake.timeLeftMs || 0) / 60000))} min left)` : 'Ready to feed') : 'Not recorded';
+          const body = `<div class="group"><ul class="cp3-list">${hr.repairs.map(r => `<li><span class="nm">${esc(r.label)}</span> <span class="badge ${r.completed ? 'ok' : ''}">${r.completed ? 'Done' : 'Not done'}</span></li>`).join('')}</ul>
+            <p class="note">Punching bag: <strong>${esc(bag)}</strong> · Dolores the snake: <strong>${esc(snk)}</strong> · Task ID <code>${esc(hr.taskId)}</code> (read-only)</p></div>`;
+          return cp3Fold('compHouseRepairs', S.keep.compHouseRepairs ?? false, 'Jason’s house repairs (Key Lento)', `${nf.format(hr.completed)} / ${nf.format(hr.total)} done`, body, false);
+        })()}
         </div></section>`;
   }
 
@@ -18988,7 +19209,7 @@
       return `<button type="button" class="btn small vc-tp-btn${on ? ' is-on' : ''}" data-act="vc-weather-preset" data-preset="${esc(p.id)}" aria-pressed="${on}">${esc(p.label)}${inSave ? ' <span style="opacity:.85;font-size:10px">✓ In save</span>' : ''}</button>`;
     }).join('');
     const weatherCard = W && weatherPresets ? worldField('Weather & Season Cycle', 'tested',
-      `Now ${esc(W.label || 'Unknown')} (SimpleVariables & Persistence WeatherTypeSeason / WeatherTypeCycle). Pick a story season cycle or force direct weather like Snow, Blizzard, Xmas, Halloween, or Thunder.`,
+      `Now ${esc(W.label || 'Unknown')} (SimpleVariables WeatherTypeSeason / WeatherTypeCycle). Pick one of the 5 verified GTA VI story season and weather cycle pairs.`,
       `<div class="vc-time-presets" role="group" aria-label="Weather season cycle presets" data-no-i18n>${weatherPresets}</div>
        ${d.weather ? pp3Waiting(`Will switch to ${esc((W.presets || []).find(p => p.id === d.weather)?.label || d.weather)}.`, `data-act="world-undo" data-what="weather"`) : ''}`) : '';
     const TUT = w.tutorials;
@@ -21054,8 +21275,8 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns) + consCount(d.missingAmmo) + consCount(d.consumables), consumables: consCount(d.consumables), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
-    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, NPC Swap, NPC dress, magazine styles
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0) - (d.world?.npcswap ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
+    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + msCount(d.magazineStyles) + (d.world?.npcswap ? 1 : 0);   // storyhair, tattoos, barber, NPC Swap, NPC dress, magazine styles
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
@@ -21495,12 +21716,12 @@
           + para('You can disable GTA VI Explorer 3D fetching anytime by setting "models3d": {"six": false} in config.json. An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
     ['support', 'Discord Support & Tips', 'heart', 0, [
       ['discord', 'Where do I get help or report a problem?',
-        `<p data-no-i18n>InfamousGTA6 Editor support is provided exclusively through our official Discord server (no email support): ${outLink('https://discord.gg/vicecustom', 'discord.gg/vicecustom')}.</p>`
+        `<p data-no-i18n>InfamousGTA6 Editor support is provided through our official Discord server: ${outLink('https://discord.gg/NN2HZtgbdX', 'discord.gg/NN2HZtgbdX')}.</p>`
         + `<p data-no-i18n>Join Discord for troubleshooting, console transfer help, outfit sharing, and release announcements. Never attach a save file publicly.</p>`
-        + `<div class="row"><a class="btn small primary" href="https://discord.gg/vicecustom" target="_blank" rel="noopener noreferrer" data-no-i18n>${ic('external')}Join discord.gg/vicecustom</a></div>`],
-      ['tips', 'How can I support InfamousGTA6 Editor (PayPal & Stripe)?',
-        para('InfamousGTA6 Editor is 100% free and open source, developed and maintained by NexusRisen. Voluntary tips support updates after GTA VI patches, new features, and hosting.',
-          'Click Support InfamousGTA6 Editor at the top of the page or below to leave a one-time or monthly tip using PayPal (billing@genacnh.com) or Card / Apple Pay / Google Pay (Stripe via Ko-fi).')
+        + `<div class="row"><a class="btn small primary" href="https://discord.gg/NN2HZtgbdX" target="_blank" rel="noopener noreferrer" data-no-i18n>${ic('external')}Join discord.gg/NN2HZtgbdX</a></div>`],
+      ['tips', 'How can I support InfamousGTA6 Editor?',
+        para('InfamousGTA6 Editor is 100% free and open source, maintained by ChrisTheInfamous. Voluntary tips support updates after GTA VI patches and new features.',
+          'Click Support InfamousGTA6 Editor at the top of the page or below to leave a tip on Buy Me a Coffee (buymeacoffee.com/christheinfamous).')
         + `<div class="row"><button class="btn small" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n>${ic('heart')}Support InfamousGTA6 Editor</button></div>`
         + `<p class="note" data-no-i18n>InfamousGTA6 Editor is a modified version of Save Garage (not made, checked, or supported by NotHGM). To support the upstream Save Garage project by NotHGM, visit ${outLink('https://savegarage.dev/support', 'savegarage.dev/support')}.</p>`]]]];
 
@@ -21545,7 +21766,7 @@
       <div class="help">
         <nav class="help-toc" aria-label="Help"><ol>${toc}</ol></nav>
         <div class="help-groups">${groups}
-          <p class="note help-more">InfamousGTA6 Editor source, updates and issues: <a href="https://github.com/NexusRisen/Vice-Custom" target="_blank" rel="noopener noreferrer" data-no-i18n>github.com/NexusRisen/Vice-Custom</a></p>
+          <p class="note help-more">InfamousGTA6 Editor releases and issues: <a href="https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion" target="_blank" rel="noopener noreferrer" data-no-i18n>github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion</a></p>
           <div class="row"><button class="btn primary" data-act="go" data-view="back">Continue${ic('arrow-right', 1)}</button></div>
         </div>
       </div>`;
@@ -21557,7 +21778,7 @@
   // save_bad_request with the part of the edit the engine refused and what in it (savedit.named, 1.51.0): the part as the
   // page names it, so a report says where to look. The field is the engine's own words, left in English.
   const BAD_PART = {garage: 'Garage', guns: 'Weapons', items: 'Wardrobe and gear', removeItems: 'Wardrobe and gear', removeClothing: 'Wardrobe and gear',
-    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'NPC Swap', npcDress: 'Outfit editor (Dress NPC)', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', consumables: 'Consumables',
+    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'NPC Swap', npcDress: 'Outfit editor (Dress NPC)', npcWear: 'NPC chains & clothes', eyeColour: 'Eye colour', magazineStyles: 'Magazine styles', fixVariants: 'Weapon variants', giveTools: 'Give tools early', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
     'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'world.radio': 'Radio tracks & stations', 'world.contacts': 'Phone contacts', 'world.phone': 'Phone customization', 'world.worldstate': 'World resets & unlocks', 'world.npcswap': 'NPC Swap', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
@@ -21972,14 +22193,11 @@
     </div>`;
   }
 
-  // ---- Support InfamousGTA6 Editor / Support InfamousGTA6 Editor (NOTICE 7(d) compliant).
-  // InfamousGTA6 Editor's own tips go directly to NexusRisen via PayPal (same merchant as GenACNH: billing@genacnh.com)
-  // and Card / Apple Pay / Google Pay (Stripe via Ko-fi: ko-fi.com/genacnh, or a direct Stripe Payment Link when set).
-  // InfamousGTA6 Editor's upstream support link (savegarage.dev/support) stays untouched next to the upstream attribution.
+  // ---- Support InfamousGTA6 Editor (NOTICE 7(d) compliant).
+  // InfamousGTA6 Editor tips go directly to ChrisTheInfamous via Buy Me a Coffee.
+  // Upstream Save Garage support link (savegarage.dev/support) stays intact next to upstream attribution.
   const UPSTREAM_SUPPORT_URL = 'https://savegarage.dev/support';
-  const VC_PAYPAL_BUSINESS = 'billing@genacnh.com';
-  const VC_STRIPE_PAYMENT_LINK = '';               // optional direct donate.stripe.com / buy.stripe.com Payment Link
-  const VC_KOFI_URL = 'https://ko-fi.com/genacnh';
+  const INF_SUPPORT_URL = 'https://www.buymeacoffee.com/christheinfamous';
   const VC_TIP_TIERS = [
     {amt: 3, tag: 'Coffee'},
     {amt: 5, tag: 'Popular'},
@@ -22015,87 +22233,23 @@
     if (!Number.isFinite(n) || n < 1) return null;
     return Math.min(500, Math.round(n * 100) / 100);
   }
-  function vcPaypalUrl(amt, freq) {
-    const q = new URLSearchParams({
-      business: VC_PAYPAL_BUSINESS,
-      item_name: freq === 'monthly' ? 'InfamousGTA6 Editor Monthly Support' : 'InfamousGTA6 Editor Tip',
-      currency_code: 'USD'
-    });
-    const clean = vcCleanAmount(amt);
-    if (clean !== null) q.set('amount', clean.toFixed(2));
-    if (freq === 'monthly') q.set('recurring', '1');
-    return 'https://www.paypal.com/donate/?' + q.toString();
-  }
-  function vcStripeUrl(freq) {
-    if (VC_STRIPE_PAYMENT_LINK) return VC_STRIPE_PAYMENT_LINK;
-    return freq === 'monthly' ? (VC_KOFI_URL + '/tiers') : VC_KOFI_URL;
-  }
-  function vcSyncTipStudio(box) {
-    if (!box) return;
-    const amt = vcCleanAmount(vcTipState.amt);
-    const freq = vcTipState.freq === 'monthly' ? 'monthly' : 'once';
-    const amtLabel = amt !== null ? ('$' + (Number.isInteger(amt) ? String(amt) : amt.toFixed(2))) : 'Custom';
-    box.querySelectorAll('.vc-freq-btn').forEach(btn => {
-      const active = btn.dataset.freq === freq;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-    box.querySelectorAll('.vc-tier-btn').forEach(btn => {
-      const active = amt !== null && Number(btn.dataset.amt) === amt;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-    const pp = box.querySelector('[data-gw="paypal"]');
-    if (pp) {
-      pp.href = vcPaypalUrl(amt, freq);
-      const cta = pp.querySelector('.vc-gw-cta-text');
-      if (cta) cta.textContent = freq === 'monthly' ? `Support ${amtLabel}/mo via PayPal` : `Tip ${amtLabel} via PayPal`;
-    }
-    const st = box.querySelector('[data-gw="stripe"]');
-    if (st) {
-      st.href = vcStripeUrl(freq);
-      const cta = st.querySelector('.vc-gw-cta-text');
-      if (cta) cta.textContent = freq === 'monthly' ? 'Monthly Card / Stripe Support' : 'Tip with Card / Apple Pay / Google Pay';
-    }
-  }
+  function vcSyncTipStudio() {}
 
-  const tipChoices = id => {
-    const amt = vcCleanAmount(vcTipState.amt) ?? 5;
-    const freq = vcTipState.freq === 'monthly' ? 'monthly' : 'once';
-    const amtLabel = '$' + (Number.isInteger(amt) ? String(amt) : amt.toFixed(2));
-    return `<div class="vc-tip-studio" data-no-i18n>
-      <div class="vc-tip-freq" role="group" aria-label="Tip frequency">
-        <button type="button" class="vc-freq-btn${freq === 'once' ? ' is-active' : ''}" data-act="vc-tip-freq" data-freq="once" aria-pressed="${freq === 'once'}">One-time tip</button>
-        <button type="button" class="vc-freq-btn${freq === 'monthly' ? ' is-active' : ''}" data-act="vc-tip-freq" data-freq="monthly" aria-pressed="${freq === 'monthly'}">Monthly support</button>
-      </div>
-      <div class="vc-tip-tiers" role="group" aria-labelledby="${id}">
-        ${VC_TIP_TIERS.map(t => `<button type="button" class="vc-tier-btn${t.amt === amt ? ' is-active' : ''}" data-act="vc-tip-tier" data-amt="${t.amt}" aria-pressed="${t.amt === amt}"><span class="vc-tier-amt">$${t.amt}</span><span class="vc-tier-tag">${t.tag}</span></button>`).join('')}
-      </div>
-      <div class="vc-tip-custom">
-        <label for="${id}-custom">Custom amount (USD)</label>
-        <div class="vc-tip-custom-wrap"><span>$</span><input id="${id}-custom" type="number" min="1" max="500" step="1" inputmode="decimal" value="${amt}" data-vc-tip-input placeholder="5.00"></div>
-      </div>
-      <div class="vc-gateways">
-        <a class="vc-gw-card vc-gw-card--paypal" data-gw="paypal" href="${esc(vcPaypalUrl(amt, freq))}" ${LINK_OUT} data-act="tip" data-value="paypal">
-          <span class="vc-gw-badge">PayPal &middot; Direct</span>
-          <span class="vc-gw-title">PayPal / Venmo</span>
-          <span class="vc-gw-sub">Direct checkout to NexusRisen (${esc(VC_PAYPAL_BUSINESS)}), same account as GenACNH.</span>
-          <span class="vc-gw-cta"><span class="vc-gw-cta-text">${freq === 'monthly' ? `Support ${amtLabel}/mo via PayPal` : `Tip ${amtLabel} via PayPal`}</span> ${ic('external')}</span>
-        </a>
-        <a class="vc-gw-card vc-gw-card--stripe" data-gw="stripe" href="${esc(vcStripeUrl(freq))}" ${LINK_OUT} data-act="tip" data-value="stripe">
-          <span class="vc-gw-badge">Stripe &middot; Apple Pay &middot; Google Pay</span>
-          <span class="vc-gw-title">Card / Digital Wallet</span>
-          <span class="vc-gw-sub">${VC_STRIPE_PAYMENT_LINK ? 'Direct Stripe checkout for Cards, Apple Pay, Google Pay & Cash App Pay.' : 'Fast 0%-fee Card, Apple Pay & Google Pay checkout via ko-fi.com/genacnh.'}</span>
-          <span class="vc-gw-cta"><span class="vc-gw-cta-text">${freq === 'monthly' ? 'Monthly Card / Stripe Support' : 'Tip with Card / Apple Pay / Google Pay'}</span> ${ic('external')}</span>
+  const tipChoices = id => `<div class="vc-tip-studio" data-no-i18n>
+      <div class="vc-gateways" id="${id}">
+        <a class="vc-gw-card vc-gw-card--stripe" data-gw="bmc" href="${esc(INF_SUPPORT_URL)}" ${LINK_OUT} data-act="tip" data-value="bmc">
+          <span class="vc-gw-badge">Buy Me a Coffee &middot; Direct</span>
+          <span class="vc-gw-title">Support ChrisTheInfamous</span>
+          <span class="vc-gw-sub">Leave a one-time or monthly tip directly at buymeacoffee.com/christheinfamous.</span>
+          <span class="vc-gw-cta"><span class="vc-gw-cta-text">Open Buy Me a Coffee</span> ${ic('external')}</span>
         </a>
       </div>
       <p class="vc-tip-legal">InfamousGTA6 Editor is a modified version of Save Garage (not official; not made, checked, or supported by NotHGM). Want to support the original upstream project? <a href="${UPSTREAM_SUPPORT_URL}" ${LINK_OUT}>Support Save Garage</a>.</p>
     </div>`;
-  };
-  const SUPPORT_LEAD = 'InfamousGTA6 Editor is 100% free and open source, built by NexusRisen. Voluntary tips help fund GTA VI patch updates, new garage features, and hosting.';
+  const SUPPORT_LEAD = 'InfamousGTA6 Editor is 100% free and open source, maintained by ChrisTheInfamous. Voluntary tips help fund GTA VI patch updates and new features.';
   const supportCard = () => `<section class="panel support-card" aria-labelledby="support-card-h" data-no-i18n>
       <div class="support-head">${heartMark}<div class="support-text"><h2 class="h3" id="support-card-h">Support InfamousGTA6 Editor</h2>
-        <p class="detail">InfamousGTA6 Editor is free and open source. If it helped you today, you can leave a quick tip via PayPal or Card / Stripe.</p></div></div>
+        <p class="detail">InfamousGTA6 Editor is free and open source. If it helped you today, you can leave a tip on Buy Me a Coffee.</p></div></div>
       ${tipChoices('tip-label-card')}</section>`;
   function supportBody(mode) {
     const head = `<div class="support-head" data-no-i18n>${heartMark}<h2 id="support-title" tabindex="-1"${mode === 'panel' ? ' data-first' : ''}>Support InfamousGTA6 Editor</h2></div>
@@ -23571,7 +23725,7 @@
       const job = S.state?.job || {};
       const lines = Array.isArray(job.log) ? job.log : [];
       const report = [
-        `InfamousGTA6 Editor v1.0.7 — PS5 Overwrite Lab Report`,
+        `InfamousGTA6 Editor v1.0.9 — PS5 Overwrite Lab Report`,
         `Mode: ${S.overwriteMode || 'default'} | Status: ${job.status || 'idle'} | Stage: ${job.stage || 'none'} | Hint: ${typeof job.hint === 'string' ? job.hint : (job.hint?.code || 'none')}`,
         `Firmware: ${S.state?.console?.firmware || 'unknown'} | Slot count: ${(S.state?.slots || []).length}`,
         `--- Activity Log (${lines.length} lines) ---`,
@@ -23959,6 +24113,40 @@
         d.npcDress = {...ndEdit(d.npcDress), [who]: {kits}};
         toast(`Staged ${kits.length} piece${kits.length === 1 ? '' : 's'} to wear now over the NPC look when you save.`, 'ok');
       }
+      wdRender(true);
+      return;
+    }
+    if (a === 'wd-nw-toggle') {
+      const s = slotOf(S.slot), who = b.dataset.who === 'jason' ? 'jason' : 'lucia', kit = String(b.dataset.kit || '').toLowerCase(), slot = b.dataset.slot || kit;
+      if (!s || !ND_HEX.test(kit)) return;
+      const d = draftOf(s.file), R = S.items[s.file]?.npcWear?.[who], offer = R?.offer || [];
+      const cur = nwStagedWho(s.file, who);
+      const has = cur.some(([h]) => h === kit);
+      const slotOfKit = h => offer.find(o => o.hash === h)?.slot || h;
+      const next = has ? cur.filter(([h]) => h !== kit) : [...cur.filter(([h]) => slotOfKit(h) !== slot), [kit, '44e21c90']];
+      const all = nwEdit(d.npcWear);
+      if (next.length) all[who] = {kits: next}; else delete all[who];
+      if (Object.keys(all).length) d.npcWear = all; else delete d.npcWear;
+      wdRender(true);
+      return;
+    }
+    if (a === 'wd-ec-pick' || a === 'wd-ec-clear') {
+      const s = slotOf(S.slot), who = b.dataset.who === 'jason' ? 'jason' : 'lucia', kit = String(b.dataset.kit || '').toLowerCase();
+      if (!s) return;
+      const d = draftOf(s.file), R = S.items[s.file]?.eyeColour?.[who], cur = R?.current || '';
+      const all = ecEdit(d.eyeColour);
+      if (a === 'wd-ec-clear' || !ND_HEX.test(kit) || all[who]?.kit === kit || cur === kit) delete all[who];
+      else all[who] = {kit};
+      if (Object.keys(all).length) d.eyeColour = all; else delete d.eyeColour;
+      wdRender(true);
+      return;
+    }
+    if (a === 'wd-give-tool') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const d = draftOf(s.file), k = b.dataset.tool, cur = new Set(d.giveTools || []);
+      if (cur.has(k)) cur.delete(k); else cur.add(k);
+      if (cur.size) d.giveTools = [...cur]; else delete d.giveTools;
       wdRender(true);
       return;
     }
@@ -24775,7 +24963,12 @@
         return;
       }
       if (a === 'ga-lxml-clear') {
-        LXML.raw = ''; LXML.parsed = null; LXML.err = '';
+        LXML.raw = ''; LXML.parsed = null; LXML.err = ''; LXML.autoModel = null; LXML.overrideModel = false;
+        gaRender();
+        return;
+      }
+      if (a === 'ga-lxml-override') {
+        LXML.overrideModel = true;
         gaRender();
         return;
       }
@@ -24801,13 +24994,14 @@
             categories: GA_MERGE_CATS.map(([id]) => id),
             addWords: [...p.parts],
             dropWords: [],
-            plate: '',
+            plate: p.plate || '',
             copyPlate: false,
+            ...(p.neonHex ? { underglow: p.neonHex } : {}),
           };
           const spotLbl = gaSpotWords(s.file, LXML.spot);
           LXML.spot = '';
           gaTidy(s.file); gaRender();
-          toast(`Staged "${p.name}" (${p.parts.length} exact parts) into ${spotLbl}! Save edits to apply.`, 'ok');
+          toast(`Staged "${p.name}" (${p.parts.length} clean parts${p.plate ? `, plate "${p.plate}"` : ''}${p.neonName ? `, ${p.neonName} neon` : ''}) into ${spotLbl}! Save edits to apply.`, 'ok');
           return;
         }
         if (!LXML.target) { toast('Pick a target vehicle first.', 'bad'); return; }
@@ -24817,8 +25011,10 @@
         m.donorModel = '';
         m.addWords = [...p.parts];
         m.dropWords = [];
+        if (p.plate) m.plate = p.plate;
+        if (p.neonHex) m.underglow = p.neonHex;
         gaTidy(s.file); gaRender();
-        toast(`Staged "${p.name}" (${p.parts.length} exact parts) onto your chosen car! Save edits to apply.`, 'ok');
+        toast(`Staged "${p.name}" (${p.parts.length} clean parts${p.plate ? `, plate "${p.plate}"` : ''}${p.neonName ? `, ${p.neonName} neon` : ''}) onto your chosen car! Save edits to apply.`, 'ok');
         return;
       }
       if (a === 'ga-lxml-export') {
@@ -24829,23 +25025,26 @@
         const buildName = (LXML.expName || defName).trim();
         const author = (LXML.expAuthor || 'InfamousGTA6').trim();
         const escXml = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const plateTags = encodeLeonidaPlateTags(v.plate || '');
         const lines = [
           '<?xml version="1.0" encoding="UTF-8"?>',
-          '<!-- Leonida Car XML exported by InfamousGTA6 Editor -->',
-          `<Vehicle version="1" name="${escXml(buildName)}" author="${escXml(author)}" model="0x${String(v.model || '00000000').toUpperCase()}">`,
+          '<!-- Leonida Car (XML_COMMUNITY.md). Copy into /data/leonida/xml/garage/ -->',
+          `<Vehicle version="1" name="${escXml(buildName)}" author="${escXml(author)}" model="0x${String(v.model || '00000000').toUpperCase()}" neon="0">`,
           ...v.recordWords.map(w => `  <Part hash="0x${String(w).replace(/^0x/i, '').toUpperCase()}"/>`),
+          ...plateTags.map(t => `  <Part hash="${t}"/>`),
           '</Vehicle>',
           '',
         ];
         const blob = new Blob([lines.join('\n')], { type: 'application/xml;charset=utf-8' });
-        const slug = buildName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'leonida_vehicle';
+        const safePart = t => String(t || '').replace(/[^A-Za-z0-9 _-]+/g, '_').trim().slice(0, 40) || 'vehicle';
+        const fname = `${safePart(buildName)}_by_${safePart(author)}.xml`;
         const aEl = document.createElement('a');
         aEl.href = URL.createObjectURL(blob);
-        aEl.download = `${slug}.xml`;
+        aEl.download = fname;
         document.body.appendChild(aEl);
         aEl.click();
         setTimeout(() => { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 1000);
-        toast(`Exported "${buildName}" (${v.recordWords.length} parts) as ${slug}.xml!`, 'ok');
+        toast(`Exported "${buildName}" (${v.recordWords.length} parts${plateTags.length ? ' + plate' : ''}) as ${fname}!`, 'ok');
         return;
       }
       if (a === 'ga-bring') {
@@ -24857,10 +25056,10 @@
         gaTidy(s.file); gaRender();
         return;
       }
-      if (a.startsWith('ga-merge-') || a === 'ga-copy-spawn-stage' || a === 'ga-exp-spawn' || a === 'ga-exp-apply') {
+      if (a.startsWith('ga-merge-') || a === 'ga-copy-spawn-stage') {
         const vehicles = (G.vehicles || []).filter(v => v.mergeEdit && v.key);
         const selKey = vehicles.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vehicles[0]?.key;
-        if (!selKey && a !== 'ga-exp-spawn' && a !== 'ga-copy-spawn-stage') return;
+        if (!selKey && a !== 'ga-copy-spawn-stage') return;
         const X = gaIndex(G);
         if (a === 'ga-merge-sel') { S.ga.mergeKey = b.dataset.key; gaRender(); return; }
         if (a === 'ga-merge-cls') { S.ga.mergeCls = b.dataset.cls || 'ALL'; gaRender(); return; }
@@ -25070,70 +25269,6 @@
           }
           gaTidy(s.file); gaRender();
           toast(`Staged new ${X.byId.get(bm)?.label || bm} + copied mods into ${gaSpotWords(s.file, spId)}! Save to apply.`, 'ok');
-          return;
-        }
-        if (a === 'ga-exp-spawn' || a === 'ga-exp-apply') {
-          try {
-            const car = GA_EXP_CARS.find(x => x.id === b.dataset.exp);
-            if (!car || !car.model || !/^[0-9a-f]{8}$/i.test(String(car.model))) {
-              toast('Invalid experimental build recipe — missing or malformed vehicle model hash.', 'bad');
-              return;
-            }
-            const cleanWords = arr => Array.isArray(arr)
-              ? [...new Set(arr.map(w => String(w || '').trim()).filter(w => /^(0x)?[0-9a-f]{8}$/i.test(w)))]
-              : [];
-            const safeAdd = cleanWords(car.addWords);
-            const safeDrop = cleanWords(car.dropWords);
-            const safePlate = String(car.plate || '').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 8);
-            if (a === 'ga-exp-spawn') {
-              const spId = S.ga.expSpot || '';
-              if (!spId) { toast('No empty garage or parking spot available — free up a spot first.', 'bad'); return; }
-              g.add ||= {};
-              g.merges ||= {};
-              g.exp = true;
-              const entry = { model: car.model, spot: spId, record: 'donor' };
-              if (car.callable) entry.slotModel = 'c1e908d2';
-              if (car.armed && car.armed === car.model && car.callable) entry.armed = true;
-              g.add[spId] = entry;
-              g.merges['spot:' + spId] = {
-                _expId: car.id,
-                specModel: car.specModel || '',
-                donorModel: car.donorModel || '',
-                armed: (car.armed && car.armed !== car.model) ? car.armed : '',
-                mode: 'stack',
-                categories: GA_MERGE_CATS.map(([id]) => id),
-                addWords: safeAdd,
-                dropWords: safeDrop,
-                plate: safePlate,
-                copyPlate: false,
-              };
-              const spotLabel = gaSpotWords(s.file, spId);
-              S.ga.expSpot = '';
-              gaTidy(s.file); gaRender();
-              toast(`Added "${car.label}" to ${spotLabel}! Save to write it into your garage.`, 'ok');
-              return;
-            }
-            if (!selKey) {
-              toast('Select a vehicle in your garage first before applying this build.', 'bad');
-              return;
-            }
-            const m = gaMergeEnsure(s.file, selKey);
-            m._expId = car.id;
-            m.model = car.model;
-            m.specModel = car.specModel || car.model;
-            m.syncSpec = !car.specModel;
-            m.donorModel = car.donorModel || car.model;
-            m.armed = car.armed || '';
-            m.mode = 'replace';
-            m.addWords = safeAdd;
-            m.dropWords = safeDrop;
-            m.plate = safePlate;
-            gaTidy(s.file); gaRender();
-            toast(`Staged "${car.label}" on your selected car! Save to apply.`, 'ok');
-          } catch (err) {
-            console.error('Experimental build error:', err);
-            toast(`Could not stage experimental build: ${err?.message || err}`, 'bad');
-          }
           return;
         }
         if (a === 'ga-merge-preset') {
@@ -26029,7 +26164,7 @@
     if (running()) { saveRefused('busy', STAGE[S.state.job.stage] || S.state.job.stage || ''); return false; }
     S.saveAsk = null;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !ndCount(d.npcDress) && !msCount(d.magazineStyles);
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.fixVariants && !d.giveTools && !d.clearTrunkOutfits && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !clCount(d.charLooks) && !ndCount(d.npcDress) && !nwCount(d.npcWear) && !ecCount(d.eyeColour) && !msCount(d.magazineStyles);
     if (none && !s.modified) { saveRefused('no_change'); return false; }          // was a silent return
     if (none) {                                // this save's original only: the other saves keep their edits, saved or not
       S.saving = null; S.saveAsk = {file: s.file, kind: 'restore'}; renderPending(); return false;
@@ -26734,11 +26869,71 @@
       return;
     }
     if (el.dataset.gaMergeDestspot !== undefined) { S.ga.mergeDestSpot = el.value || ''; return; }
-    if (el.dataset.gaExpSpot !== undefined) { S.ga.expSpot = el.value || ''; return; }
     if (el.dataset.gaFlySpot !== undefined) { S.ga.flySpot = el.value || ''; return; }
     if (el.dataset.gaFlyTarget !== undefined) { S.ga.flyTarget = el.value || ''; return; }
+    if (el.dataset.loxml !== undefined) {
+      const k = el.dataset.loxml;
+      if (k === 'file') {
+        const f = el.files?.[0];
+        if (!f) return;
+        f.text().then(txt => {
+          LOXML.raw = txt;
+          const res = parseLeonidaOutfitXml(txt);
+          LOXML.parsed = res.parsed || null;
+          LOXML.err = res.err || '';
+          wdRender(true);
+          if (LOXML.parsed) toast(`Loaded "${LOXML.parsed.name}" (${LOXML.parsed.items.length} pieces) from ${f.name}.`, 'ok');
+        }).catch(err => {
+          LOXML.err = `Could not read file: ${err?.message || err}`;
+          wdRender(true);
+        });
+        el.value = '';
+        return;
+      }
+      if (k === 'raw') {
+        LOXML.raw = el.value;
+        const res = parseLeonidaOutfitXml(el.value);
+        LOXML.parsed = res.parsed || null;
+        LOXML.err = res.err || '';
+        wdRender(true);
+        const ta = $('[data-loxml="raw"]');
+        if (ta) { ta.focus({preventScroll: true}); ta.setSelectionRange(ta.value.length, ta.value.length); }
+        return;
+      }
+      if (k === 'slot') { LOXML.slot = el.value || ''; wdRender(true); return; }
+      if (k === 'allow-exp') { LOXML.allowExp = !!el.checked; return; }
+      if (k === 'exp-key') { LOXML.expKey = el.value || ''; return; }
+      if (k === 'exp-name') { LOXML.expName = el.value; return; }
+      if (k === 'exp-author') { LOXML.expAuthor = el.value; return; }
+      return;
+    }
     if (el.dataset.lxml !== undefined) {
       const k = el.dataset.lxml;
+      const autoMatchModel = parsed => {
+        LXML.autoModel = null;
+        LXML.overrideModel = false;
+        if (!parsed) return;
+        const s = slotOf(S.slot), G = s && S.garage[s.file];
+        const models = G ? (gaIndex(G).models || []) : [];
+        const mr = (parsed.modelRaw || '').replace(/^0x/i, '').toLowerCase();
+        const nm = (parsed.name || '').toLowerCase();
+        const hit = models.find(m => m.model && (mr === m.model.toLowerCase() || (mr.length > 8 && mr.endsWith(m.model.toLowerCase()))))
+          || models.find(m => m.model && nm && ((m.label && nm.includes(m.label.toLowerCase())) || (m.name && nm.includes(m.name.toLowerCase()))));
+        if (hit) {
+          LXML.model = hit.model;
+          LXML.autoModel = { model: hit.model, label: hit.label || hit.name || hit.model, method: 'local' };
+        }
+        // Always ask the Python engine to resolve 64-bit Leonida UIDs & infer exact chassis from <Part> hashes
+        const snapRaw = LXML.raw;
+        api('/api/garage/xml-resolve', { model: parsed.modelRaw || '', parts: parsed.parts || [] }).then(res => {
+          if (LXML.raw !== snapRaw) return;
+          if (res?.ok && res.model) {
+            LXML.model = res.model;
+            LXML.autoModel = { model: res.model, label: res.label || res.model, method: res.method || 'parts' };
+            gaRender();
+          }
+        }).catch(() => {});
+      };
       if (k === 'file') {
         const f = el.files?.[0];
         if (!f) return;
@@ -26747,12 +26942,14 @@
           const res = parseLeonidaXml(txt);
           LXML.parsed = res.parsed || null;
           LXML.err = res.err || '';
+          autoMatchModel(LXML.parsed);
           gaRender();
-          if (LXML.parsed) toast(`Loaded "${LXML.parsed.name}" (${LXML.parsed.parts.length} parts) from ${f.name}.`, 'ok');
+          if (LXML.parsed) toast(`Loaded "${LXML.parsed.name}" (${LXML.parsed.parts.length} clean parts${LXML.parsed.plate ? `, plate "${LXML.parsed.plate}"` : ''}) from ${f.name}.`, 'ok');
         }).catch(err => {
           LXML.err = `Could not read file: ${err?.message || err}`;
           gaRender();
         });
+        el.value = '';
         return;
       }
       if (k === 'raw') {
@@ -26760,6 +26957,7 @@
         const res = parseLeonidaXml(el.value);
         LXML.parsed = res.parsed || null;
         LXML.err = res.err || '';
+        autoMatchModel(LXML.parsed);
         gaRender();
         const ta = $('[data-lxml="raw"]');
         if (ta) { ta.focus({preventScroll: true}); ta.setSelectionRange(ta.value.length, ta.value.length); }

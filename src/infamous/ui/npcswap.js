@@ -1,4 +1,4 @@
-/* InfamousGTA6 Editor - Copyright (C) 2026 NexusRisen - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+/* Vice Custom - Copyright (C) 2026 NexusRisen - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
  * NPC Swap UI module (Wardrobe & Gear -> NPC Swap):
  *   Working PS5 & Xbox NPC Swap via engine/charlooks.py:
  *     Writes NPC face, hair, matched body skin, worn outfit (9d26590d), ActiveOutfitSlot pointers, render cache,
@@ -29,8 +29,8 @@
     'mud club': ['mud_park_trailer', 'trailer girl', 'mud park', 'mudpark', 'party redneck', 'swamp'],
     trailer: ['mud_park_trailer', 'trailer girl', 'mud park'],
     'trailer girl': ['mud_park_trailer', 'trailer girl', 'mud park'],
-    '1993942f': ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
-    '0x1993942f': ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '1993942f': ['belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
+    '0x1993942f': ['belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
     '469caf38': ['mud_park_trailer', 'belinda_harrington'],
     '0x469caf38': ['mud_park_trailer', 'belinda_harrington'],
     cau_089: ['mud_park_trailer', 'belinda_harrington', 's_f_x_aa_countryclubstaffbar_00'],
@@ -385,6 +385,9 @@
   }
 
   const SLIDER_HELP = {
+    'Belly: roundness': 'Rounds the belly, from a light change (0.2) to the strongest (1.0).',
+    'Breasts: plastic': 'Makes the breasts larger, rounder and higher, from the base look (0) to the strongest (1.0).',
+    'Breasts: spacing': 'Sets how far apart the breasts sit, from −1.0 at one end to +1.0 at the other.',
     'Butt: shape': 'Changes the shape of the butt, from a light change (0.1) to the strongest (1.0).',
     'Chest: height': 'Sets the chest lower (−1.0) or higher (+1.0) on the body.',
     'Chest: lift': 'Makes the chest sag more (−1.0) or sit more lifted (+1.0).',
@@ -433,6 +436,18 @@
     return (n > 0 ? '+' : '') + n.toFixed(1);
   }
 
+  function bodyRegion(name) {
+    const [group, part] = String(name || '').split(': ');
+    if (group === 'Other') return group;
+    if (group === 'Chest' || part === 'chest') return 'Chest';
+    if (group === 'Butt' || group === 'Hip' || part === 'butt' || part === 'hip') return 'Hips';
+    if (group === 'Thigh' || part === 'thigh' || part === 'calf') return 'Legs';
+    if (part === 'belly' || part === 'obliques') return 'Belly';
+    if (part === 'neck') return 'Neck';
+    if (part === 'back') return 'Back';
+    return 'Arms';
+  }
+
   function renderSlidersSection({charLooks, charLooksDraft, who, whoName}) {
     const sliders = Array.isArray(charLooks?.sliders) ? charLooks.sliders : [];
     if (!sliders.length) return '';
@@ -447,65 +462,80 @@
       if (v) effective[k] = v; else delete effective[k];
     }
     const activeCount = Object.keys(effective).length;
-    const grp = state.sliderGroup || 'all';
-    const counts = {all: sliders.length, proportions: 0, muscle: 0, weight: 0, other: 0};
-    for (const sl of sliders) counts[sliderGroupOf(sl.name)]++;
-    const shown = grp === 'all' ? sliders : sliders.filter(sl => sliderGroupOf(sl.name) === grp);
-    const groups = [
-      ['all', 'All', counts.all],
-      ['proportions', 'Proportions', counts.proportions],
-      ['muscle', 'Muscle', counts.muscle],
-      ['weight', 'Weight', counts.weight],
-      ...(counts.other ? [['other', 'Other', counts.other]] : []),
-    ];
     const open = !!(state.slidersOpen || stagedCount);
     const badge = stagedCount
       ? `<span class="vc-npc-pill is-pending">${stagedCount} staged</span>`
       : activeCount
         ? `<span class="vc-npc-pill is-ok">${activeCount} active in save</span>`
         : '<span class="vc-npc-tag is-proven">Tested on PS5</span>';
+    let lastGroup = '';
+    const rows = sliders.map(sl => {
+      const [g, part] = String(sl.name || '').split(': ');
+      const head = g !== lastGroup ? `<h3 class="cl-sl-g">${esc(g)}</h3>` : '';
+      lastGroup = g;
+      const opts = Array.isArray(sl.opts) ? sl.opts : [];
+      const curKit = effective[sl.id] || '';
+      const idx = curKit ? opts.findIndex(([, k]) => k === curKit) + 1 : 0;
+      const isStaged = Object.prototype.hasOwnProperty.call(draftShape, sl.id);
+      const valLabel = idx > 0 ? formatSliderAmt(opts[idx - 1][0]) : (isStaged && draftShape[sl.id] === '' ? 'Cleared' : 'Base');
+      const note = isStaged ? '' : (idx > 0 ? 'in save' : '');
+      const help = SLIDER_HELP[sl.name] || 'A body control the game doesn’t name; try small steps and check in game.';
+      return `${head}<div class="cl-sl vc-sl-row${idx > 0 ? ' is-set' : ''}${isStaged ? ' is-on is-staged' : ''}" data-part="${bodyRegion(sl.name)}">
+        <label class="vc-sl-name" for="vc-sl-${esc(who)}-${esc(sl.id)}" title="${esc(help)}">${esc(part || sl.name)}</label>
+        <span class="cl-sl-n">${esc(note)}</span>
+        <output class="cl-sl-v vc-sl-val" data-sl-val="${esc(sl.id)}">${esc(valLabel)}</output>
+        <input type="range" class="vc-sl-range" id="vc-sl-${esc(who)}-${esc(sl.id)}" min="0" max="${opts.length}" step="1" value="${idx}" data-npc-slider="${esc(sl.id)}" data-who="${who}" title="${esc(help)}">
+      </div>`;
+    }).join('');
     return `<details class="vc-cl-sliders" data-npc-sliders${open ? ' open' : ''}>
       <summary>
-        <span class="vc-sl-sum-main"><strong>Body Sliders for ${whoName}</strong> <span class="vc-sl-sum-sub">— ${sliders.length} body shape controls (weight, muscle, chest, butt, hips)</span></span>
+        <span class="vc-sl-sum-main"><strong>Body Sliders for ${whoName}</strong> <span class="vc-sl-sum-sub">— ${sliders.length} body shape controls + live 3D preview</span></span>
         ${badge}
       </summary>
       <div class="vc-sl-body">
         <div class="vc-sl-top">
           <p class="vc-sl-lead">Adjust ${whoName}’s proportions directly or stack on top of any NPC Swap look. <strong>Base</strong> leaves that control unchanged; minus makes it smaller/thinner/lower, plus bigger/fuller/higher (Muscle runs 0 to +1.0).</p>
           <div class="vc-sl-acts">
-            <button type="button" class="btn small quiet" data-act="npc-body-preset" data-who="${who}" data-preset="athletic">Athletic</button>
-            <button type="button" class="btn small quiet" data-act="npc-body-preset" data-who="${who}" data-preset="shredded">Shredded</button>
-            <button type="button" class="btn small quiet" data-act="npc-body-preset" data-who="${who}" data-preset="heavy">Heavy</button>
-            <button type="button" class="btn small quiet" data-act="npc-body-copy" data-who="${who}">Copy INFBODY1-</button>
-            <button type="button" class="btn small quiet" data-act="npc-body-import" data-who="${who}">Import code</button>
-            <button type="button" class="btn small quiet" data-act="npc-body-before" data-who="${who}" aria-pressed="${!!state.slidersBefore}">${state.slidersBefore ? 'Showing: Saved' : 'Compare Before'}</button>
             ${stagedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-reset" data-who="${who}">Reset staged (${stagedCount})</button>` : ''}
             ${savedCount ? `<button type="button" class="btn small quiet" data-act="npc-sliders-clear-save" data-who="${who}">Clear ${savedCount} saved</button>` : ''}
           </div>
         </div>
-        <div class="vc-npc-cats inf-body-cams" role="group" aria-label="3D body preview angles">
-          ${[['front', 'Front'], ['side', 'Side'], ['back', 'Back'], ['face', 'Face'], ['upper', 'Upper'], ['legs', 'Legs'], ['full', 'Full body']].map(([ang, lbl]) =>
-            `<button type="button" class="chip-btn${(state.bodyAngle || 'front') === ang ? ' is-on' : ''}" data-act="npc-body-angle" data-angle="${ang}">${esc(lbl)}</button>`).join('')}
-        </div>
-        <div class="vc-npc-cats" role="tablist" aria-label="Body slider groups">
-          ${groups.map(([id, lbl, n]) => `<button type="button" class="chip-btn${grp === id ? ' is-on' : ''}" data-act="npc-slider-group" data-group="${id}" aria-pressed="${grp === id}">${esc(lbl)} <span class="vc-npc-cnt">${n}</span></button>`).join('')}
-        </div>
-        <div class="vc-sl-grid">${shown.map(sl => {
-          const opts = Array.isArray(sl.opts) ? sl.opts : [];
-          const curKit = effective[sl.id] || '';
-          const idx = curKit ? opts.findIndex(([, k]) => k === curKit) + 1 : 0;
-          const isStaged = Object.prototype.hasOwnProperty.call(draftShape, sl.id);
-          const valLabel = idx > 0 ? formatSliderAmt(opts[idx - 1][0]) : (isStaged && draftShape[sl.id] === '' ? 'Cleared' : 'Base');
-          const help = SLIDER_HELP[sl.name] || 'A body control the game doesn’t name; try small steps and check in game.';
-          return `<div class="vc-sl-row${idx > 0 ? ' is-set' : ''}${isStaged ? ' is-staged' : ''}">
-            <div class="vc-sl-row-h">
-              <label class="vc-sl-name" for="vc-sl-${esc(who)}-${esc(sl.id)}">${esc(sl.name)}</label>
-              <span class="vc-sl-val" data-sl-val="${esc(sl.id)}">${esc(valLabel)}</span>
+        <div class="bs-layout">
+          <aside class="bs-preview" data-body-preview="${who}">
+            <div class="bs-choices">
+              <label>3D model<select data-bs-model data-no-i18n></select></label>
+              <label>Outfit<select data-bs-fit data-no-i18n></select></label>
             </div>
-            <input type="range" class="vc-sl-range" id="vc-sl-${esc(who)}-${esc(sl.id)}" min="0" max="${opts.length}" step="1" value="${idx}" data-npc-slider="${esc(sl.id)}" data-who="${who}" title="${esc(help)}">
-            <div class="vc-sl-help">${esc(help)}</div>
-          </div>`;
-        }).join('')}</div>
+            <div class="bs-toolbar">
+              <select data-m3q aria-label="3D quality">
+                <option value="simple">Simple</option>
+                <option value="web">Normal</option>
+                <option value="hd">HD+</option>
+              </select>
+              <span class="bs-status">Loading…</span>
+              <button type="button" data-before aria-pressed="false">Before</button>
+              <button type="button" data-dots aria-pressed="true">Dots</button>
+            </div>
+            <div class="bs-canvas"></div>
+            <div class="bs-angles">
+              ${[['front','Front'],['left','Side'],['back','Back'],['face','Face'],['torso','Upper body'],['legs','Legs'],['reset','Full body']].map(([key, label]) =>
+                `<button type="button" data-angle="${key}">${esc(label)}</button>`).join('')}
+            </div>
+            <p>Estimated shape only. Model and outfit selections here affect only the preview. Unnamed controls are omitted.</p>
+          </aside>
+          <div class="bs-controls">
+            <div class="bs-id">
+              <img src="art/${who}-avatar-256.webp" width="52" height="52" alt="">
+              <div><small>Body sliders</small><strong>${whoName}</strong></div>
+              ${stagedCount ? '<span>◆ Changed</span>' : ''}
+            </div>
+            <div class="bs-regions">
+              ${['All','Chest','Belly','Hips','Legs','Arms','Back','Neck','Other'].map(part =>
+                `<button type="button" data-region="${part}" aria-pressed="${part === 'All'}">${esc(part)}</button>`).join('')}
+            </div>
+            <div class="cl-sl-list">${rows}</div>
+          </div>
+        </div>
       </div>
     </details>`;
   }
@@ -632,7 +662,7 @@
       }).join('');
       const trailerNote = activePreset.id === 'mud_park_trailer'
         ? `<div class="vc-cl-subnote vc-cl-pool-box">
-            <div><strong>Trailer 1 Mud Girl (<code>head_fr1_cau_089_m_full</code> · story-paletted <code>0x469caf38</code>):</strong> Uses GTA VI’s skin-paletted version of her exact face sculpt &amp; eyes (fixing the chalk-white neck seam on ambient <code>0x1993942f</code>), Mud Park long wavy hair &amp; matched Very Fair / Pale body skin (switch to <em>Fair / Light</em> below for a warmer tone). Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
+            <div><strong>Trailer 1 Mud Girl · Tanned (<code>head_fr1_cau_089_m_full</code> · story-paletted <code>0x469caf38</code>):</strong> Uses GTA VI’s tanned / skin-paletted version of her exact face sculpt &amp; eyes, Mud Park long wavy hair &amp; verified Tan body skin (<code>48f70771</code> / <code>e1b598c9</code>). Click below to stage her exact White US Flag bikini, stained denim cutoffs, Mud Club cap, black logger boots &amp; wristband! <em>(Tip: walk/roll in the mud at Thrillbilly Mud Club in-game to coat her in real mud.)</em></div>
             <div class="vc-cl-jump-row"><button type="button" class="btn small primary" data-act="npc-trailer-mud-full" data-who="lucia">Apply Full Trailer Outfit (US Flag Bikini &amp; Cutoffs)</button></div>
           </div>`
         : '';
@@ -693,7 +723,7 @@
       stagedBar = `<div class="vc-cl-staged">
         <div class="vc-cl-staged-h">
           <span>Staged for <strong>${whoName}</strong>: <strong data-no-i18n>${esc(activePreset.name)}</strong>${activePreset.tested ? ' <span class="vc-npc-pill is-ok">Proven on PS5/Xbox</span>' : activePreset.playerConfirmed ? ` <span class="vc-npc-pill is-ok">${esc(activePreset.playerConfirmed.label || 'Confirmed by players')}</span>` : ''}</span>
-          <button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${who}">Clear</button>
+          <span class="row"><button type="button" class="btn small primary" data-act="avatar-publish" data-who="${who}">${ic('sparkles')}<span>Publish Avatar (VA-)</span></button><button type="button" class="btn small quiet" data-act="npc-look-clear" data-who="${who}">Clear</button></span>
         </div>
         ${availParts.length > 1 && !activePreset.whole ? `<div class="vc-cl-parts">
           <span class="vc-cl-parts-lbl">Parts to swap:</span>
@@ -714,7 +744,7 @@
       stagedBar = `<div class="vc-cl-staged">
         <div class="vc-cl-staged-h">
           <span>Active NPC look on <strong>${whoName}</strong>: <strong data-no-i18n>${esc(nowLabel(charLooks, chars[who].now, who))}</strong></span>
-          ${activeInSavePreset && !activeInSavePreset.whole ? `<button type="button" class="btn small" data-act="npc-look-pick" data-who="${who}" data-preset="${esc(activeInSavePreset.id)}">Customize Body Skin &amp; Hair</button>` : ''}
+          <span class="row"><button type="button" class="btn small primary" data-act="avatar-publish" data-who="${who}">${ic('sparkles')}<span>Publish Avatar (VA-)</span></button>${activeInSavePreset && !activeInSavePreset.whole ? `<button type="button" class="btn small" data-act="npc-look-pick" data-who="${who}" data-preset="${esc(activeInSavePreset.id)}">Customize Body Skin &amp; Hair</button>` : ''}</span>
         </div>
         <div class="vc-cl-customizer">${renderDressBox()}</div>
       </div>`;
@@ -811,7 +841,7 @@
             ? `<span class="vc-npc-tag is-clothes">${p.pieces ? '+ Chain' : '+ Clothes'}</span>`
             : '';
           const poolTag = p.kind === 'people' && p.outfits > 1
-            ? `<span class="vc-npc-tag is-pool" title="GTA VI spawns ${p.outfits} people under this ambient ped pool; InfamousGTA6 Editor includes 1 extracted face here. Mix with any face, skin tone, hair &amp; Mud Club clothes above.">1 of ${p.outfits} variants</span>`
+            ? `<span class="vc-npc-tag is-pool" title="GTA VI spawns ${p.outfits} people under this ambient ped pool; Vice Custom includes 1 extracted face here. Mix with any face, skin tone, hair &amp; Mud Club clothes above.">1 of ${p.outfits} variants</span>`
             : '';
           return `<div class="vc-npc-card${isStaged ? ' is-staged' : isNow ? ' is-cur' : ''}">
             <div class="vc-npc-card-top">
@@ -867,6 +897,7 @@
           </div>` : ''}
           <div class="vc-npc-search-wrap">
             <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${all.length.toLocaleString()} swappable ${whoName} looks (e.g. ${who === 'jason' ? 'Cal, Dre’Quan, Niko, Hulk, Mud Park' : 'Mud Park, Thrillbilly, Vicki, Mandy, Stripper'})…" value="${esc(state.lookQ)}" autocomplete="off">
+            <button type="button" class="btn small quiet" data-act="avatar-code-import" data-who="${who}">${ic('upload')}<span>Import Avatar Code (SGA1-)</span></button>
             <span class="vc-npc-showing">${shown.length} of ${list.length}</span>
           </div>
         </div>

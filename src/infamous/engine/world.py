@@ -33,28 +33,13 @@ SHOP_INTRO_IDS = {
 K = {'hour': '$0xc8893d05', 'minute': '$0xfb8c5018', 'second': '$0xae65d6cb', 'day': '$0xdbcb068b', 'month': '$0xbb64a995',
      'year': '$0x9ebbbabf'}
 WEATHER_CYCLE, WEATHER_SEASON = '$0x48981adb', '$0xd0186cd3'
-# Verified GTA VI 01.002.001 story season & weather cycle pairs + direct weather overrides (joaat hashes of weather names).
+# Verified GTA VI 01.002.001 game-written story season & weather cycle pairs (SimpleVariables 0x765fb4e3).
 WEATHER_PRESETS = (
     ('winter1',    'Winter — Clear & Mild (Ch. 1)',     0x3eac282a, 0xd74c17e3),
     ('spring0',    'Spring — Breezy & Showers (Ch. 2)', 0x6a4fdbc9, 0x011cfbc6),
     ('spring1',    'Spring — Active Weather (Ch. 3)',   0x6a4fdbc9, 0x6f9d6d8a),
     ('summer0',    'Summer — Tropical Storms (Ch. 4)',  0x91f6d955, 0xe402eeea),
     ('autumn0',    'Autumn — Hurricane Season (Ch. 5)', 0x6c51f409, 0xb0f34e0c),
-    ('snow',       'Snow (Direct Override)',            fl.joaat('SNOW'),       fl.joaat('SNOW')),
-    ('blizzard',   'Blizzard (Heavy Snowstorm)',        fl.joaat('BLIZZARD'),   fl.joaat('BLIZZARD')),
-    ('snowlight',  'Snowlight (Light Snow)',            fl.joaat('SNOWLIGHT'),  fl.joaat('SNOWLIGHT')),
-    ('xmas',       'Xmas (Full Snow Cover)',            fl.joaat('XMAS'),       fl.joaat('XMAS')),
-    ('halloween',  'Halloween (Spooky Atmosphere)',     fl.joaat('HALLOWEEN'),  fl.joaat('HALLOWEEN')),
-    ('thunder',    'Thunderstorm',                      fl.joaat('THUNDER'),    fl.joaat('THUNDER')),
-    ('rain',       'Rain',                              fl.joaat('RAIN'),       fl.joaat('RAIN')),
-    ('foggy',      'Foggy',                             fl.joaat('FOGGY'),      fl.joaat('FOGGY')),
-    ('overcast',   'Overcast',                          fl.joaat('OVERCAST'),   fl.joaat('OVERCAST')),
-    ('smog',       'Smog',                              fl.joaat('SMOG'),       fl.joaat('SMOG')),
-    ('clouds',     'Clouds',                            fl.joaat('CLOUDS'),     fl.joaat('CLOUDS')),
-    ('clearing',   'Clearing',                          fl.joaat('CLEARING'),   fl.joaat('CLEARING')),
-    ('clear',      'Clear',                             fl.joaat('CLEAR'),      fl.joaat('CLEAR')),
-    ('extrasunny', 'Extra Sunny',                       fl.joaat('EXTRASUNNY'), fl.joaat('EXTRASUNNY')),
-    ('neutral',    'Neutral',                           fl.joaat('NEUTRAL'),    fl.joaat('NEUTRAL')),
 )
 WEATHER_BY_ID = {pid: (lbl, sn, cy) for pid, lbl, sn, cy in WEATHER_PRESETS}
 WEATHER_BY_PAIR = {(sn, cy): (pid, lbl) for pid, lbl, sn, cy in WEATHER_PRESETS}

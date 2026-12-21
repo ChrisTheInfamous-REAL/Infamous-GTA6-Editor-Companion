@@ -5013,3 +5013,42 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
 .inf-cmp-pos { color: #5ce69a; font-weight: 700; }
 .inf-cmp-neg { color: #ff6b57; font-weight: 700; }
 /* ==== end tb3 ==== */
+
+
+/* ViceCustom v1.1.68-74 NPC Chains, Eye Colour & Trunk Outfit Repair */
+.vc-nw-grid, .vc-ec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .65rem; margin-top: .75rem; }
+.vc-nw-card, .vc-ec-card { display: flex; align-items: center; justify-content: space-between; gap: .65rem; text-align: left;
+  padding: .72rem .9rem; border-radius: var(--sg-radius-md); background: var(--sg-surface-2); border: 1px solid var(--sg-line-2);
+  color: var(--sg-text-1); cursor: pointer; transition: border-color .15s ease, background .15s ease, transform .12s ease; }
+.vc-nw-card:hover:not(:disabled), .vc-ec-card:hover:not(:disabled) { border-color: var(--sg-lagoon, #46ded6); background: rgb(70 222 214 / .08); }
+.vc-nw-card.is-on, .vc-ec-card.is-on { border-color: var(--sg-lagoon, #46ded6); background: rgb(70 222 214 / .16); box-shadow: 0 0 18px -10px rgb(70 222 214 / .65); }
+.vc-nw-card.is-worn, .vc-ec-card.is-cur { border-color: rgb(255 255 255 / .24); }
+.vc-nw-card:disabled, .vc-ec-card:disabled { opacity: .55; cursor: not-allowed; }
+.vc-nw-left { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.vc-nw-pic { width: 3.1rem; height: 3.1rem; flex: none; border-radius: 9px; overflow: hidden; background: var(--tb3-sweep, var(--sg-surface-1)); display: grid; place-items: center; border: 1px solid var(--sg-line-2); }
+.vc-nw-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vc-nw-pic .is-ic .icon { width: 1.4rem; height: 1.4rem; }
+.wd-list .pic.is-garment { background: var(--tb3-sweep, var(--sg-surface-2)); }
+.wd-list .pic.is-garment .wd-row-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vc-nw-meta { display: grid; gap: .18rem; min-width: 0; }
+.vc-nw-meta strong { font-size: .92rem; line-height: 1.25; }
+.vc-nw-meta small { font-size: .76rem; color: var(--sg-text-3); font-family: var(--sg-font-mono, monospace); }
+.vc-ec-swatch { width: 1.15rem; height: 1.15rem; border-radius: 50%; flex: none; border: 2px solid rgb(255 255 255 / .35); }
+.vc-ec-swatch.is-blue { background: radial-gradient(circle at 35% 35%, #7de2ff, #1d74d8 70%, #0b2e66); }
+.vc-ec-swatch.is-own { background: radial-gradient(circle at 35% 35%, #a8764c, #5c3a21 70%, #24140a); }
+.foot .legal { display: inline-block; margin-top: .35rem; }
+.foot .legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; align-items: center; gap: .3rem; }
+.foot .legal a .icon { width: .95rem; height: .95rem; }
+.foot .link { font-size: var(--sg-text-label); }
+.update { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sg-space-2) var(--sg-space-5); }
+.upd-status { display: inline-flex; align-items: center; gap: .5rem; color: var(--sg-text-2); }
+.upd-status:empty { display: none; }
+.upd-status .pct { font-variant-numeric: tabular-nums; color: var(--sg-text-3); }
+.upd-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sg-space-2) var(--sg-space-5); }
+.upd-actions .link { font-size: var(--sg-text-label); }
+.upd-actions .btn.small { min-height: 2rem; padding: .25rem .9rem; font-size: var(--sg-text-label); }
+.upd-actions .toggle { min-height: 2rem; gap: .5rem; font-size: var(--sg-text-label); color: var(--sg-text-2); }
+.upd-actions .toggle .track { transform: scale(.8); margin-inline: -.25rem; }
+.upd-actions .toggle input { width: 2.2rem; height: 1.3rem; }
+.of-trunk-fix{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.65rem;margin:.65rem 0}
+.of-trunk-fix.is-on{border-color:var(--accent,#ff4d2e)}

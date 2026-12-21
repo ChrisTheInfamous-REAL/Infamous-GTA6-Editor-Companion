@@ -213,7 +213,9 @@ if (-not $appExe -or -not (Test-Path -LiteralPath $appExe)) {
 if ($appExe -and (Test-Path -LiteralPath $appExe)) {
     $appExe = (Resolve-Path -LiteralPath $appExe).Path
     Remove-StaleBlockRules $appExe 'InfamousGTA6 Editor.exe'
-    Add-ScopedRule 'App Executable' @{ Program = $appExe }
+    Add-ScopedRule 'App Executable TCP 1004-1005' @{ Program = $appExe; Protocol = 'TCP'; LocalPort = @('1004','1005') }
+    Add-ScopedRule 'App Executable UDP 1006' @{ Program = $appExe; Protocol = 'UDP'; LocalPort = '1006' }
+    Add-ScopedRule 'App Executable UDP 9302' @{ Program = $appExe; Protocol = 'UDP'; RemotePort = '9302' }
 } else {
     Warn 'InfamousGTA6 Editor.exe path was not found automatically (port rules above are still active).'
 }
@@ -230,7 +232,9 @@ if (-not $pyExe -or -not (Test-Path -LiteralPath $pyExe)) {
 if ($pyExe -and (Test-Path -LiteralPath $pyExe)) {
     $pyExe = (Resolve-Path -LiteralPath $pyExe).Path
     Remove-StaleBlockRules $pyExe 'bundled python.exe'
-    Add-ScopedRule 'Python Backend' @{ Program = $pyExe }
+    Add-ScopedRule 'Python Backend TCP 1004-1005' @{ Program = $pyExe; Protocol = 'TCP'; LocalPort = @('1004','1005') }
+    Add-ScopedRule 'Python Backend UDP 1006' @{ Program = $pyExe; Protocol = 'UDP'; LocalPort = '1006' }
+    Add-ScopedRule 'Python Backend UDP 9302' @{ Program = $pyExe; Protocol = 'UDP'; RemotePort = '9302' }
 } else {
     Warn 'Bundled python.exe was not found automatically (port rules above are still active).'
 }

@@ -11,6 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import money, garlic, savedit, updater, slotreuse, savetimes, gtatitles, drafts, recentsaves, showcase, backends
 import winfirewall
 import models3d
+import assetcache
+import packs3d
+import studio
 import npcbuilder
 
 MAX_RECOVERY = 32 * 1024 * 1024
@@ -304,6 +307,8 @@ def rebuild_backends():
     if r is not None:
         r.local = rt['key_fallback']
         r.prefer_local = rt['prefer_local']
+    if 'refresh_garlic_account_tier' in globals():
+        refresh_garlic_account_tier(force=False)
     return rt
 
 
@@ -533,6 +538,94 @@ def save_config(remove=(), **changes):
             CFG.pop(k, None)
 
 
+def _sync_desktop_garlic_env():
+    """Sync the main Electron app's signed-in GarlicSaves account into Studio once on startup (never leaked to children)."""
+    key = os.environ.pop('INFAMOUS_GARLIC_KEY', '').strip()
+    inst = os.environ.pop('INFAMOUS_GARLIC_INSTALL', '').strip()
+    user = os.environ.pop('INFAMOUS_GARLIC_USER', '').strip()
+    url = os.environ.pop('INFAMOUS_GARLIC_URL', '').strip()
+    proxy = os.environ.pop('INFAMOUS_GARLIC_PROXY', '').strip()
+    if url and url.startswith('https://'):
+        G.url = url.rstrip('/')
+    if proxy:
+        G.proxy = proxy
+    if not key or not garlic.valid_key(key):
+        return None
+    kind = 'apikey' if key.startswith('gsp_') else 'oauth'
+    return {
+        'key': key,
+        'installation': inst if garlic.INSTALL_RE.fullmatch(inst) else '',
+        'username': garlic.clean_username(user),
+        'authKind': kind,
+        'fromDesktop': True,
+    }
+
+
+ACCOUNT_TIER = {'key': None, 'checkedAt': 0.0, 'pending': False, 'isPriority': False, 'tier': 'unknown',
+                'username': None, 'supporterUntil': None, 'plan': None}
+
+
+def refresh_garlic_account_tier(force=False):
+    """Query GET /api/v1/account in a background thread to auto-detect Priority Queue vs. Free on the signed-in account."""
+    with LOCK:
+        cur_key = DEV_KEY or G.key
+        a = ACCOUNT.get('signin')
+        if not cur_key:
+            ACCOUNT_TIER.update(key=None, checkedAt=0.0, pending=False, isPriority=False, tier='unknown',
+                                username=None, supporterUntil=None, plan=None)
+            return
+        now = time.monotonic()
+        if not force and ACCOUNT_TIER['key'] == cur_key and (ACCOUNT_TIER['pending'] or (now - ACCOUNT_TIER['checkedAt']) < 300):
+            return
+        ACCOUNT_TIER['pending'] = True
+        ACCOUNT_TIER['key'] = cur_key
+        inst = (a or {}).get('installation') or ''
+        base_url = (G.url or 'https://garlicsaves.com').rstrip('/')
+        proxy = G.proxy or ''
+
+    def _run():
+        import urllib.request
+        from datetime import datetime, timezone
+        res = {'isPriority': False, 'tier': 'unknown', 'username': None, 'supporterUntil': None, 'plan': None}
+        try:
+            headers = {'Accept': 'application/json', 'X-Worker-Key': cur_key, 'User-Agent': 'InfamousGTA6Editor/1.0'}
+            if inst:
+                headers['X-Installation-Id'] = inst
+            req = urllib.request.Request(f'{base_url}/api/v1/account', headers=headers)
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({'http': proxy, 'https': proxy})) if proxy else urllib.request.build_opener()
+            with opener.open(req, timeout=10) as resp:
+                data = json.loads(resp.read(65536).decode('utf-8'))
+            if isinstance(data, dict) and isinstance(data.get('supporter'), bool):
+                sup = data['supporter']
+                until = data.get('supporter_until') if isinstance(data.get('supporter_until'), str) else None
+                active = sup
+                if sup and until:
+                    try:
+                        dt = datetime.fromisoformat(until.replace('Z', '+00:00'))
+                        if dt.tzinfo is None:
+                            dt = dt.replace(tzinfo=timezone.utc)
+                        active = dt > datetime.now(timezone.utc)
+                    except ValueError:
+                        active = sup
+                uname = garlic.clean_username(data.get('username')) if isinstance(data.get('username'), str) else None
+                res = {
+                    'isPriority': bool(active),
+                    'tier': 'priority' if active else 'free',
+                    'username': uname,
+                    'supporterUntil': until,
+                    'plan': data.get('subscription_type') if isinstance(data.get('subscription_type'), str) else None,
+                }
+        except Exception:
+            pass
+        with LOCK:
+            if ACCOUNT_TIER['key'] == cur_key:
+                ACCOUNT_TIER.update(checkedAt=time.monotonic(), pending=False, **res)
+                if res['username'] and ACCOUNT.get('signin') and not ACCOUNT['signin'].get('username'):
+                    ACCOUNT['signin']['username'] = res['username']
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 def load_signin():
     """Read the sign-in from config.json in the data folder again and use its key (the development key, when one is
     set, still comes first). A config.json holding a sign-in that others may read is made private (mode 600)."""
@@ -541,7 +634,8 @@ def load_signin():
         cfg = json.loads(path.read_text('utf-8'))
     except (OSError, ValueError):
         cfg = {}
-    a = stored_signin(cfg)
+    desktop_cred = _sync_desktop_garlic_env()
+    a = desktop_cred or stored_signin(cfg)
     creds = stored_credentials(cfg)
     bcfg = backends.read_config(cfg)
     if (a or creds['oauth'] or creds['apikey'] or bcfg['secondary']['apiKey']) and os.name != 'nt':
@@ -565,6 +659,7 @@ def load_signin():
         ACCOUNT['signin'] = a
         G.key = DEV_KEY or (a or {}).get('key')
     rebuild_backends()
+    refresh_garlic_account_tier(force=True)
     return a
 
 
@@ -1131,18 +1226,29 @@ def sign_out():
 
 def garlic_state():
     """state.garlic for the page (docs/API.md): whether Vice Custom is signed in to GarlicSaves, saved Free/Priority
-    tier availability, and how a sign-in is going. Never the full key."""
+    tier availability, live auto-detected Priority Queue membership, and how a sign-in is going. Never the full key."""
+    if G.key:
+        refresh_garlic_account_tier(force=False)
     with LOCK:
         a, s = ACCOUNT['signin'], dict(SIGNIN)
         creds = stored_credentials(CFG)
+        tier = dict(ACCOUNT_TIER)
     waiting = s['status'] == 'waiting'
     oauth, apikey = creds.get('oauth'), creds.get('apikey')
-    return {'signedIn': bool(G.key), 'username': (a['username'] or None) if a and not DEV_KEY else None, 'stored': bool(a),
-            'authKind': (a.get('authKind') or 'oauth') if a and not DEV_KEY else None,
+    auth_kind = (a.get('authKind') or 'oauth') if a and not DEV_KEY else None
+    is_priority = bool(G.key) and (auth_kind == 'apikey' or bool(tier.get('isPriority')))
+    acct_tier = 'priority' if is_priority else (tier.get('tier') or 'unknown')
+    uname = (a['username'] if a and a.get('username') else tier.get('username')) if a and not DEV_KEY else None
+    return {'signedIn': bool(G.key), 'username': uname or None, 'stored': bool(a),
+            'authKind': auth_kind,
+            'isPriority': is_priority,
+            'accountTier': acct_tier,
+            'supporterUntil': tier.get('supporterUntil'),
+            'linkedFromDesktop': bool(a and a.get('fromDesktop')),
             'keyHint': backends.mask_key(a['key']) if a and not DEV_KEY else '',
             'hasFree': bool(oauth) and not DEV_KEY,
             'freeUsername': (oauth['username'] or None) if oauth and not DEV_KEY else None,
-            'hasPriority': bool(apikey) and not DEV_KEY,
+            'hasPriority': (bool(apikey) or bool(tier.get('isPriority'))) and not DEV_KEY,
             'priorityKeyHint': backends.mask_key(apikey['key']) if apikey and not DEV_KEY else '',
             'devKey': bool(DEV_KEY), 'refused': G.refused(),
             'signin': {'status': s['status'], 'code': s['code'] if waiting else None, 'link': s['link'] if waiting else None,
@@ -1900,7 +2006,7 @@ def _read_explore_pack(b):
 def completion_readers(b, parts=None):
     """(key, reader) for every part of the Completion tab. The checklist comes last: run in order with parts = the dict
     the results go into, it checks each line against the other parts' items (itemsAgree) without reading them again."""
-    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep
+    import compendium, discovery, challenges, gyms, activities, checklist, tasks, gangs, robberies, fencing, activities2, hoops, vehicles_compendium, socialposts, storyfixes, sidemissions, hideoutwatches, heistprep, houserepairs
     import collectibles2 as collectibles
     readers = [('stunts', lambda: savedit.stunts(savedit.section(b, money.SEC_STAT))), ('compendium', lambda: compendium.read(b)),
                ('discovery', lambda: discovery.read(b)), ('challenges', lambda: challenges.read(b)), ('gyms', lambda: gyms.read(b)),
@@ -1908,7 +2014,7 @@ def completion_readers(b, parts=None):
                ('gangs', lambda: gangs.read(b)), ('robberies', lambda: robberies.read(b)), ('fencing', lambda: fencing.read(b)),
                ('activities2', lambda: activities2.read(b)), ('hoops', lambda: hoops.read(b)), ('vehicles', lambda: vehicles_compendium.read(b)),
                ('collectibles', lambda: collectibles.read(b)), ('missedEvents', lambda: socialposts.read(b)), ('storyFixes', lambda: storyfixes.read(b)),
-               ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)),
+               ('hideoutWatches', lambda: hideoutwatches.read(b)), ('heistPrep', lambda: heistprep.read(b)), ('houseRepairs', lambda: houserepairs.read(b)),
                ('cheats', lambda: challenges.read_cheats(b)),
                ('explorePack', lambda: _read_explore_pack(b)),
                ('sidemissions', lambda: sidemissions.read(b))]
@@ -2030,10 +2136,17 @@ def slot_items(slot):
         except Exception as e:                  # a save this can't read leaves the rest of the section working
             out['removableClothing'] = {'lucia': {'problem': 'items_layout'}, 'jason': {'problem': 'items_layout'}}
         import weaponunlocks
-        out['variantStates'] = weaponunlocks.status(b)     # owned weapon variants the locker won't equip yet (fixVariants)
+        out['variantStates'] = weaponunlocks.status(b)
+        import givetools
+        out['giveTools'] = givetools.read(b)     # owned weapon variants the locker won't equip yet (fixVariants)
         try:
             import outfits
             out['outfits'], out['errors'] = outfits.read(b), {}
+            try:
+                out['trunkOutfits'] = outfits.trunk_assignments(b)
+            except Exception as te:
+                out['trunkOutfits'] = None
+                out['errors']['trunkOutfits'] = repr(te)[:200]
         except Exception as e:                  # a save this can't read leaves the rest of the section working
             out['outfits'], out['errors'] = None, {'outfits': repr(e)[:200]}
         try:                                    # an inventory that breaks a rule: what is wrong and what can be repaired
@@ -2072,6 +2185,18 @@ def slot_items(slot):
         except Exception as e:
             out['charLooks'] = None
             out['errors']['charLooks'] = repr(e)[:200]
+        try:
+            import npcwear
+            out['npcWear'] = npcwear.read(b)
+        except Exception as e:
+            out['npcWear'] = None
+            out['errors']['npcWear'] = repr(e)[:200]
+        try:
+            import eyecolour
+            out['eyeColour'] = eyecolour.read(b)
+        except Exception as e:
+            out['eyeColour'] = None
+            out['errors']['eyeColour'] = repr(e)[:200]
         return out
     return cached(('items', slot['file']), build)
 
@@ -2303,7 +2428,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles', 'charlooks', 'npcdress'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'items', 'consumables', 'missing_ammo', 'outfits', 'equip', 'garage', 'storyhair', 'tattoos', 'barber', 'magazineStyles', 'charlooks', 'npcdress', 'npcwear', 'eyecolour'):
             label = str(x.get('label') or _completion_label(x))
             if w == 'completion' and x.get('step') == 'stat' and label in ('100% completion (overall figure)', '100% completion'):
                 # The feature modules and the final checklist refresh use different labels for the same figure.
@@ -2907,6 +3032,10 @@ def patch_edits(body):
             raise ValueError('fixVariants must be true or false')
         if body['fixVariants']:
             edits['fixVariants'] = True
+    if body.get('giveTools'):
+        if not isinstance(body['giveTools'], dict):
+            raise ValueError('giveTools must be an object')
+        edits['giveTools'] = body['giveTools']
     if body.get('consumables'):                 # the Ammo tab's consumables, to the most a character carries (consumables.py)
         if not isinstance(body['consumables'], dict):
             raise ValueError('consumables must be an object')
@@ -2923,6 +3052,8 @@ def patch_edits(body):
         if not isinstance(body['outfitEditor'], dict):
             raise ValueError('outfitEditor must be an object')
         edits['outfitEditor'] = body['outfitEditor']
+    if body.get('clearTrunkOutfits'):
+        edits['clearTrunkOutfits'] = body['clearTrunkOutfits']
     if body.get('equip'):                       # equip/unequip an item by hash (equip.py, experimental)
         if not isinstance(body['equip'], dict):
             raise ValueError('equip must be an object')
@@ -2955,6 +3086,14 @@ def patch_edits(body):
         if not isinstance(body['npcDress'], dict):
             raise ValueError('npcDress must be an object')
         edits['npcDress'] = body['npcDress']
+    if body.get('npcWear'):
+        if not isinstance(body['npcWear'], dict):
+            raise ValueError('npcWear must be an object')
+        edits['npcWear'] = body['npcWear']
+    if body.get('eyeColour'):
+        if not isinstance(body['eyeColour'], dict):
+            raise ValueError('eyeColour must be an object')
+        edits['eyeColour'] = body['eyeColour']
     if body.get('garage'):                      # the Garage section's cars and properties (garage.py)
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
@@ -6022,6 +6161,45 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, raw=garment_names(lang if re.fullmatch(r'[a-zA-Z]{2}(?:-[A-Za-z]{2})?', lang) else 'en'))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
+        if path == '/api/mymods/hq':
+            import mmhq
+            return self._send(200, mmhq.status(DATA if FROZEN else UI))
+        if FROZEN and path.startswith('/mm-hq/'):
+            rel = unquote(path[len('/mm-hq/'):])
+            target = (DATA / 'mm-hq' / rel).resolve()
+            root_hq = (DATA / 'mm-hq').resolve()
+            if target.is_relative_to(root_hq) and target.is_file():
+                ctype = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
+                return self._send(200, raw=target.read_bytes(), ctype=ctype)
+            return self._send(404, {'error': 'not_found'})
+        if path == '/api/assets3d/packs/manifest':
+            force = (parse_qs(url.query).get('force') or [''])[0] == '1'
+            return self._send(200, packs3d.manifest(CFG, cache_root=DATA / 'packs-cache', custom_dir=DATA / 'custom-packs', proxy=G.proxy or '', force=force))
+        if path.startswith('/api/assets3d/packs/file/'):
+            rel = unquote(path[len('/api/assets3d/packs/file/'):])
+            pk_ver = (parse_qs(url.query).get('v') or [None])[0]
+            raw_pk, ctype_pk = packs3d.pack_file_bytes(CFG, rel, cache_root=DATA / 'packs-cache', custom_dir=DATA / 'custom-packs', proxy=G.proxy or '', version=pk_ver)
+            if not raw_pk:
+                return self._send(404, {'error': 'not_found'})
+            return self._send(200, raw=raw_pk, ctype=ctype_pk, headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400'})
+        if path == '/api/studio/manifest':
+            force = (parse_qs(url.query).get('force') or [''])[0] == '1'
+            return self._send(200, studio.manifest(CFG, cache_root=DATA / 'studio-cache', proxy=G.proxy or '', force=force))
+        if path == '/api/studio/vehicles':
+            return self._send(200, cached(('studio_vehicles',), lambda: studio.vehicle_catalog(cache_root=DATA / 'studio-cache', proxy=G.proxy or '')))
+        if path.startswith('/api/studio/scene/'):
+            rel = unquote(path[len('/api/studio/scene/'):])
+            sc_ver = (parse_qs(url.query).get('v') or [None])[0]
+            raw_sc, ctype_sc = studio.scene_bytes(CFG, rel, cache_root=DATA / 'studio-cache', proxy=G.proxy or '', version=sc_ver)
+            if not raw_sc:
+                return self._send(404, {'error': 'not_found'})
+            return self._send(200, raw=raw_sc, ctype=ctype_sc, headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400'})
+        if path == '/api/studio/img':
+            rel = (parse_qs(url.query).get('f') or [''])[0]
+            raw_im, ctype_im = studio.render_image_bytes(rel, cache_root=DATA / 'studio-cache', proxy=G.proxy or '')
+            if not raw_im:
+                return self._send(404, {'error': 'not_found'})
+            return self._send(200, raw=raw_im, ctype=ctype_im, headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=604800'})
         if path == '/api/models3d':                    # 3D: Vice Custom static assets + allowlisted GTA VI Explorer catalog
             return self._send(200, models3d.index(CFG))
         if path == '/api/models3d/file':               # one allowlisted GTA VI Explorer .glb fetched on demand and verified
@@ -6324,6 +6502,15 @@ class H(BaseHTTPRequestHandler):
                 raise Fail('draft_too_big')
             body = json.loads(self.rfile.read(n) or b'{}') if n else {}
             path = self.path.split('?')[0]
+            if path in ('/api/mymods/hq/ls', '/api/mymods/hq/import'):
+                import mmhq
+                if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                    raise Fail('forbidden')
+                folder = body.get('path') if isinstance(body, dict) else ''
+                try:
+                    return self._send(200, mmhq.ls(str(folder or '')) if path.endswith('/ls') else mmhq.start(folder, DATA if FROZEN else UI))
+                except mmhq.ImportError_ as e:
+                    raise Fail(str(e))
             if path == '/api/drafts':                  # one save's unsaved edits kept ({key, draft}), or dropped (draft null)
                 if not isinstance(body, dict) or body.get('key') not in draft_keys():
                     raise Fail('bad_slot')       # only a save open now: a draft never lands on another save
@@ -6464,7 +6651,7 @@ class H(BaseHTTPRequestHandler):
                                 '/api/restore', '/api/update/check', '/api/update/settings', '/api/update/restart', '/api/update/install',
                                 '/api/streamer/settings',
                                 '/api/outfit-editor/check', '/api/outfit-editor/import', '/api/garage/share',
-                                '/api/garage/import') and not xbox_multi:
+                                '/api/garage/import', '/api/garage/xml-resolve') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -6609,6 +6796,12 @@ class H(BaseHTTPRequestHandler):
                 if not slot:
                     raise Fail('no_slot')
                 return self._send(200, completion_preview(slot, body))
+            if path == '/api/garage/xml-resolve':
+                import vehicleshare
+                raw_m = body.get('model') or ''
+                parts = body.get('parts') if isinstance(body.get('parts'), list) else []
+                hit = vehicleshare.resolve_xml_model_info(raw_m, parts)
+                return self._send(200, {'ok': bool(hit), **(hit or {})})
             if path in ('/api/garage/share', '/api/garage/import'):   # vehicle share codes and files (vehicleshare.py): nothing written
                 import vehicleshare
                 import featurelib as _fl

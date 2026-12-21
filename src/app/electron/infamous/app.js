@@ -21,7 +21,7 @@ const label=k=>actions.find(x=>x[0]===k)?.[1]||'Overview';
 let active='home',rows=[],detail=null,selected=0,paused=localStorage.getItem('infMotion')==='off'||(!localStorage.getItem('infMotion')&&matchMedia('(prefers-reduced-motion: reduce)').matches),busy=false;
 side.innerHTML=`<button type="button" class="if-logo" data-do="home"><img alt="" src="infamous/skull.png"><span>Infamous<small>GTA6 EDITOR</small></span></button>
 <nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}"${k==='npcBuilder'?' hidden':''}>${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
-doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.7</span></button>`);
+doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.9</span></button>`);
 bar.innerHTML=`<div class="if-crumb"><span id="if-title">Overview</span><span id="if-busy" role="status" hidden>Working…</span></div>
 <button data-do="search" class="if-search" type="button">${ic('search')}Search tools and saves<kbd>Ctrl K</kbd></button>
 <div class="if-navright"><span id="if-live"><i></i>Local mode</span>${ib('motion','Pause motion','pause')}${btn('auth','Connect GarlicSaves','fingerprint','if-login')}</div>`;
@@ -275,7 +275,7 @@ function run(k){
   const d=detail,n=selected;
   if(k==='close')return dialog.close();
   if(k==='search')return search();
-  if(k==='about')return modal('InfamousGTA6 Editor',`<p>1.0.7 · Windows x64</p><p>InfamousGTA6 Editor desktop workspace and save studio. Not affiliated with or endorsed by Sony Interactive Entertainment or Rockstar Games.</p>`);
+  if(k==='about')return modal('InfamousGTA6 Editor',`<p>1.0.9 · Windows x64</p><p>InfamousGTA6 Editor desktop workspace and save studio. Not affiliated with or endorsed by Sony Interactive Entertainment or Rockstar Games.</p>`);
   if(k==='bytes')return bytesPanel(d,n,0);
   if(k==='credits')return api.credits();
   if(k==='notices')return api.notices();
@@ -481,8 +481,26 @@ function renderDiscordState(user){
     if(adminCard)adminCard.hidden=true;
   }
 }
+async function getStoredSecret(secretKey,legacyStorageKey){
+  const legacy=localStorage.getItem(legacyStorageKey)||'';
+  if(legacy){
+    localStorage.removeItem(legacyStorageKey);
+    if(api.secretSet){try{await api.secretSet(secretKey,legacy)}catch{}}
+    return legacy;
+  }
+  if(api.secretGet){try{return (await api.secretGet(secretKey))||''}catch{return ''}}
+  return '';
+}
+async function setStoredSecret(secretKey,legacyStorageKey,value){
+  localStorage.removeItem(legacyStorageKey);
+  if(api.secretSet){await api.secretSet(secretKey,value)}
+}
+async function clearStoredSecret(secretKey,legacyStorageKey){
+  localStorage.removeItem(legacyStorageKey);
+  if(api.secretDelete){try{await api.secretDelete(secretKey)}catch{}}
+}
 async function syncDiscordAccess(silent=false){
-  const token=localStorage.getItem(DISCORD_TOKEN_KEY)||'';
+  const token=await getStoredSecret('discordToken',DISCORD_TOKEN_KEY);
   const allowlistUrl=($('discordAllowlistInput')?.value||localStorage.getItem(DISCORD_ALLOW_KEY)||'').trim();
   const msg=$('discordStatus');
   if(!token){
@@ -506,7 +524,7 @@ async function syncDiscordAccess(silent=false){
   }catch(e){
     const errText=String(e?.message||e||'');
     if(/expired/i.test(errText)){
-      localStorage.removeItem(DISCORD_TOKEN_KEY);localStorage.removeItem(DISCORD_USER_KEY);
+      await clearStoredSecret('discordToken',DISCORD_TOKEN_KEY);localStorage.removeItem(DISCORD_USER_KEY);
       renderDiscordState(null);
       if(api.velocity)try{renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:false}))}catch{}
       if(!silent&&msg)msg.textContent='Discord session expired — please sign in again.';
@@ -536,7 +554,7 @@ if($('discordSignInBtn')){
     if(msg)msg.textContent='Opening Discord in your browser…';
     try{
       const res=await api.discordSignIn({clientId,allowlistUrl});
-      localStorage.setItem(DISCORD_TOKEN_KEY,res.token);
+      await setStoredSecret('discordToken',DISCORD_TOKEN_KEY,res.token);
       localStorage.setItem(DISCORD_USER_KEY,JSON.stringify(res.user||{}));
       renderDiscordState(res.user);
       if(api.velocity)renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:Boolean(res.features&&res.features.npcBuilder)}));
@@ -550,7 +568,7 @@ if($('discordSignInBtn')){
     syncDiscordAccess(false);
   });
   $('discordSignOutBtn')?.addEventListener('click',async()=>{
-    localStorage.removeItem(DISCORD_TOKEN_KEY);
+    await clearStoredSecret('discordToken',DISCORD_TOKEN_KEY);
     localStorage.removeItem(DISCORD_USER_KEY);
     renderDiscordState(null);
     if(api.velocity)try{renderNpcFeatures(await api.velocity({action:'npc_set_unlocked',unlocked:false}))}catch{}
@@ -558,12 +576,12 @@ if($('discordSignInBtn')){
   });
   // Owner-only GitHub Gist allowlist controls
   if($('ownerGistTokenInput')){
-    $('ownerGistTokenInput').value=localStorage.getItem(OWNER_GIST_TOKEN_KEY)||'';
+    getStoredSecret('ownerGistToken',OWNER_GIST_TOKEN_KEY).then(v=>{if($('ownerGistTokenInput'))$('ownerGistTokenInput').value=v||''}).catch(()=>{});
     const cleanErr=e=>String(e?.message||e||'Request failed.').replace(/^Error invoking remote method .*?: (?:Error: )?/,'');
     const loadGist=async()=>{
       const tok=($('ownerGistTokenInput').value||'').trim(), msg=$('ownerAdminStatus');
       if(!tok){if(msg)msg.textContent='Paste your GitHub Gist token first.';return}
-      localStorage.setItem(OWNER_GIST_TOKEN_KEY,tok);
+      await setStoredSecret('ownerGistToken',OWNER_GIST_TOKEN_KEY,tok);
       if(msg)msg.textContent='Loading allowlist.json from GitHub Gist…';
       try{
         const res=await api.gistAdminLoad({token:tok});

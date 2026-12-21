@@ -51,14 +51,11 @@ if os.name == 'nt':
 else:
     import fcntl
 
-REPO = 'NexusRisen/Vice-Custom'
-# The public half of Vice Custom's release key (Ed25519, raw 32 bytes), fingerprint
-# SHA256:a3dc7c70738b2ef3eded2168282bd86ce186631cbc11b910b73700deba50e2b6 (the SHA-256 of these bytes). Only a
-# SHA256SUMS.txt signed with its private key is ever installed. The private key is kept by the maintainer, outside every
-# repository; scripts/sign_release.py signs each release with it.
-PUBLIC_KEY = bytes.fromhex('68215d410d08cb2e2d395275bfcc6c085a365f794b6ab90b3ca893029293db8d')
-USER_AGENT = 'ViceCustom-update-check (+https://github.com/NexusRisen/Vice-Custom)'
-NOTES = 'https://github.com/NexusRisen/Vice-Custom/releases/tag/v%s'
+REPO = 'ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion'
+# Disabled in InfamousGTA6 Editor: desktop updates are handled exclusively by the Electron shell updater.
+PUBLIC_KEY = b''
+USER_AGENT = 'InfamousGTA6Editor-update-check (+https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion)'
+NOTES = 'https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion/releases/tag/v%s'
 CHECK_EVERY = 6 * 3600                  # seconds between automatic checks
 FIRST_CHECK = 1                         # seconds after start-up: straight away, once the page can be served
 NOTES_LIMIT, TITLE_LIMIT = 20000, 120   # characters of a release's notes and name kept for the page
@@ -116,7 +113,7 @@ def newer(a, b):
 
 
 def notes_url(version):
-    return NOTES % version if parse_version(version) else 'https://github.com/NexusRisen/Vice-Custom/releases'
+    return NOTES % version if parse_version(version) else 'https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion/releases'
 
 
 # ---------------------------------------------------------------- where things are
@@ -953,6 +950,8 @@ class Updater:
         return v == self.chosen or (self.auto and v != self.skip)
 
     def set_auto(self, on):
+        self.auto = False
+        return
         self.auto = bool(on)
         if self.auto:
             self.wake.set()
@@ -985,6 +984,7 @@ class Updater:
                 self.st.update(status='available', progress=None, error=None, phase=None)
 
     def install_now(self):
+        return 'not_installable'
         """The user chose to install the latest version now (the prompt's Update and restart): download it if it isn't
         staged yet, with every check a download always has. Returns None, or why not: 'not_installable' (this copy
         can't install it: the page offers the release page) or 'no_update' (no newer version known)."""
@@ -1007,6 +1007,7 @@ class Updater:
         return None
 
     def check_now(self):
+        return
         with self.lock:
             if self.st['status'] in ('checking', 'downloading') or time.monotonic() - self.last < MANUAL_GAP and self.st['checked']:
                 return
@@ -1016,9 +1017,9 @@ class Updater:
         self.wake.set()
 
     def start(self):
-        if self.thread is None:
-            self.thread = threading.Thread(target=self._loop, name='update-check', daemon=True)
-            self.thread.start()
+        # Disabled: Electron desktop shell manages updates from ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion.
+        self.auto = False
+        return
 
     # --- the thread
     def _set(self, **kw):

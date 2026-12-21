@@ -567,6 +567,68 @@ def _resolve_xml_model(raw_model, words, model_override=None):
     return None
 
 
+_STOCK_WORD_SETS = None
+
+
+def _stock_word_sets():
+    global _STOCK_WORD_SETS
+    if _STOCK_WORD_SETS is None:
+        out = {}
+        for mh, d in gs.STOCK.items():
+            ws = set(gm.words(d['parts_hex']))
+            if ws:
+                out[mh] = ws
+        for mh, d in gd.DONORS.items():
+            ws = set(g.record_words(bytes.fromhex(d['hex'])))
+            if ws:
+                out.setdefault(mh, set()).update(ws)
+        _STOCK_WORD_SETS = out
+    return _STOCK_WORD_SETS
+
+
+def resolve_xml_model_info(raw_model, words):
+    """Best-effort automatic vehicle model detection from XML model attribute + Part hashes."""
+    wset = set()
+    wlist = []
+    for x in (words or ()):
+        if isinstance(x, int):
+            w = x & M32
+        else:
+            s = str(x or '').strip().lower()
+            if s.startswith('0x'):
+                s = s[2:]
+            if not HEX8.fullmatch(s):
+                continue
+            w = int(s, 16) & M32
+        if w and w not in wset:
+            wset.add(w)
+            wlist.append(w)
+
+    mh_hex = _resolve_xml_model(raw_model, wlist)
+    if mh_hex:
+        mh = int(mh_hex, 16)
+        info = g.MODELS.get(mh) or {}
+        return {'model': mh_hex, 'label': info.get('label') or info.get('name') or mh_hex, 'class': info.get('class') or '', 'method': 'exact'}
+
+    # Fallback: match Part hashes against every vehicle's stock/donor record
+    if wset:
+        best_mh, best_hits, sec_hits = None, 0, 0
+        for mh, mws in _stock_word_sets().items():
+            if mh not in g.MODELS:
+                continue
+            hits = len(wset & mws)
+            if hits > best_hits:
+                sec_hits = best_hits
+                best_hits = hits
+                best_mh = mh
+            elif hits > sec_hits:
+                sec_hits = hits
+        if best_mh is not None and best_hits >= 4 and (best_hits >= sec_hits + 2 or best_hits >= 15):
+            info = g.MODELS.get(best_mh) or {}
+            return {'model': _h(best_mh), 'label': info.get('label') or info.get('name') or _h(best_mh), 'class': info.get('class') or '', 'matched': best_hits, 'total': len(wset), 'method': 'parts'}
+    return None
+
+
 def _parse_xml_hex32(val, what='hash'):
     hv = (val or '').strip()
     if not hv:

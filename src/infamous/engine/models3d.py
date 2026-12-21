@@ -2,7 +2,7 @@
 """3D models (Vice Custom feature module; GET /api/models3d). READ ONLY as far as saves go: nothing here reads or writes
 a save, and nothing here fetches anything.
 
-ONE SOURCE: Vice Custom's 3D models, exported from the game's files (the web3d export, manifest format
+ONE SOURCE: Save Garage's 3D models, exported from the game's files (the web3d export, manifest format
 "save-garage-web3d/1": characters, garments, whole story looks, vehicles), hosted as static files with a manifest.json at
 https://savegarage.dev/assets3d/ (DEFAULT_ASSETS). The Wardrobe's 3D outfit editor, View in 3D and the Garage's 3D
 editor all read them. The page reads those files itself (CORS *), so the page's Content-Security-Policy (page_csp) lets
@@ -407,26 +407,32 @@ def _curl_get(url, proxy=''):
     return p.stdout
 
 
-def six_file(cfg, f, proxy='', get=None):
+def six_file(cfg, f, proxy='', get=None, cache_root=None):
     """Fetch one allowlisted GTA VI Explorer .glb on demand, validate with check_glb, and return bytes.
-    Rim, tuning-part, and garage meshes use EXT_meshopt_compression (decoded by the bundled plain-JS
-    MeshoptDecoder); base vehicle/garment GLBs under glb/ require uncompressed glTF (meshopt=False)."""
+    When cache_root is set, validated files are stored on disk so repeat views open immediately and work offline."""
     if not settings(cfg)['six']:
         raise Refused('models3d_off')
     url = six_url(f)
-    if not _INFLIGHT.acquire(timeout=60):
-        raise Refused('models3d_offline', 'busy')
-    try:
-        data = (get or _curl_get)(url, proxy)
-    finally:
-        _INFLIGHT.release()
-    if len(data) > MAX_BYTES:
-        raise Refused('models3d_too_large')
-    try:
-        check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/', 'customizer/', 'closet_game/', 'shopbd/', 'peds/', 'street_peds/')))
-    except Bad as e:
-        raise Refused('models3d_bad', str(e)) from None
-    return data
+
+    def produce():
+        if not _INFLIGHT.acquire(timeout=60):
+            raise Refused('models3d_offline', 'busy')
+        try:
+            data = (get or _curl_get)(url, proxy)
+        finally:
+            _INFLIGHT.release()
+        if len(data) > MAX_BYTES:
+            raise Refused('models3d_too_large')
+        try:
+            check_glb(data, meshopt=f.startswith(('rims/', 'tuning/', 'garages/', 'customizer/', 'closet_game/', 'shopbd/', 'peds/', 'street_peds/')))
+        except Bad as e:
+            raise Refused('models3d_bad', str(e)) from None
+        return data
+
+    if cache_root is not None:
+        import assetcache
+        return assetcache.cached_bytes(cache_root / 'six', f, produce, refresh_json=False)
+    return produce()
 
 
 def six_meta_url(f):
@@ -436,34 +442,49 @@ def six_meta_url(f):
     return SIX_BASE + f
 
 
-def six_meta(cfg, f, proxy='', get=None):
-    """Fetch one allowlisted GTA VI Explorer JSON metadata file on demand, validate JSON, and return bytes."""
+def six_meta(cfg, f, proxy='', get=None, cache_root=None):
+    """Fetch one allowlisted GTA VI Explorer JSON metadata file on demand, validate JSON, and return bytes.
+    When cache_root is set, validated metadata is cached on disk and refreshed weekly."""
     if not settings(cfg)['six']:
         raise Refused('models3d_off')
     url = six_meta_url(f)
-    if not _INFLIGHT.acquire(timeout=60):
-        raise Refused('models3d_offline', 'busy')
-    try:
-        data = (get or _curl_get)(url, proxy)
-    finally:
-        _INFLIGHT.release()
-    if len(data) > MAX_META_BYTES:
-        raise Refused('models3d_too_large')
-    try:
-        parsed = json.loads(data.decode('utf-8'))
-    except (UnicodeDecodeError, ValueError):
-        raise Refused('models3d_bad', 'invalid json') from None
-    if not isinstance(parsed, dict):
-        raise Refused('models3d_bad', 'expected json object')
-    return data
+
+    def produce():
+        if not _INFLIGHT.acquire(timeout=60):
+            raise Refused('models3d_offline', 'busy')
+        try:
+            data = (get or _curl_get)(url, proxy)
+        finally:
+            _INFLIGHT.release()
+        if len(data) > MAX_META_BYTES:
+            raise Refused('models3d_too_large')
+        try:
+            parsed = json.loads(data.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            raise Refused('models3d_bad', 'invalid json') from None
+        if not isinstance(parsed, dict):
+            raise Refused('models3d_bad', 'expected json object')
+        return data
+
+    if cache_root is not None:
+        import assetcache
+        return assetcache.cached_bytes(cache_root / 'six', f, produce, refresh_json=True)
+    return produce()
 
 
-def index(cfg):
+LOCAL_BASE = re.compile(r'^http://[A-Za-z0-9.-]{1,253}(?::[0-9]{2,5})?/assets3d-local/$')
+
+
+def index(cfg, local_base=None):
     """GET /api/models3d: Vice Custom static 3D assets base + allowlisted GTA VI Explorer (six.mics.dev) models."""
     s = settings(cfg)
+    assets = {'base': s['assetsBase'], 'default': DEFAULT_ASSETS}
+    if local_base and s['assetsBase'].startswith('https://') and LOCAL_BASE.match(local_base):
+        assets['base'] = local_base
+        assets['cache'] = True
     return {
         'feature': FEATURE,
-        'assets': {'base': s['assetsBase'], 'default': DEFAULT_ASSETS},
+        'assets': assets,
         'six': {
             'on': s['six'],
             'origin': SIX_ORIGIN,
@@ -530,10 +551,7 @@ def page_csp(html, cfg):
     import hashlib
     hashes = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(m.group(1)).digest()).decode()
               for m in IMPORTMAP.finditer(html)]
-    connect, img = ["'self'", 'blob:'], ["'self'", 'data:', 'blob:']
-    # Extra catalog artwork is opt-in, independent of support for real models.
-    if isinstance(cfg,dict) and cfg.get('infamousExtraArt') is True:
-        img.extend(['https://six.mics.dev','https://vicecustom.net'])
+    connect, img = ["'self'", 'blob:'], ["'self'", 'data:', 'blob:', 'https://vicecustom.net', 'https://six.mics.dev']
     o = origin_of(settings(cfg)['assetsBase'])
     if o:
         connect.append(o)

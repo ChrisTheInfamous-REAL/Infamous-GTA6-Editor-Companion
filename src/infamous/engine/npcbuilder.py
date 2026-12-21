@@ -1,7 +1,7 @@
 # InfamousGTA6 Editor — Local Infamous's Custom NPC Builder bridge & Demonic theme proxy
 """Connects Studio to the user's local Custom NPC Builder folder (kept strictly local on the user's PC).
 
-- Unlocked only via the Settings passcode ("InfamousNPC") stored in config.json under "infamousFeatures".
+- Unlocked via Discord allowlist or an optional local INFAMOUS_NPC_PASSCODE environment variable.
 - Auto-detects the local Custom NPC Builder folder inside the application's install directory (or a custom path).
 - Launches Custom-Build/server.py on 127.0.0.1:8793 with hidden console window (no batch window).
 - Proxies /npcbuilder/* through Studio's localhost server, re-branding XENO -> Infamous's Custom NPC Builder,
@@ -22,7 +22,7 @@ import urllib.request
 from pathlib import Path
 
 SETTING = 'infamousFeatures'
-PASSCODE = 'InfamousNPC'
+PASSCODE = os.environ.get('INFAMOUS_NPC_PASSCODE', '').strip()
 PORT = int(os.environ.get('INFAMOUS_NPC_PORT') or 8793)
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
@@ -855,7 +855,8 @@ def merge_settings(cur, patch):
     out = dict(cur)
     if 'passcode' in patch:
         code = str(patch.get('passcode') or '').strip()
-        if code != PASSCODE:
+        expected = os.environ.get('INFAMOUS_NPC_PASSCODE', '').strip()
+        if not expected or code != expected:
             raise ValueError('Invalid passcode.')
         out['npcBuilderUnlocked'] = True
     if patch.get('lock') is True:

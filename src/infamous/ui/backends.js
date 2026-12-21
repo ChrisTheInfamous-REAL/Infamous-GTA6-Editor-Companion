@@ -72,42 +72,51 @@
 
   function renderTierSwitcher(g, busy) {
     if (!g || g.devKey) return '';
-    const isPriority = g.signedIn && g.authKind === 'apikey';
-    const isFree = g.signedIn && g.authKind !== 'apikey';
+    const isApiKey = g.signedIn && g.authKind === 'apikey';
+    const isOauthPriority = g.signedIn && !isApiKey && !!g.isPriority;
+    const isPriority = isApiKey || isOauthPriority;
+    const isFree = g.signedIn && !isPriority;
     const hasFree = !!g.hasFree || isFree;
     const hasPriority = !!g.hasPriority || isPriority;
     const dis = busy || S.keySaving || S.modeSwitching;
     const freeLabel = g.freeUsername || (isFree ? g.username : '') || 'Free OAuth account';
-    const prioHint = g.priorityKeyHint || (isPriority ? g.keyHint : '') || 'saved';
+    const prioHint = isOauthPriority ? (g.username || 'Priority account') : (g.priorityKeyHint || (isApiKey ? g.keyHint : '') || 'saved');
     return `<div class="vc-be-tiers" aria-label="GarlicSaves account mode">
       <div class="vc-be-tier${isFree ? ' is-active' : ''}">
         <div class="vc-be-tier-top">
           <strong>GarlicSaves Free <span class="vc-be-tier-tag">Default</span></strong>
           ${isFree ? '<span class="vc-be-badge is-ok">Active</span>' : hasFree ? '<span class="vc-be-badge is-saved">Saved</span>' : ''}
         </div>
-        <p class="vc-be-sub">${hasFree
+        <p class="vc-be-sub">${isOauthPriority
+          ? `Signed in as <strong class="vc-priv-id" data-no-i18n>${esc(g.username || 'your account')}</strong> — Priority Queue was detected automatically on this account.`
+          : hasFree
           ? `Signed in as <strong class="vc-priv-id" data-no-i18n>${esc(freeLabel)}</strong>. Uses GarlicSaves’ free queue automatically whenever it is open.`
-          : 'Sign in with your free GarlicSaves account (default). Works automatically whenever GarlicSaves’ free queue is open.'}</p>
+          : 'Sign in with your GarlicSaves account. Priority Queue vs. Free is detected automatically.'}</p>
         <div class="vc-be-tier-act">
           ${isFree ? '<span class="vc-be-tier-now">Currently selected</span>'
+            : isOauthPriority ? '<span class="vc-be-tier-hint">Upgraded via Priority Queue</span>'
             : hasFree ? `<button type="button" class="btn small primary" data-act="be-garlic-mode" data-mode="oauth"${dis ? ' disabled' : ''}>${S.modeSwitching ? 'Switching…' : 'Use Free Account'}</button>`
-            : `<button type="button" class="btn small primary" data-act="signin"${dis ? ' disabled' : ''}>Sign in with Free Account</button>`}
+            : `<button type="button" class="btn small primary" data-act="signin"${dis ? ' disabled' : ''}>Sign in with GarlicSaves</button>`}
         </div>
       </div>
       <div class="vc-be-tier${isPriority ? ' is-active' : ''}">
         <div class="vc-be-tier-top">
-          <strong>GarlicSaves Priority <span class="vc-be-tier-tag is-opt">Optional · $5/mo</span></strong>
+          <strong>GarlicSaves Priority <span class="vc-be-tier-tag is-opt">${isOauthPriority ? 'Auto-Detected' : 'Optional · $5/mo'}</span></strong>
           ${isPriority ? '<span class="vc-be-badge is-ok">Active</span>' : hasPriority ? '<span class="vc-be-badge is-saved">Saved</span>' : ''}
         </div>
-        <p class="vc-be-sub">${hasPriority
+        <p class="vc-be-sub">${isOauthPriority
+          ? `Active Priority Queue membership detected on <strong class="vc-priv-id" data-no-i18n>${esc(prioHint)}</strong>${g.linkedFromDesktop ? ' (linked from main app Settings)' : ''}.`
+          : hasPriority
           ? `Priority Donor API key <code data-no-i18n>${esc(prioHint)}</code> saved. Bypasses the free queue when selected (your free sign-in stays saved).`
-          : 'Optional — only if you want to skip the free queue or use GarlicSaves while the free queue is closed.'}</p>
+          : 'Auto-activates when you sign in with a Priority Queue account, or paste a <code>gsp_…</code> key below.'}</p>
         <div class="vc-be-tier-act">
-          ${isPriority
+          ${isOauthPriority
+            ? '<span class="vc-be-tier-now">Priority Queue active</span>'
+            : isApiKey
             ? `<span class="vc-be-tier-now">Currently selected</span><button type="button" class="btn small quiet" data-act="be-remove-garlic-key"${dis ? ' disabled' : ''}>Remove Priority Key</button>`
             : hasPriority
             ? `<button type="button" class="btn small" data-act="be-garlic-mode" data-mode="apikey"${dis ? ' disabled' : ''}>${S.modeSwitching ? 'Switching…' : 'Use Priority Key'}</button><button type="button" class="btn small quiet" data-act="be-remove-garlic-key"${dis ? ' disabled' : ''}>Remove</button>`
-            : '<span class="vc-be-tier-hint">Paste a <code>gsp_…</code> key below if you have one</span>'}
+            : '<span class="vc-be-tier-hint">Auto-detected on sign-in, or paste a <code>gsp_…</code> key below</span>'}
         </div>
       </div>
     </div>`;

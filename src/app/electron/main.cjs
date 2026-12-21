@@ -941,9 +941,19 @@ app.whenReady().then(() => {
         sandbox: true,
       },
     });
-    require('./desktop.cjs')(window);
-    window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-    window.webContents.on('will-navigate',ev=>ev.preventDefault());
+    require('./desktop.cjs')(window, loadSettings);
+    window.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\/([a-z0-9-]+\.)*(buymeacoffee\.com|github\.com|garlicsaves\.com|savegarage\.dev|six\.mics\.dev|vicecustom\.net|discord\.gg|paypal\.com|ko-fi\.com|stripe\.com)(\/|$)/i.test(url)) {
+        void shell.openExternal(url);
+      }
+      return { action: 'deny' };
+    });
+    window.webContents.on('will-navigate', (ev, url) => {
+      ev.preventDefault();
+      if (/^https:\/\/([a-z0-9-]+\.)*(buymeacoffee\.com|github\.com|garlicsaves\.com|savegarage\.dev|six\.mics\.dev|vicecustom\.net|discord\.gg|paypal\.com|ko-fi\.com|stripe\.com)(\/|$)/i.test(url)) {
+        void shell.openExternal(url);
+      }
+    });
     window.webContents.session.setPermissionRequestHandler((contents,perm,cb)=>cb(false));
     startup = createStartup(window, {
       ipcMain, pageUrl: pathToFileURL(path.join(__dirname, 'index.html')).href,
@@ -1291,22 +1301,16 @@ ipcMain.handle('windows:ps5-network-fixer', async (event, ps5Ip = '') => {
   const appExe = cleanLine(process.execPath || '');
   const pyExe = cleanLine(pythonBin() || '');
 
-  // Bake args directly into a temp .bat copy so Start-Process -Verb RunAs needs ZERO arguments or cmd quoting.
-  const rawBat = fs.readFileSync(batPath, 'utf8');
-  const injectedBat = rawBat
-    .replace('set "INF_PS5_IP=%~1"', `set "INF_PS5_IP=${cleanIp}"`)
-    .replace('set "INF_APP_EXE=%~2"', `set "INF_APP_EXE=${appExe}"`)
-    .replace('set "INF_PY_EXE=%~3"', `set "INF_PY_EXE=${pyExe}"`);
-  const runBat = path.join(app.getPath('temp'), 'Infamous-PS5-Network-Fixer-Run.bat');
-  fs.writeFileSync(runBat, injectedBat, 'utf8');
-
-  const psPath = runBat.replace(/'/g, "''");
+  // Run the read-only bundled .bat directly from the install folder (never write an elevated script into %TEMP%).
+  const psQuote = v => `'${String(v || '').replace(/'/g, "''")}'`;
+  const psPath = psQuote(batPath);
+  const psArgs = [cleanIp, appExe, pyExe].map(v => psQuote(`"${v}"`)).join(', ');
   await new Promise((resolve, reject) => {
     const child = spawn('powershell.exe', [
       '-NoProfile',
       '-ExecutionPolicy', 'Bypass',
       '-WindowStyle', 'Hidden',
-      '-Command', `Start-Process -FilePath '${psPath}' -Verb RunAs`,
+      '-Command', `Start-Process -FilePath ${psPath} -ArgumentList @(${psArgs}) -Verb RunAs`,
     ], {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,

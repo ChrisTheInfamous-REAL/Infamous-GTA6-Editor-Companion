@@ -1,5 +1,5 @@
 // InfamousGTA6 Editor. GPL-3.0. Separate per-user library, no access to other apps' settings.
-const { app, BrowserWindow, ipcMain, dialog, shell }=require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage }=require('electron');
 const { randomBytes }=require('node:crypto');
 const { spawn }=require('node:child_process');
 const { pathToFileURL }=require('node:url');
@@ -28,7 +28,7 @@ function vault(req) {
     child.stdin.end(JSON.stringify(req));
   });
 }
-module.exports=function setup(win){
+module.exports=function setup(win, getSettings){
   let studio=null, launching=false, importing=false;
   const fileUrl=pathToFileURL(path.join(__dirname,'index.html')).href;
   function handler(key,fn){ipcMain.handle('inf:'+key,(ev,...args)=>{
@@ -109,6 +109,42 @@ module.exports=function setup(win){
     if(/^https?:\/\//i.test(u))await shell.openExternal(u);
     return true;
   });
+  const secretPath=path.join(app.getPath('userData'),'infamous-secrets.json');
+  const ALLOWED_SECRETS=new Set(['discordToken','ownerGistToken']);
+  async function readSecrets(){
+    try{return JSON.parse(await fs.readFile(secretPath,'utf8'))||{}}catch{return {}}
+  }
+  async function writeSecrets(obj){
+    await fs.writeFile(secretPath,JSON.stringify(obj),{encoding:'utf8',mode:0o600});
+  }
+  handler('secretGet',async key=>{
+    if(!ALLOWED_SECRETS.has(key))return '';
+    const map=await readSecrets();
+    const entry=map[key];
+    if(!entry||typeof entry!=='object'||!entry.data)return '';
+    try{
+      if(entry.enc&&safeStorage.isEncryptionAvailable()){
+        return safeStorage.decryptString(Buffer.from(entry.data,'base64'));
+      }
+      return '';
+    }catch{return ''}
+  });
+  handler('secretSet',async(key,val)=>{
+    if(!ALLOWED_SECRETS.has(key))return false;
+    const text=String(val||'').trim();
+    const map=await readSecrets();
+    if(!text){delete map[key];await writeSecrets(map);return true}
+    if(!safeStorage.isEncryptionAvailable())throw Error('OS credential encryption is unavailable on this machine.');
+    map[key]={enc:true,data:safeStorage.encryptString(text).toString('base64')};
+    await writeSecrets(map);
+    return true;
+  });
+  handler('secretDelete',async key=>{
+    if(!ALLOWED_SECRETS.has(key))return false;
+    const map=await readSecrets();
+    if(key in map){delete map[key];await writeSecrets(map)}
+    return true;
+  });
   handler('discordSignIn',async opts=>discordAuth.signIn(opts||{}));
   handler('discordCheck',async opts=>discordAuth.checkAccess(opts||{}));
   handler('gistAdminLoad',async opts=>discordAuth.gistAdminLoad(opts||{}));
@@ -184,7 +220,14 @@ module.exports=function setup(win){
       }
       const token=randomBytes(32).toString('hex');
       const allowArt=art!==false;
-      child=py('infamous/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:allowArt?'1':'0',INFAMOUS_INSTALL_DIR:installDir});
+      const gs=typeof getSettings==='function'?(getSettings()||{}):{};
+      const garlicEnv={};
+      if(gs.workerKey)garlicEnv.INFAMOUS_GARLIC_KEY=String(gs.workerKey).trim();
+      if(gs.installationId)garlicEnv.INFAMOUS_GARLIC_INSTALL=String(gs.installationId).trim();
+      if(gs.authorizedUser)garlicEnv.INFAMOUS_GARLIC_USER=String(gs.authorizedUser).trim();
+      if(gs.serverUrl)garlicEnv.INFAMOUS_GARLIC_URL=String(gs.serverUrl).trim();
+      if(gs.proxyUrl)garlicEnv.INFAMOUS_GARLIC_PROXY=String(gs.proxyUrl).trim();
+      child=py('infamous/studio.py',file?[file]:[],{SAVEGARAGE_TOKEN:token,INFAMOUS_EXTRA_ART:allowArt?'1':'0',INFAMOUS_INSTALL_DIR:installDir,...garlicEnv});
       const port=await new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>{child.kill();reject(Error('The GTA VI engine took too long to start.'))},45000);
         let buffer='';
@@ -206,10 +249,15 @@ module.exports=function setup(win){
       ses.setPermissionRequestHandler((wc,perm,cb)=>cb(false));
       await ses.cookies.set({url:origin,name:'sg_session_'+port,value:token,httpOnly:true,sameSite:'strict'});
       page.setWindowOpenHandler(({url})=>{
-        if(/^https:\/\/(github\.com|garlicsaves\.com|savegarage\.dev|six\.mics\.dev|vicecustom\.net)(\/|$)/i.test(url))void shell.openExternal(url);
+        if(/^https:\/\/([a-z0-9-]+\.)*(buymeacoffee\.com|github\.com|garlicsaves\.com|savegarage\.dev|six\.mics\.dev|vicecustom\.net|discord\.gg|paypal\.com|ko-fi\.com|stripe\.com)(\/|$)/i.test(url))void shell.openExternal(url);
         return {action:'deny'};
       });
-      page.on('will-navigate',(ev,url)=>{if(new URL(url).origin!==origin)ev.preventDefault()});
+      page.on('will-navigate',(ev,url)=>{
+        if(new URL(url).origin!==origin){
+          ev.preventDefault();
+          if(/^https:\/\/([a-z0-9-]+\.)*(buymeacoffee\.com|github\.com|garlicsaves\.com|savegarage\.dev|six\.mics\.dev|vicecustom\.net|discord\.gg|paypal\.com|ko-fi\.com|stripe\.com)(\/|$)/i.test(url))void shell.openExternal(url);
+        }
+      });
       ses.on('will-download',(_,item)=>{
         let fn=path.basename(item.getFilename()||'SARC0000');
         if(/^SARC\d{4}\.txt$/i.test(fn))fn=fn.slice(0,-4);
