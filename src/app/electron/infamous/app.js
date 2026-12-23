@@ -21,7 +21,7 @@ const label=k=>actions.find(x=>x[0]===k)?.[1]||'Overview';
 let active='home',rows=[],detail=null,selected=0,paused=localStorage.getItem('infMotion')==='off'||(!localStorage.getItem('infMotion')&&matchMedia('(prefers-reduced-motion: reduce)').matches),busy=false;
 side.innerHTML=`<button type="button" class="if-logo" data-do="home"><img alt="" src="infamous/skull.png"><span>Infamous<small>GTA6 EDITOR</small></span></button>
 <nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}"${k==='npcBuilder'?' hidden':''}>${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
-doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.11</span></button>`);
+doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span>v1.0.13</span></button>`);
 bar.innerHTML=`<div class="if-crumb"><span id="if-title">Overview</span><span id="if-busy" role="status" hidden>Working…</span></div>
 <button data-do="search" class="if-search" type="button">${ic('search')}Search tools and saves<kbd>Ctrl K</kbd></button>
 <div class="if-navright"><span id="if-live"><i></i>Local mode</span>${ib('motion','Pause motion','pause')}${btn('auth','Connect GarlicSaves','fingerprint','if-login')}</div>`;
@@ -275,7 +275,7 @@ function run(k){
   const d=detail,n=selected;
   if(k==='close')return dialog.close();
   if(k==='search')return search();
-  if(k==='about')return modal('InfamousGTA6 Editor',`<p>1.0.11 · Windows x64</p><p>InfamousGTA6 Editor desktop workspace and save studio. Not affiliated with or endorsed by Sony Interactive Entertainment or Rockstar Games.</p>`);
+  if(k==='about')return modal('InfamousGTA6 Editor',`<p>1.0.13 · Windows x64</p><p>InfamousGTA6 Editor desktop workspace and save studio. Not affiliated with or endorsed by Sony Interactive Entertainment or Rockstar Games.</p>`);
   if(k==='bytes')return bytesPanel(d,n,0);
   if(k==='credits')return api.credits();
   if(k==='notices')return api.notices();
@@ -402,6 +402,7 @@ function renderNpcFeatures(st){
   const open=Boolean(st&&st.npcBuilderUnlocked);
   const navBtn=side.querySelector('[data-go="npcBuilder"]');
   if(navBtn)navBtn.hidden=!open;
+  if(st&&st.included===false){const card=$('discordSignInBtn')?.closest('.card');if(card)card.hidden=true;const admin=$('ownerAdminCard');if(admin)admin.style.display='none';}
   if(!unlocked)return;
   unlocked.hidden=!open;
   if(open){
@@ -631,6 +632,13 @@ setSettingsTab(localStorage.getItem('infSettingsTab')||'general');
 api.revision(d=>{view(d);say('GTA VI revision saved to your vault.')});
 motion();
 const startPage=new URLSearchParams(window.location.search).get('page');
+{
+  const KEY='infamous-ps5-tested';
+  const AREAS=['Money','Weapons and ammo','Weapon part swaps','Cars and garages','Wardrobe and outfits','Lucia and Jason','Teleport','100% and trophies','Fix a problem','Send to PS5'];
+  let done=[];try{done=JSON.parse(localStorage.getItem(KEY))||[]}catch{}
+  $('helpPage')?.insertAdjacentHTML('beforeend',`<div class="card inf-xfer-card" id="ps5TestedCard" style="margin-top:16px"><div class="inf-dock-title">YOUR PS5 TEST LOG</div><h3>Tested on my PS5</h3><p class="card-hint">Tick a feature once you have checked it in game.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">${AREAS.map(a=>`<label><input type="checkbox" value="${a}"${done.includes(a)?' checked':''}> ${a}</label>`).join('')}</div></div>`);
+  $('ps5TestedCard')?.addEventListener('change',()=>localStorage.setItem(KEY,JSON.stringify([...$('ps5TestedCard').querySelectorAll('input:checked')].map(i=>i.value))));
+}
 if(['console','download','upload','library','settings','help','history'].includes(startPage))go(startPage);
 else if(['home','vi','v','vault','cryptoTools'].includes(startPage))open(startPage);
 else open('home');

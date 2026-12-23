@@ -18,7 +18,7 @@ def read_config(cfg):
 
 def public_state(cfg):
     return {
-        'npcBuilderUnlocked': False, 'npcBuilderPath': '',
+        'included': False, 'npcBuilderUnlocked': False, 'npcBuilderPath': '',
         'found': False, 'ready': False, 'running': False,
         'detectedRoot': '', 'hasGameExtract': False,
     }

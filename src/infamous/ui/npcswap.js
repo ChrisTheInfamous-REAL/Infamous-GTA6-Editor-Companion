@@ -844,7 +844,7 @@
             ? `<span class="vc-npc-tag is-clothes">${p.pieces ? '+ Chain' : '+ Clothes'}</span>`
             : '';
           const poolTag = p.kind === 'people' && p.outfits > 1
-            ? `<span class="vc-npc-tag is-pool" title="GTA VI spawns ${p.outfits} people under this ambient ped pool; Vice Custom includes 1 extracted face here. Mix with any face, skin tone, hair &amp; Mud Club clothes above.">1 of ${p.outfits} variants</span>`
+            ? `<span class="vc-npc-tag is-pool" title="GTA VI spawns ${p.outfits} people under this ambient ped pool; InfamousGTA6 Editor includes 1 extracted face here. Mix with any face, skin tone, hair &amp; Mud Club clothes above.">1 of ${p.outfits} variants</span>`
             : '';
           return `<div class="vc-npc-card${isStaged ? ' is-staged' : isNow ? ' is-cur' : ''}">
             <div class="vc-npc-card-top">

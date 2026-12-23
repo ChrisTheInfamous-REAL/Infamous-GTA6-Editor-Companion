@@ -81,7 +81,9 @@ body #mast{
 #mast:after{background:linear-gradient(90deg,transparent,rgba(255,84,26,.65),transparent)!important;height:1px;inset:auto 0 0}
 #mast .mast-art,#mast .brand-sub,#mast .sun,#update-pill,
 body.if-local #mast #route,body.if-local #mast .status,
-#support-pill,.vc-foot-grid,.vc-foot-bottom,.inf-legal,.vc-foot-act[data-view="credits"]{display:none!important}
+#support-pill,[data-act="showcase-open"]{display:none!important}
+/* Licence notices (see NOTICE): these must stay visible. */
+.vc-foot-grid,.vc-foot-bottom{font-size:.76rem;opacity:.82;border-top:1px solid rgba(200,62,22,.28)}
 #mast .mast-row{
   max-width:1660px;margin:0 auto!important;
   padding:10px clamp(18px,2.4vw,36px)!important;

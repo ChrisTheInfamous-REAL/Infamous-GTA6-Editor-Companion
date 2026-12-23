@@ -1251,7 +1251,7 @@
         : `<a class="link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Release notes</a>`,
       updIsNew(u) ? `<button class="link" type="button" data-act="update-open">What’s new</button>` : '',
       `<button class="link" type="button" data-act="update-check" ${['checking', 'downloading'].includes(u.status) || restarting ? 'disabled' : ''}>Check for updates</button>`,
-      `<label class="toggle"><input type="checkbox" role="switch" data-act="update-auto" ${auto ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Update automatically</label>`].join('');
+      `<label class="toggle"><input type="checkbox" role="switch" data-act="update-auto" ${auto ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${u.action === 'download' || u.status === 'current' ? 'Check automatically' : 'Update automatically'}</label>`].join('');
     const sEl = $('#update-status'), aEl = $('#update-actions');
     if (sEl.dataset.html !== status) { sEl.innerHTML = status; sEl.dataset.html = status; }
     if (aEl.dataset.html !== actions) { aEl.innerHTML = actions; aEl.dataset.html = actions; }
@@ -2732,7 +2732,7 @@
         ${bePanel}
         ${jobBox('signin')}
         <details class="other-save adv st3-fold" data-keep="signinKey" ${S.keep.signinKey ? 'open' : ''}><summary>${ic('chevron-down')}Where your credentials are kept</summary>
-          <div class="adv-body"><p class="note">Your GarlicSaves free token, optional Priority Donor API key, and optional Secondary Provider key stay privately in InfamousGTA6 Editor’s local data folder (<code>config.json</code>, mode 0600) and are sent only to the backend you configured. Nothing is routed through vicecustom.net.</p></div></details>
+          <div class="adv-body"><p class="note">Your GarlicSaves free token, optional Priority Donor API key, and optional Secondary Provider key stay privately in InfamousGTA6 Editor’s local data folder (<code>config.json</code>, mode 0600) and are sent only to the backend you configured.</p></div></details>
       </div>`;
   }
 
@@ -3646,7 +3646,7 @@
                          share: `<span class="risk caution">${sign('caution')}Experimental: two shared cars loaded on a PS5</span>`,   // vehicleshare.py (docs/vehicle-share.md, PS5 test)
                          fogLeave: `<span class="risk caution">${sign('caution')}Trophy tested on a PS5, the fog fix not yet</span>`,   // fog.py leave one region (1.50.0)
                          reported: `<span class="risk caution">${sign('caution')}Experimental: reported working on PS5 by players</span>`,
-                         nexus: `<span class="risk caution">${sign('caution')}Experimental: the save loads on a PS5 (tested by NexusRisen)</span>`,   // sidemissions.py
+                         nexus: `<span class="risk caution">${sign('caution')}Experimental: the save loads on a PS5 (tested on a PS5)</span>`,   // sidemissions.py
                          tpOnce: `<span class="risk caution">${sign('caution')}Experimental, doesn’t fully work yet</span>`,   // Teleport (teleport.py PS5 TEST, ROAD DECKS)
                          platform: `<span class="risk caution">${sign('caution')}Experimental, not tested yet</span>`,   // saves from other platforms
                          stacks: `<span class="risk caution">${sign('caution')}May not be spendable</span>`,
@@ -15334,7 +15334,7 @@
             <div class="ga-gsec-title"><h4 class="nm">Not in a garage</h4><span class="ga-flags"><span class="ga-flag" data-no-i18n>${nf.format(looseCount)}</span></span></div>
             ${lfBar}
           </div>
-          <p class="note ga-loose-note">Vehicles on your phone list, personal cars outside a garage, impounded cars, and edition cars waiting for delivery. Removing one frees its place among the 40 vehicles the phone lists, and leaves your completion as it is. Tested on a PS5 by NexusRisen for phone-list and modded cars; removing the car a character is driving is experimental.</p>
+          <p class="note ga-loose-note">Vehicles on your phone list, personal cars outside a garage, impounded cars, and edition cars waiting for delivery. Removing one frees its place among the 40 vehicles the phone lists, and leaves your completion as it is. Tested on a PS5 for phone-list and modded cars; removing the car a character is driving is experimental.</p>
           ${looseCards ? `<ul class="ga-spot-grid">${looseCards}</ul>` : '<p class="note">No vehicles match this filter.</p>'}</section>`;
       }
     }
@@ -16337,7 +16337,7 @@
     return `<div class="group gp"><div class="section-head"><h3>Police and emergency vehicles</h3>${riskTag('caution')}
         <p>Every police and emergency look InfamousGTA6 Editor can add: a patrol car’s or the game’s own police parts (light bar where it has one, markings, lamps) on the normal car, so it takes fuel and a mod shop can work on it. Each goes in without a tracker. Pick a spot for it under Cars to add, as in Add a car.</p>
         <p>Tested on a PS5: the Police ’19 Buffalo and Police Tempesta, the Enforcer Coquette, the Valiant Tempesta and the ’19 Buffalo slicktop (config 7) are delivered and work, and Remove tracker works on them. The other looks are not tested yet.</p>
-        <p>The Police Lowline was tested on a PS5 by NexusRisen: delivered, takes fuel, and an auto body shop customised it.</p>
+        <p>The Police Lowline was tested on a PS5: delivered, takes fuel, and an auto body shop customised it.</p>
         <p>New in this version, only with Experimental on and not tested on a PS5 yet: the Police Montagne, an unmarked Montagne, more of the game’s Lowline, Granger, Police Riot and Ambulance looks, and the police spec cards. A car on its police spec is an unmarked police car to the game: on a PS5 traffic made way for a Bison 1800 on its police spec (tested by ALT-F4-sudo). It takes no fuel and no mods while on it. A car you own can be switched under Your garages, Change this car.</p></div>
       ${expOn || !nExp ? '' : ga3Problem(esc(`${nf.format(nExp)} of these are added only with Experimental on.`), esc(T('Turn on Experimental at the top of this tab.')), ga3ExpBtn(), 'gp-exp-note')}
       ${!S.ga.replaceFor ? gaBlockNote(s.file, plan, why) : ''}
@@ -19888,7 +19888,7 @@
     const held = {};
     for (const x of locs) if (!x.canClear && x.counted !== false && GC_WHY[x.clearWhy]) held[x.clearWhy] = (held[x.clearWhy] || 0) + 1;
     const head = `<div class="section-head"><h3>Clear gang operations already found</h3>${riskTag('nexus')}
-        <p><span>Clears gang operations you’ve found but not cleared, the way the game records a cleared one: in the operation’s own record, on the map and in the stats, with the gang counters worked out again. Each one counts towards GANG OPERATIONS CLEARED.</span> <span>Only operations the game already has a record of, that you’ve found, and where every item you’ve seen is taken. Valuables there you haven’t found yet aren’t given. A hideout stuck on a luxury watch you already own (issue #116) is included: its watch is marked as picked up, and the watch stays in your wardrobe.</span> <span>That includes a hideout whose watch isn’t known yet, such as Watson Bay Safehouse, once Lucia and Jason both own every watch of its brand the game hands out, so whichever one it gives is already yours.</span> <span>The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count. That watch isn’t added to your wardrobe.</span> <span>Tested on a PS5 by NexusRisen: the save loads and the three places stay in step. Not tested: the map icons, and whether the operation’s weapons, vehicles or the Pest Control trophy still come. Keep a copy of the save.</span></p></div>`;
+        <p><span>Clears gang operations you’ve found but not cleared, the way the game records a cleared one: in the operation’s own record, on the map and in the stats, with the gang counters worked out again. Each one counts towards GANG OPERATIONS CLEARED.</span> <span>Only operations the game already has a record of, that you’ve found, and where every item you’ve seen is taken. Valuables there you haven’t found yet aren’t given. A hideout stuck on a luxury watch you already own (issue #116) is included: its watch is marked as picked up, and the watch stays in your wardrobe.</span> <span>That includes a hideout whose watch isn’t known yet, such as Watson Bay Safehouse, once Lucia and Jason both own every watch of its brand the game hands out, so whichever one it gives is already yours.</span> <span>The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count. That watch isn’t added to your wardrobe.</span> <span>Tested on a PS5: the save loads and the three places stay in step. Not tested: the map icons, and whether the operation’s weapons, vehicles or the Pest Control trophy still come. Keep a copy of the save.</span></p></div>`;
     const foot = gangHeld(s, locs, held);
     if (!exp) return `<div class="group">${head}${cp3Problem(esc('This is an experiment, and experiments are off.'), esc('Turn on Experimental at the top of this tab.')) + compExpBtn()}${foot}</div>`;
     if (!offered.length) return `<div class="group">${head}<p class="note">No gang operation in this save can be cleared this way.</p>${foot}</div>`;
@@ -19912,7 +19912,7 @@
     const exp = compExpOn(s.file), pick = draftOf(s.file).completion.sidemissions, picked = new Set(pick?.tasks || []);
     const offered = (C.tasks || []).filter(x => x.state === 'offered');
     const head = `<div class="section-head"><h3>Record optional tasks as done</h3>${riskTag('nexus')}
-        <p><span>Marks optional tasks this save has on offer as done, the way the game records a finished one: the task’s record, its objective and its map pin. Each one counts towards OPTIONAL TASKS COMPLETED.</span> <span>Only tasks the game recorded in game-written saves are listed, and only those this save offers now. Choice tasks, where taking one option closes the others, and the events under Missed events are never written.</span> <span>Tested on a PS5 by NexusRisen: the save loads and plays. Not tested: whether the game still offers a recorded task, gives its reward, or carries on a side-mission strand. Keep a copy of the save.</span></p></div>
+        <p><span>Marks optional tasks this save has on offer as done, the way the game records a finished one: the task’s record, its objective and its map pin. Each one counts towards OPTIONAL TASKS COMPLETED.</span> <span>Only tasks the game recorded in game-written saves are listed, and only those this save offers now. Choice tasks, where taking one option closes the others, and the events under Missed events are never written.</span> <span>Tested on a PS5: the save loads and plays. Not tested: whether the game still offers a recorded task, gives its reward, or carries on a side-mission strand. Keep a copy of the save.</span></p></div>
       <p class="note">${n('done')} done, ${n('offered')} on offer now, ${n('not_offered')} not offered yet, ${nf.format((C.count?.withdrawn || 0) + (C.count?.refused || 0))} closed in this save.</p>`;
     if (!exp) return `<div class="group">${head}${cp3Problem(esc('This is an experiment, and experiments are off.'), esc('Turn on Experimental at the top of this tab.')) + compExpBtn()}</div>`;
     if (!offered.length) return `<div class="group">${head}<p class="note">This save has no optional task on offer that InfamousGTA6 Editor can record.</p></div>`;
@@ -20379,7 +20379,7 @@
     const chosen = new Set(d.activities2?.lines || []);
     const lines = C.activities2.lines;
     const open = lines.filter(l => !l.done_line && l.counter < l.of && !chosen.has(l.key) && l.key !== 'bret');
-    const help = l => l.key === 'shootingranges' ? 'Wins gold on every course, with the medal and unlock counters a completed save has. Scores aren’t written. With every course picked, it also writes each course’s own medals the way a completed save holds them, for the ranges the game has opened in this save. Tested on a PS5 by NexusRisen, sauronshotdogs and .88888: the game keeps them, and the map shows gold. The range rewards (the exclusive guns like the Pocketblast DSG and the silver and gold finishes) unlock in the game once you start a challenge at each range, even if you fail it. A range you’ve never opened gets no medals: open it once, then Apply again.'
+    const help = l => l.key === 'shootingranges' ? 'Wins gold on every course, with the medal and unlock counters a completed save has. Scores aren’t written. With every course picked, it also writes each course’s own medals the way a completed save holds them, for the ranges the game has opened in this save. Tested on a PS5: the game keeps them, and the map shows gold. The range rewards (the exclusive guns like the Pocketblast DSG and the silver and gold finishes) unlock in the game once you start a challenge at each range, even if you fail it. A range you’ve never opened gets no medals: open it once, then Apply again.'
       : l.confidence === 'verified' ? 'Marks each one played.'
       : l.key === 'races' ? 'Marks every race won, with the game’s own race results for Hit \'n\' Run VC, Animal Crackers, and the Gellhorn Raceway and Mud Club races whose ids are known. Tested on a PS5: the trophy Earn Cash, Not Kudos came.'
       : l.key === 'drones' ? 'Marks every route flown under its par time and every venue found, with each route’s own result, the way a save with every route flown holds them. Best times aren’t written. Tested on a PS5: the trophy Top Fun came. Tested on a PS5 by sauronshotdogs: with the routes’ own results written, the drone races count as finished and the drone reward came to his residence.'
@@ -22907,7 +22907,7 @@
     return `
       <section class="title-card"><h1>Credits</h1>
         <p><strong>InfamousGTA6 Editor</strong> is a modified version of <strong>Save Garage</strong> maintained at ${outLink('https://github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion', 'github.com/ChrisTheInfamous-REAL/Infamous-GTA6-Editor-Companion')}. It is not the official Save Garage release and is not made, checked, or supported by NotHGM.</p>
-        <p class="note" data-no-i18n>Based on Save Garage by NotHGM (${outLink('https://github.com/NotHGM/save-garage', 'https://github.com/NotHGM/save-garage')}) · ${outLink('https://savegarage.dev/support', 'Support Save Garage')}</p>
+        <p class="note" data-no-i18n>Based on Save Garage by NotHGM (${outLink('https://github.com/NotHGM/save-garage', 'https://github.com/NotHGM/save-garage')})</p>
         <p class="note" data-no-i18n>Save Garage © 2026 NotHGM · Vice Custom © 2026 NexusRisen · InfamousGTA6 Editor © 2026 ChrisTheInfamous</p></section>
       <div class="credits">
         <section aria-labelledby="cr-code"><h2 id="cr-code">Built on</h2>
@@ -23080,7 +23080,7 @@
         para('InfamousGTA6 Editor is 100% free and open source, maintained by ChrisTheInfamous. Voluntary tips support updates after GTA VI patches and new features.',
           'Click Support InfamousGTA6 Editor at the top of the page or below to leave a tip on Buy Me a Coffee (buymeacoffee.com/christheinfamous).')
         + `<div class="row"><button class="btn small" type="button" data-act="support" aria-haspopup="dialog" data-no-i18n>${ic('heart')}Support InfamousGTA6 Editor</button></div>`
-        + `<p class="note" data-no-i18n>InfamousGTA6 Editor is a modified version of Save Garage (not made, checked, or supported by NotHGM). To support the upstream Save Garage project by NotHGM, visit ${outLink('https://savegarage.dev/support', 'savegarage.dev/support')}.</p>`]]]];
+        + `<p class="note" data-no-i18n>InfamousGTA6 Editor is a modified version of Save Garage (not made, checked, or supported by NotHGM).</p>`]]]];
 
   // Usage view (owner tool, not linked anywhere): open #usage in the address bar. Shows how the decryption service is
   // answering and, when a personal worker is set, how often it has stepped in. Reads state only; no controls.
@@ -23553,8 +23553,6 @@
 
   // ---- Support InfamousGTA6 Editor (NOTICE 7(d) compliant).
   // InfamousGTA6 Editor tips go directly to ChrisTheInfamous via Buy Me a Coffee.
-  // Upstream Save Garage support link (savegarage.dev/support) stays intact next to upstream attribution.
-  const UPSTREAM_SUPPORT_URL = 'https://savegarage.dev/support';
   const INF_SUPPORT_URL = 'https://www.buymeacoffee.com/christheinfamous';
   const VC_TIP_TIERS = [
     {amt: 3, tag: 'Coffee'},
@@ -23602,7 +23600,7 @@
           <span class="vc-gw-cta"><span class="vc-gw-cta-text">Open Buy Me a Coffee</span> ${ic('external')}</span>
         </a>
       </div>
-      <p class="vc-tip-legal">InfamousGTA6 Editor is a modified version of Save Garage (not official; not made, checked, or supported by NotHGM). Want to support the original upstream project? <a href="${UPSTREAM_SUPPORT_URL}" ${LINK_OUT}>Support Save Garage</a>.</p>
+      <p class="vc-tip-legal">InfamousGTA6 Editor is a modified version of Save Garage (not official; not made, checked, or supported by NotHGM).</p>
     </div>`;
   const SUPPORT_LEAD = 'InfamousGTA6 Editor is 100% free and open source, maintained by ChrisTheInfamous. Voluntary tips help fund GTA VI patch updates and new features.';
   const supportCard = () => `<section class="panel support-card" aria-labelledby="support-card-h" data-no-i18n>
@@ -25665,6 +25663,7 @@
       let next = cur.filter(x => !(x.who === who && x.gun === gun && x.item === item));
       if (a === 'wm-fit' && !exists) {
         const isNative = b.dataset.native === '1';
+        if (!isNative && (S.arm.wmSlot || 'target') !== 'donor' && !confirm(T('This part belongs to a different weapon. Swapped into this slot it can leave the gun invisible with 1 bullet. Same-family parts, such as the K17 MCD magazine on a K17, work. Stage it anyway?'))) return;
         next.push({who, gun, item, slotMode: S.arm.wmSlot || 'target', experimental: !isNative || !!S.arm.wmCross});
       }
       if (next.length) d.guns.weaponMods = next; else delete d.guns.weaponMods;

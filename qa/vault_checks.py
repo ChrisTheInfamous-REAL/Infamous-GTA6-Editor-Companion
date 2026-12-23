@@ -111,6 +111,14 @@ class ExperimentalLabRegressionTests(unittest.TestCase):
         cls.sarc0008_path=_find_save_fixture('SARC0008')
         cls.sarc0008_bytes=cls.sarc0008_path.read_bytes() if cls.sarc0008_path else None
 
+    def _unfilled_pantry_save(self):
+        """A main-slot save with room left in the pantry, so the max-stock edit has work to do."""
+        for p in sorted((ROOT_DIR.parent/'attached_assets').glob('SARC0000*')):
+            data=p.read_bytes()
+            row=consumables.read(data)['pantry']['lucia']
+            if row.get('available') and not row.get('allFull',True):return data
+        self.skipTest('Every SARC0000 fixture already has a full pantry')
+
     def _assert_valid_save(self,data,check_sections=()):
         s=fl.Save(data)
         self.assertGreater(len(s.ents),0)
@@ -166,6 +174,7 @@ class ExperimentalLabRegressionTests(unittest.TestCase):
         self.assertEqual(str(ctx.exception),'bad_request')
 
     def test_safehouse_pantry_max_stock_round_trip_and_idempotency(self):
+        self.save_bytes=self._unfilled_pantry_save()
         before=consumables.read(self.save_bytes)['pantry']
         self.assertTrue(before['lucia']['available'])
         self.assertFalse(before['lucia']['allFull'])
@@ -243,6 +252,7 @@ class ExperimentalLabRegressionTests(unittest.TestCase):
         self._verify_worldstate_action('unlockArcadeDroneFlags',(0x6df5d2cf,0x7f587594))
 
     def test_combined_experimental_edits_round_trip_and_idempotency(self):
+        self.save_bytes=self._unfilled_pantry_save()
         before_held=guns.held_weapons(self.save_bytes)
         dm_before=guns.read(self.save_bytes)['damageModes']['characters']
         lucia_row=next((r for r in dm_before['lucia'] if r['current']!=0x2fee5748),dm_before['lucia'][0])
