@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'/'infamous'/'engine'))
 import featurelib as fl
-import garage,money,outfits,tabextras
+import garage,money,outfits,savedit,tabextras
 
 FIXTURES=sorted((ROOT.parent/'attached_assets').glob('SARC0000*'))
 
@@ -58,6 +58,15 @@ class CoreEditTests(unittest.TestCase):
             fl.Save(out)
             return
         self.fail('No Mod Shop destination could be applied')
+
+    def test_exploration_pack_buttons_change_the_save(self):
+        for part,choice in (('standoutDiscovery',{'flag':3}),('fishingLog',True),('activitiesComplete',{'fillTimes':False}),
+                            ('stuntsPack',{'groups':'all','challenges':True,'basePar':True,'fillRecords':False})):
+            with self.subTest(part):
+                out,log=savedit.apply(self.save,{'completion':{part:choice}})
+                if not log:continue                       # this save already has it
+                self.assertNotEqual(out,self.save)
+                self.assertEqual(savedit.apply(out,{'completion':{part:choice}})[1],[])
 
     def test_teleport_rejects_off_map_coordinates(self):
         with self.assertRaises(tabextras.TabExtrasError):

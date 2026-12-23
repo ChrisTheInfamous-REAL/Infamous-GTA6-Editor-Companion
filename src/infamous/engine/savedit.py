@@ -13,6 +13,7 @@ Stats section layout (worked out from real saves, see research notes):
   Owner 0 is the game-wide total, 1 is Lucia, 2 is Jason. For most counters total = Lucia + Jason.
   Floats are written with six decimals ("32.670002"), bools as true/false.
 """
+import importlib
 import json, math, re
 from collections import namedtuple
 
@@ -567,7 +568,18 @@ def apply(b, edits):
             if choice:
                 b, clog = _step('completion.' + key, fn, b, choice)
                 log += [dict(x, what='completion', step=x.get('what')) for x in clog]
-        if any(comp.get(k) for k in COMPLETION_PARTS + ('stuntDiscovery',)):
+        # True 100% & Exploration Pack (contrib/). A part that leaves the save as it was adds nothing to the log, so a
+        # save that already has everything still reads as "nothing to save".
+        packed = False
+        for key in EXPLORE_PACK_PARTS:
+            if comp.get(key):
+                mod = importlib.import_module('contrib.' + EXPLORE_PACK_PARTS[key])
+                new, clog = _step('completion.' + key, mod.apply, b, comp[key])
+                if new != b:
+                    b, packed = new, True
+                    log += [dict(x, what='completion', step=x.get('what'),
+                                 label=x.get('label') or EXPLORE_PACK_LABELS[key]) for x in clog]
+        if packed or any(comp.get(k) for k in COMPLETION_PARTS + ('stuntDiscovery',)):
             b, clog = checklist.apply(b, {'overall': 'recompute'})     # the 100% figure, as the game works it out
             log += [dict(x, what='completion', step=x.get('what'), label='100% completion') for x in clog]
     if edits.get('world'):
@@ -953,6 +965,12 @@ STUNT_GROUPS = (
     ('bridges', 'Under the bridge and knife flights', completiondata.BRIDGES_AND_KNIFE_FLIGHTS, (('underthebridge', 202), ('knifeflights', 40)), 242),
 )
 STUNTS_FOR_100 = 300            # the 100% checklist asks for any 300 of the game's 397 stunts
+EXPLORE_PACK_PARTS = {'standoutDiscovery': 'standout_discovery', 'stuntsPack': 'stunt_completion',
+                      'wainkScans': 'waink_scans', 'activitiesComplete': 'activities_complete',
+                      'fishingLog': 'fishing_log', 'exploreUnlock': 'explore_unlock'}
+EXPLORE_PACK_LABELS = {'standoutDiscovery': 'Standout vehicles', 'stuntsPack': 'Stunts and map points',
+                       'wainkScans': 'WAiNK scans', 'activitiesComplete': 'Races, ranges and drones',
+                       'fishingLog': 'Fishing log', 'exploreUnlock': 'Explore everything'}
 COMPLETION_PARTS = ('compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles',
                     'tasks', 'gangs', 'sidemissions')       # tasks and gangs: counter-only experiments (tasks.apply, gangs.apply);
 # gangs also takes {'clear_found': [ids] | 'all', 'experimental': True}: operations already found cleared in all three

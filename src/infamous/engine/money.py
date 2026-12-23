@@ -112,8 +112,11 @@ ITEM_LIMIT, ITEM_RESERVE = 4095, 300
 # entries for Lucia and 4,927 for Jason with every catalogue garment was loaded, played and written by the game twice,
 # keeping every garment (5,198 / 4,929, then 5,198 / 4,931). Past ITEM_LIMIT an inventory is over the usual size, not damaged; the Wardrobe's "Unlock all clothing" still stops
 # at ITEM_LIMIT, and the extra bank stacks keep to ITEM_LIMIT less ITEM_RESERVE.
-ITEM_MAX = 5328
-ITEM_HEADROOM = 300
+# 8,000: an edited save with 8,000 Items entries for Lucia (2,504 of them duplicate garments) went through this
+# project owner's PS5 and came back with 7,996; all the duplicates were kept (23 Dec 2026). One console, one test.
+# Nothing past it is known to load, so there is no headroom above it.
+ITEM_MAX = 8000
+ITEM_HEADROOM = 0
 _EDIT_START = contextvars.ContextVar('sg_item_edit_start', default=None)
 
 

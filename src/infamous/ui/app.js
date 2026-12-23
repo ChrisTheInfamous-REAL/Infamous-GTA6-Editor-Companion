@@ -12,7 +12,7 @@
   const PAGE_VERSION = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || null; } catch { return null; } })();
   const nf = new Intl.NumberFormat('en-US');
   // the most Items entries the game itself is known to have written for one character (pull request #89: a PS5 save
-  // with 4,850 after in-game weapon purchases); itemMax (5,328) is what a contributor's PS5 loaded
+  // with 4,850 after in-game weapon purchases); itemMax (8,000) is what one PS5 test loaded
   const ITEM_SEEN = 4850;
   const nf2 = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2});
   const main = $('#main'), routeEl = $('#route'), statusEl = $('#status'), pendingEl = $('#pending'), toastEl = $('#toast');
@@ -216,7 +216,7 @@
     save_inventory_damaged: 'This character’s inventory already breaks a rule the game keeps, such as an item listed twice, so it is left alone to keep it safe.',
     save_not_repairable: 'This character’s inventory breaks a rule that can’t be repaired safely, so it is left as it is.',
     save_inventory_ok: 'This character’s inventory already keeps the game’s rules, so there is nothing to fix.',
-    save_item_limit: 'There isn’t room in the inventory for all of these. InfamousGTA6 Editor fills a character’s inventory up to 5,328 slots, the most a save has been tested with on a PS5. Pick fewer.',
+    save_item_limit: 'There isn’t room in the inventory for all of these. InfamousGTA6 Editor fills a character’s inventory up to 8,000 slots, the most a save has been tested with on a PS5. Pick fewer.',
     save_not_offered: 'That item can’t be added to this character. Reload the page and try again.',
     save_standout_character: 'This save doesn’t say which character it was made as, so standout weapons can’t be added to it. Try a save the game wrote itself.',
     save_weapons_lost: 'Nothing was written: the edit would have lost or changed a weapon, finish or part the save already has. Please report it.',
@@ -749,7 +749,8 @@
     const btn = (f, primary) => !f ? '' : f.go ? `<button type="button" class="btn small${primary ? ' primary' : ''}" data-act="pb-go" data-go="${esc(JSON.stringify(f.go))}">${esc(f.label)}</button>`
       : f.xbox ? `<button type="button" class="btn small${primary ? ' primary' : ''}" data-xbox-go="${esc(f.xbox)}">${esc(f.label)}</button>`
       : `<button type="button" class="btn small${primary ? ' primary' : ''}" data-act="${esc(f.act)}"${Object.entries(f.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${esc(f.label)}</button>`;
-    const acts = [opts.noFix ? '' : opts.fixHtml || btn(p.fix, true), btn(p.fix2, !p.fix && !opts.fixHtml), p.help && !opts.noHelp ? helpLink(p.help[0], p.help[1], 'More help') : '',
+    const trim = p.code === 'save_item_limit' ? `<button type="button" class="btn small primary" data-act="wd-trim-fit">Trim picks to fit</button>` : '';
+    const acts = [trim, opts.noFix ? '' : opts.fixHtml || btn(p.fix, true), btn(p.fix2, !p.fix && !opts.fixHtml), p.help && !opts.noHelp ? helpLink(p.help[0], p.help[1], 'More help') : '',
       opts.close ? `<button type="button" class="btn small quiet" data-act="pb-close">Close</button>` : ''].filter(Boolean).join('');
     const raw = vcStreamerRedact(opts.raw ?? p.raw);
     return `<section class="pb-card pb-${p.tone === 'warn' ? 'warn' : 'bad'}${opts.compact ? ' pb-compact' : ''}" aria-labelledby="${id}" data-pb="${esc(p.key || p.code)}" tabindex="-1">
@@ -4456,7 +4457,7 @@
     const warnBlocks = [
       finishOnlyWarn,
       c.left?.length ? mg3Problem('guns-left', `<span>${c.left.length === 1 ? '1 weapon has ammo only without a weapon row:' : `${nf.format(c.left.length)} weapons have ammo only without a weapon row:`}</span> <span class="mg3-names" data-no-i18n>${esc(c.left.map(g => g.label).filter(Boolean).join(', '))}</span>`, 'Pick up or buy it in the game, save, and reload here.') : '',
-      c.items > (G.itemLimit ?? 4095) ? mg3Problem('guns-slots', `Inventory uses ${nf.format(c.items)} of ${nf.format(G.itemMax ?? 5328)} max slots.`, 'Remove unwanted weapons or add fewer finishes if you get close to the limit.') : '',
+      c.items > (G.itemLimit ?? 4095) ? mg3Problem('guns-slots', `Inventory uses ${nf.format(c.items)} of ${nf.format(G.itemMax ?? 8000)} max slots.`, 'Remove unwanted weapons or add fewer finishes if you get close to the limit.') : '',
     ].filter(Boolean).join('');
 
     const ownedCard = `<section class="vc-arm-card vc-arm-owned" aria-labelledby="vc-arm-owned-h">
@@ -5182,7 +5183,7 @@
     const open = (M?.characters || []).filter(c => !c.problem).flatMap(c => c.missing.map(x => [c.key, x.id]));
     const left = open.filter(([who, id]) => !(picks[who] || []).includes(id)).length;
     const head = `<div class="group consumables" id="missing-ammo"><div class="section-head">
-        <p>Adds ordinary ammo types a character isn’t carrying yet, at a full load. Each type takes one inventory slot, up to ${nf.format(M?.itemMax ?? 5328)} in all. Grenades, sticky bombs, Molotovs and Flash Grenades come with their weapons under Add guns, so they aren’t listed here.</p>
+        <p>Adds ordinary ammo types a character isn’t carrying yet, at a full load. Each type takes one inventory slot, up to ${nf.format(M?.itemMax ?? 8000)} in all. Grenades, sticky bombs, Molotovs and Flash Grenades come with their weapons under Add guns, so they aren’t listed here.</p>
         <p class="note">New in this version, not tested on a PS5 yet: grenade launcher, flare gun, RPG and speargun ammo and the Coil Shocker charge. Their full load isn’t known, so they come with as many as a game save holds.</p></div>`;
     if (!M) return head + '<div class="callout">This part of the save can’t be read yet.</div></div>';
     const acts = `<div class="row cons-acts"><button class="btn small" data-act="mammo-all" ${left ? '' : 'disabled'}>Add all missing</button>
@@ -5513,7 +5514,7 @@
     const head = `<div class="group guns"><div class="section-head"><h2>Add guns</h2>${riskTag('experimental')}
         <p class="mg3-lead">Give Lucia or Jason guns they don’t have yet. Tick the ones you want.</p></div>
         <details class="mg3-about" data-keep="mg3AboutGuns" ${S.keep.mg3AboutGuns ? 'open' : ''}><summary>${ic('chevron-down')}<span>How adding guns works</span></summary><div class="mg3-about-body">
-        <p>Adds guns a character doesn’t have yet, each with the kit and default parts the game gives a gun you buy. Tested on a PS5: a Duke 1922 added this way was in the car’s trunk, and Jason took it and carried it. Only guns whose parts InfamousGTA6 Editor has seen the game write are offered, and nothing a character already has is changed. Each gun takes a few inventory slots, up to ${nf.format(G?.itemMax ?? 5328)} in all.</p>
+        <p>Adds guns a character doesn’t have yet, each with the kit and default parts the game gives a gun you buy. Tested on a PS5: a Duke 1922 added this way was in the car’s trunk, and Jason took it and carried it. Only guns whose parts InfamousGTA6 Editor has seen the game write are offered, and nothing a character already has is changed. Each gun takes a few inventory slots, up to ${nf.format(G?.itemMax ?? 8000)} in all.</p>
         <p>Guns come without ammo: buy some in the game, or pick some up, and refill it here next time.${amounts.length === 2 ? ` Grenades and sticky bombs come with ${nf.format(amounts[0])} and ${nf.format(amounts[1])}, as many as the game gave when they were bought.` : ''} A gun the compendium doesn’t list yet is added to it too, as the game does, which can raise STANDARD ISSUE WEAPONS and the 100% figure.</p></div>`;
     if (!G) return head + '<div class="callout">This part of the save can’t be read yet.</div></div>';
     // 1.53.0: on a PS5 no added gun showed up in the weapon wheel, so adding a gun row is behind this switch (kept in this browser)
@@ -5534,7 +5535,7 @@
       if (c.left?.length) pb += mg3Problem('guns-left', `<span>${c.left.length === 1 ? '1 gun is left out: the character has its ammo but not the gun, and no save has shown that yet.' : `${nf.format(c.left.length)} guns are left out: the character has their ammo but not the guns, and no save has shown that yet.`}</span>
           <span class="mg3-names" data-no-i18n>${esc(c.left.map(g => g.label).filter(Boolean).join(', '))}</span>`,
         'Get the gun in the game (buy it or pick it up), save, and download again. Nothing else here changes.');
-      if (c.items > (G.itemLimit ?? 4095)) pb += mg3Problem('guns-slots', `More than the ${nf.format(G.itemLimit ?? 4095)} slots most saves stay under. The game itself has saved ${nf.format(ITEM_SEEN)} for one character, and a ${nf.format(G.itemMax ?? 5328)}-slot save loaded on a PS5 in a contributor’s test.`,
+      if (c.items > (G.itemLimit ?? 4095)) pb += mg3Problem('guns-slots', `More than the ${nf.format(G.itemLimit ?? 4095)} slots most saves stay under. The game itself has saved ${nf.format(ITEM_SEEN)} for one character, and a ${nf.format(G.itemMax ?? 8000)}-slot save loaded on a PS5 in one test.`,
         'Nothing has to be done. If the game has trouble loading the save, add fewer guns or finishes.');   // a long Items array: over the usual size, not damaged
       return `<div class="field gunfield"><div class="name">${person(c.key, c.name)}${help ? `<span class="help">${help}</span>` : ''}</div><div class="inputs">${pb}${ctl}</div></div>`;
     }).join('');
@@ -7927,6 +7928,24 @@
   // everything picked in the section for a character: its items and its saved outfits
   const wdPickCount = (file, who) => wdPicks(file, who).length + ofPicks(file, who).length;
   const wdCount = items => Object.keys(items || {}).length;
+  // Trim picks to fit: drop the newest unsaved Wardrobe picks until each character's slots are within the limit.
+  // An item takes at most 4 slots, so dropping a quarter of the overflow at a time never drops more than needed.
+  function wdTrimToFit(file) {
+    const d = draftOf(file), out = {dropped: 0, free: []};
+    for (const who of ['lucia', 'jason']) {
+      const c = wdChar(file, who);
+      if (!c || c.problem || !WDX) continue;
+      const slots = () => who === 'lucia' ? luciaSlots(file)
+        : c.items + wdEstimate(file, who).rows + consRows(file, who) + missingAmmoRows(file, who) + ofRows(file, who);
+      for (let over = slots() - WDX.max; over > 0; over = slots() - WDX.max) {
+        const keys = Object.keys(d.items || {}).filter(k => d.items[k].owner === who);
+        if (!keys.length) break;
+        for (const k of keys.slice(-Math.max(1, Math.floor(over / 4)))) { delete d.items[k]; out.dropped++; }
+      }
+      out.free.push(`${whoName(who)} ${nf.format(Math.max(0, c.itemsFree ?? 0))}`);
+    }
+    return out;
+  }
   const rmCount = r => Object.keys(r || {}).length;                 // shop cosmetics staged for removal (removeItems draft)
   // Remove owned clothing (1.52.0, issue #129): {all: [who], pick: {'who:id': {owner, item}}} -> the removeClothing edit
   const rcCount = r => (r?.all?.length || 0) + Object.values(r?.pick || {}).filter(p => !r.all?.includes(p.owner)).length;
@@ -8961,7 +8980,7 @@
     const warn = [];
     if (z.limit && z.add && z.size > z.limit) warn.push(`<div class="callout danger">${esc(`The Autosave can hold at most ${mb(z.limit)} MB. That’s more than the Autosave can take. Pick fewer items, or add them to a manual save instead.`)}</div>${autosaveNote(s.file)}`);
     if (slots > X.max) warn.push(`<div class="callout danger">${esc(`More than InfamousGTA6 Editor adds: at most ${nf.format(X.max)} slots. Pick fewer items.`)}</div>`);
-    else if (slots > X.limit) warn.push(`<div class="callout">${esc(`More than the ${nf.format(X.limit)} slots most saves stay under. The game itself has saved ${nf.format(ITEM_SEEN)} for one character, and a ${nf.format(X.max)}-slot save loaded on a PS5 in a contributor’s test.`)}</div>`);
+    else if (slots > X.limit) warn.push(`<div class="callout">${esc(`More than the ${nf.format(X.limit)} slots most saves stay under. The game itself has saved ${nf.format(ITEM_SEEN)} for one character, and a ${nf.format(X.max)}-slot save loaded on a PS5 in one test.`)}</div>`);
     return warnOnly ? warn.join('') : `<div class="wd-stats ga-hud">${tiles.join('')}</div>`;
   }
 
@@ -14649,7 +14668,7 @@
   // live capacity HUD: vehicles, free spots, inventory slots, and size / picked edits with limits
   function gaSummary(s, plan) {
     const G = S.garage[s.file], g = gaDraft(s.file), n = gaCount(g), z = editSize(s.file), slots = luciaSlots(s.file);
-    const cars = gaVehicles(s.file, plan), max = G.maxVehicles || 40, itemMax = G.itemMax || 5328;
+    const cars = gaVehicles(s.file, plan), max = G.maxVehicles || 40, itemMax = G.itemMax || 8000;
     const adds = Object.keys(g.add || {}).length, rems = Object.keys(g.remove || {}).length;
     const totalSpots = [...plan.spots.values()].filter(o => !o.garage.ambient && o.garage.kind !== 'impound').length;
     const usedSpots = Math.max(0, totalSpots - plan.free);
@@ -20101,7 +20120,7 @@
     const epStandout = ep.standouts && !ep.standouts.error ? ep.standouts : null;
     const epWaink = ep.waink && !ep.waink.error ? ep.waink : null;
     const epFish = ep.fishing && !ep.fishing.error ? ep.fishing : null;
-    const wainkOpen = epWaink ? !!epWaink.gateOpen : false;
+    const wainkOpen = !!epWaink?.scanGate?.open;
     const epBtn = (key, label, sub, disabled, expOnly) => {
       const on = !!d[key];
       const dis = disabled || (expOnly && !epExp);
@@ -20117,11 +20136,11 @@
         <p class="note" style="margin:0 0 .55rem">Fixes completion holes that counter-only edits miss: Standout vehicle compendium (<code>vehiclepreset_</code> flag 3 + 25 page counters), Stunts state-3 + map POIs, full Races/Ranges/Drones, WAiNK map pins (gated off mid-story to protect Wyman cars), and Fishing Log largest-caught weights.</p>
         <div class="vc-time-presets" role="group" aria-label="Exploration Pack writers" data-no-i18n>
           ${epBtn('exploreUnlock', 'Explore Everything (1-Click)', epExp ? 'Full + exp records' : 'Safe bundle', false, false)}
-          ${epBtn('standoutDiscovery', 'Standout Vehicles', epStandout ? `${epStandout.found ?? '?'}/${epStandout.total ?? 281} found` : 'vehiclepreset_ flag 3', false, false)}
+          ${epBtn('standoutDiscovery', 'Standout Vehicles', epStandout ? `${epStandout.present ?? '?'}/${epStandout.of ?? 281} found` : 'vehiclepreset_ flag 3', false, false)}
           ${epBtn('stuntsPack', 'All Stunts + Map POIs', epExp ? 'State 3 + records' : 'State 3 + POIs', false, false)}
           ${epBtn('activitiesComplete', 'Races, Ranges & Drones', epExp ? 'Full + best times' : 'Full gold + unlocks', false, false)}
           ${epBtn('wainkScans', 'WAiNK Scans + Map Pins', wainkOpen ? 'Gate open' : 'Locked mid-story (Wyman safe)', !wainkOpen, false)}
-          ${epBtn('fishingLog', 'Fishing Log (Exp)', epFish ? `${epFish.withLargest ?? '?'}/${epFish.species ?? '?'} species` : 'Enable Experimental', false, true)}
+          ${epBtn('fishingLog', 'Fishing Log (Exp)', epFish ? `${epFish.speciesInTable != null ? epFish.speciesInTable - epFish.emptyLargestCaught : '?'}/${epFish.of ?? '?'} species` : 'Enable Experimental', false, true)}
         </div>
       </div>`;
     return `<div class="section-head"><h2>Completion</h2>${riskTag('tested')}
@@ -24945,6 +24964,18 @@
       if (!mode || cur === mode) delete dw.gameMode;
       else dw.gameMode = {mode, experimental: isExp && !!S.keep.gameModesExp};
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'wd-trim-fit') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const r = wdTrimToFit(s.file);
+      if (r.dropped) {
+        S.localError = null; S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+        toast(`Removed ${nf.format(r.dropped)} unsaved picks so the rest fit. Press Save edits again.`, 'ok');
+      } else {
+        toast(`No Wardrobe picks to trim. Free inventory slots: ${r.free.join(', ') || 'open Wardrobe to see them'}. Undo another edit in Review.`, 'warn');
+      }
       return;
     }
     if (a === 'exp-pack-toggle') {
