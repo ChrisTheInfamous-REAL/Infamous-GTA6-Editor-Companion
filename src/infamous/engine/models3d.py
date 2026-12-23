@@ -537,6 +537,69 @@ def check_glb(data, meshopt=True):
     return True
 
 
+_ASSET_REL_RE = re.compile(r'^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_./-]{0,220}\.(?:json|glb|webp|png|jpg|jpeg)$')
+_ASSET_CTYPE = {
+    '.json': 'application/json; charset=utf-8',
+    '.glb': 'model/gltf-binary',
+    '.webp': 'image/webp',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+}
+
+
+def asset_file(cfg, rel, proxy=''):
+    """Proxy and disk-cache one static file from assetsBase (e.g. savegarage.dev/assets3d/) server-side so
+    browsers never hit origin/Cloudflare 403 blocks on manifest.json, thumbs, carpics, or .glb models."""
+    import hashlib
+    import tempfile
+    import urllib.error
+    import urllib.request
+    from pathlib import Path
+
+    base = settings(cfg)['assetsBase']
+    if not base:
+        raise Refused('models3d_off')
+    rel = (rel or '').lstrip('/')
+    if not _ASSET_REL_RE.match(rel) or '/..' in rel or '../' in rel:
+        raise Refused('models3d_unknown')
+    ext = '.' + rel.rsplit('.', 1)[-1].lower()
+    ctype = _ASSET_CTYPE.get(ext, 'application/octet-stream')
+
+    cache_dir = Path(tempfile.gettempdir()) / 'infamous-assets3d-cache'
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256((base + rel).encode('utf-8')).hexdigest() + ext
+    cpath = cache_dir / key
+    if cpath.is_file() and cpath.stat().st_size > 0:
+        return cpath.read_bytes(), ctype
+
+    url = base + rel
+    req = urllib.request.Request(url, headers={
+        'User-Agent': 'InfamousGTA6Editor/1.0',
+        'Accept': '*/*',
+    })
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({'http': proxy, 'https': proxy}) if proxy else urllib.request.ProxyHandler()
+    )
+    try:
+        with opener.open(req, timeout=45) as resp:
+            data = resp.read(40 * 1024 * 1024)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise Refused('models3d_unknown', f'HTTP 404 for {rel}') from None
+        raise Refused('models3d_offline', f'HTTP {e.code} for {rel}') from None
+    except Exception as e:
+        raise Refused('models3d_offline', str(e)[:160]) from None
+
+    try:
+        tmp = cpath.with_suffix(ext + '.tmp')
+        tmp.write_bytes(data)
+        tmp.replace(cpath)
+    except OSError:
+        pass
+    return data, ctype
+
+
 IMPORTMAP = re.compile(rb'<script type="importmap">(.*?)</script>', re.S)
 
 
@@ -558,7 +621,7 @@ def page_csp(html, cfg):
         if o not in img:
             img.append(o)                       # the catalogue's garment pictures, hosted with the models
     return '; '.join([
-        "default-src 'self'", "frame-src 'self'", 'script-src ' + ' '.join(["'self'"] + hashes),
+        "default-src 'self'", "frame-src 'self'", 'script-src ' + ' '.join(["'self'", "'wasm-unsafe-eval'"] + hashes),
         "style-src 'self' 'unsafe-inline'", 'img-src ' + ' '.join(img), "font-src 'self'",
         'connect-src ' + ' '.join(connect), "media-src 'self'", "worker-src 'none'", "object-src 'none'", "base-uri 'none'",
         "form-action 'self'", "frame-ancestors 'none'"])

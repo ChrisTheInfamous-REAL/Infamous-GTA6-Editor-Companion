@@ -1296,6 +1296,12 @@ ipcMain.handle('windows:ps5-network-fixer', async (event, ps5Ip = '') => {
   }
   const batPath = path.join(__dirname, 'infamous', 'Infamous-PS5-Network-Fixer.bat');
   if (!fs.existsSync(batPath)) throw new Error('Network fixer script is missing from this installation.');
+  // Verify exact SHA-256 integrity of the bundled .bat before elevating via UAC RunAs
+  const EXPECTED_NETFIX_SHA256 = '095ac5b360f2fafec69f39cc70d7f47dce7717f847dae515388a344166913e7d';
+  const actualSha256 = require('node:crypto').createHash('sha256').update(fs.readFileSync(batPath)).digest('hex');
+  if (actualSha256 !== EXPECTED_NETFIX_SHA256) {
+    throw new Error('Network fixer script failed integrity verification and was blocked from running as Administrator.');
+  }
   const cleanIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(String(ps5Ip || '').trim()) ? String(ps5Ip).trim() : '';
   const cleanLine = s => String(s || '').replace(/[\r\n"%^&|<>]/g, '');
   const appExe = cleanLine(process.execPath || '');

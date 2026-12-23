@@ -22,6 +22,7 @@ import featurelib as fl
 import guns
 import itemcatalog
 import money
+import weaponmodnames
 
 SEC = guns.SEC
 M32 = fl.M32
@@ -51,7 +52,8 @@ def _categorize(entry):
     k = entry.get('k')
     if k in ('camo', 'finish'):
         return 'finish'
-    hay = (entry.get('n') or '') + ' ' + (entry.get('t') or '')
+    xw_nm, xw_lbl = weaponmodnames.PART_NAMES.get(entry['id'].lower(), ('', ''))
+    hay = ' '.join(x for x in (entry.get('n'), entry.get('t'), xw_nm, xw_lbl) if x)
     for cat, rx in CAT_RULES:
         if rx.search(hay):
             return cat
@@ -61,11 +63,15 @@ def _categorize(entry):
 def _pretty_label(entry):
     title = (entry.get('t') or '').strip()
     name = (entry.get('n') or '').strip()
+    xw_nm, xw_lbl = weaponmodnames.PART_NAMES.get(entry['id'].lower(), ('', ''))
     if title:
         return title
-    if name:
+    if xw_lbl:
+        return xw_lbl
+    raw_nm = name or xw_nm
+    if raw_nm:
         # weaponmod_heavy_combatmg_mag_large_01 -> Combatmg Mag Large 01
-        s = re.sub(r'^weaponmod_', '', name)
+        s = re.sub(r'^weapon(?:mod|kit|deco)_', '', raw_nm)
         s = re.sub(r'^(pistol|revolver|smg|shotgun|autorifle|tacrifle|rifle|sniper|heavy|launched|melee)_', '', s)
         return s.replace('_', ' ').title()
     return 'Part 0x' + entry['id']
@@ -81,9 +87,10 @@ def _catalog():
         out.append({
             'id': e['id'],
             'slot': e['s'],
+            'slotLabel': weaponmodnames.SLOT_NAMES.get((e.get('s') or '').lower(), ''),
             'kind': e['k'],
             'cat': _categorize(e),
-            'name': e.get('n') or '',
+            'name': e.get('n') or weaponmodnames.PART_NAMES.get(e['id'].lower(), ('', ''))[0] or '',
             'label': _pretty_label(e),
             'guns': donor_guns,
             'donorLabel': ' / '.join(donor_names) if donor_names else 'Universal',
@@ -151,7 +158,9 @@ def read(b):
                 cat = pe['cat'] if pe else 'other'
                 sl_hex = '%08x' % p['slot']
                 eq = bool(flags[p['pos']])
-                lbl = pe['label'] if pe else ('Part 0x%08x' % p['item'])
+                p_hex = '%08x' % p['item']
+                xw_nm, xw_lbl = weaponmodnames.PART_NAMES.get(p_hex, ('', ''))
+                lbl = pe['label'] if pe else (xw_lbl or (re.sub(r'^weapon(?:mod|kit|deco)_', '', xw_nm).replace('_', ' ').title() if xw_nm else ('Part 0x' + p_hex)))
                 if cat != 'other' and (cat not in slot_by_cat or eq):
                     slot_by_cat[cat] = sl_hex
                 if sl_hex not in slots_seen or (cat != 'other' and slots_seen[sl_hex] == 'other'):
@@ -170,7 +179,7 @@ def read(b):
                 'fitted': fitted,
                 'partCount': len(parts),
                 'slotByCat': slot_by_cat,
-                'slots': [{'slot': sl, 'cat': ct} for sl, ct in slots_seen.items()],
+                'slots': [{'slot': sl, 'cat': ct, 'label': weaponmodnames.SLOT_NAMES.get(sl.lower(), '')} for sl, ct in slots_seen.items()],
             }
         chars[who] = w_map
     return {'characters': chars, 'catalog': CATALOG}

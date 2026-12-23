@@ -762,8 +762,31 @@ PIECES = [
     _p('f402de5f', 'lucia', 'masks', 'Full Respirator (Black)', 'masksrespirator_fr1_000', 'masksrespirator_fr1_000', 'Full respirator gas mask', ['mask', 'masks', 'respirator', 'gas mask', 'tactical', 'black'], colour='black', rgb='#2b2b2b', fam='L:masksrespirator_fr1_000:b8e83dc5', trunk=True, sub='masks'),
     _p('f6343f87', 'jason', 'gear', 'SWAT Arm Armor (Black)', 'armorarmswat_mr1_000', 'armorarmswat_mr1_000', 'SWAT tactical forearm/elbow guards', ['armor', 'armour', 'swat', 'arm', 'tactical', 'black'], colour='black', rgb='#252525', fam='J:armorarmswat_mr1_000', trunk=False, sub='armour'),
     _p('f81547f8', 'jason', 'hats', 'Wireless Earbuds (Grey)', 'headphonesinner_mr1_000', 'headphonesinner_mr1_000', 'In-ear wireless earbuds', ['headphones', 'earbuds', 'audio', 'accessory', 'grey'], colour='grey', rgb='#afafaf', fam='J:headphonesinner_mr1_000', trunk=False, sub='hats'),
-    _p('fc317d49', 'jason', 'gloves', 'Chemical Gloves (Black)', 'gloveschemical_mr1_000', 'gloveschemical_mr1_000', 'Rubber chemical-resistant gloves', ['glove', 'gloves', 'chemical', 'hazmat', 'rubber', 'black'], colour='black', rgb='#202020', fam='J:gloveschemical_mr1_000', trunk=False, sub='gloves'),
+    _p('fc317d49', 'jason', 'gloves', 'Chemical Gloves (Black)', 'gloveschemical_mr1_000', 'gloveschemical_mr1_000', 'Rubber chemical-resistant gloves', ['glove', 'gloves', 'chemical', 'hazmat', 'rubber', 'black'], colour='black', rgb='#202020', fam='J:glovestactical_mr1_000', trunk=False, sub='gloves'),
+    # ---- Additional game Body Armor vests & Helmet Camera (from gamewardrobeitems.NOT_OFFERED / garmentnames.LABELS)
+    _p('26697c63', 'jason', 'helmets', 'Helmet Camera', 'camerahelmet_mr1_000', 'camerahelmet_mr1_000_regular_ws00_full', 'Action camera helmet mount', ['helmet', 'helmets', 'camera', 'tactical', 'headgear'], colour='black', rgb='#212121', trunk=False, sub='helmets'),
+    _p('2a434c52', 'jason', 'gear', 'Body Armor (Black)', 'armortorsotactical_mr1_000', 'armortorsotactical_mr1_000', 'Tactical black body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'black'], colour='black', rgb='#1e1e1e', trunk=False, sub='armour'),
+    _p('63eebfa8', 'jason', 'gear', 'Body Armor (Black, Heavy)', 'armortorsotactical_mr1_001', 'armortorsotactical_mr1_001', 'Heavy tactical black body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'black'], colour='black', rgb='#1e1e1e', trunk=False, sub='armour'),
+    _p('03fc7fc1', 'jason', 'gear', 'Body Armor (Earthy Green)', 'armortorsotactical_mr1_000', 'armortorsotactical_mr1_000', 'Tactical green body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'green'], colour='green', rgb='#4b563c', trunk=False, sub='armour'),
+    _p('e11d3a03', 'jason', 'gear', 'Body Armor (Earthy Green, Heavy)', 'armortorsotactical_mr1_001', 'armortorsotactical_mr1_001', 'Heavy tactical green body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'green'], colour='green', rgb='#4b563c', trunk=False, sub='armour'),
+    _p('a51741f8', 'jason', 'gear', 'Body Armor (Brown)', 'armortorsotactical_mr1_000', 'armortorsotactical_mr1_000', 'Tactical brown body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'brown'], colour='brown', rgb='#6e553b', trunk=False, sub='armour'),
+    _p('cf6b169f', 'jason', 'gear', 'Body Armor (Brown, Heavy)', 'armortorsotactical_mr1_001', 'armortorsotactical_mr1_001', 'Heavy tactical brown body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'brown'], colour='brown', rgb='#6e553b', trunk=False, sub='armour'),
+    _p('92501c6a', 'jason', 'gear', 'Body Armor (Brown Camo)', 'armortorsotactical_mr1_000', 'armortorsotactical_mr1_000', 'Tactical brown camo body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'camo'], colour='camo', rgb='#6b5b45', trunk=False, sub='armour'),
+    _p('3cb0712c', 'jason', 'gear', 'Body Armor (Brown Camo, Heavy)', 'armortorsotactical_mr1_001', 'armortorsotactical_mr1_001', 'Heavy tactical brown camo body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'camo'], colour='camo', rgb='#6b5b45', trunk=False, sub='armour'),
+    _p('aa9decef', 'lucia', 'gear', 'Body Armor (Black)', 'armortorsotactical_fr1_000', 'armortorsotactical_fr1_000', 'Tactical black body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'black'], colour='black', rgb='#1e1e1e', trunk=False, sub='armour'),
+    _p('4f08b5c2', 'lucia', 'gear', 'Body Armor (Brown)', 'armortorsotactical_fr1_000', 'armortorsotactical_fr1_000', 'Tactical brown body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'brown'], colour='brown', rgb='#6e553b', trunk=False, sub='armour'),
+    _p('5c535057', 'lucia', 'gear', 'Body Armor (Brown Camo)', 'armortorsotactical_fr1_000', 'armortorsotactical_fr1_000', 'Tactical brown camo body armor vest', ['armor', 'armour', 'body armor', 'vest', 'tactical', 'kevlar', 'camo'], colour='camo', rgb='#6b5b45', trunk=False, sub='armour'),
 ]
+try:
+    import extra_wardrobe as _ew
+except ImportError:
+    from . import extra_wardrobe as _ew
+_seen_ids = {p['id'] for p in PIECES}
+for _id, _who, _cat, _name, _model, _drawable, _st, _trunk, _sub, _fam, _col, _words in _ew.EXTRA_ROWS:
+    if _id not in _seen_ids:
+        _seen_ids.add(_id)
+        PIECES.append(_p(_id, _who, _cat, _name, _model, _drawable, f'{_name} (GTA VI game asset)', _words,
+                         colour=_col, fam=_fam, state=_st, trunk=_trunk, sub=_sub))
 BY_ID = {p['id']: p for p in PIECES}
 TRUNK = frozenset(int(p['id'], 16) for p in PIECES if p['trunk'])
 DROPPED_OK = frozenset(int(p['id'], 16) for p in PIECES if p['dropped'])   # MASKS: the PS5's dropped masks

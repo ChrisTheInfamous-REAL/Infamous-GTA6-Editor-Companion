@@ -142,11 +142,67 @@ SHOWN_ITEMS = [dict(e, t=gamenames.text(e['id'])) if e['k'] in GEAR_KINDS and no
 # that can't be owned. Nothing that checks or writes reads these.
 import npcgarments  # noqa: E402
 import garmentfamilies  # noqa: E402
+import tryonpieces  # noqa: E402
 
 FAMILIES_PAGE = garmentfamilies.for_page()
-SHOWN_ITEMS = [dict(e, **({'wb': npcgarments.WORN_BY[e['id']]} if e['id'] in npcgarments.WORN_BY else {}),
-                    **({'wm': npcgarments.SAME_MODEL[e['id']]} if e['id'] in npcgarments.SAME_MODEL else {}))
-               if e['id'] in npcgarments.WORN_BY or e['id'] in npcgarments.SAME_MODEL else e for e in SHOWN_ITEMS]
+
+# Re-categorize existing Helmets (54c8d2be), Masks (31ef8d0c) and Tactical Gear/Belts (1078a25f) into dedicated Clothing & style categories
+_SLOT_RECAT = {'54c8d2be': 'helmets', '31ef8d0c': 'masks', '1078a25f': 'armour'}
+def _enrich_item(e):
+    d = dict(e)
+    if d.get('k') == 'clothing' and d.get('s') in _SLOT_RECAT:
+        d['cat'] = _SLOT_RECAT[d['s']]
+    if d['id'] in npcgarments.WORN_BY:
+        d['wb'] = npcgarments.WORN_BY[d['id']]
+    if d['id'] in npcgarments.SAME_MODEL:
+        d['wm'] = npcgarments.SAME_MODEL[d['id']]
+    return d
+
+SHOWN_ITEMS = [_enrich_item(e) for e in SHOWN_ITEMS]
+
+# Also expose all tryonpieces + extra_wardrobe items directly in Clothing & style (ITEMS & SHOWN_ITEMS)
+_EXTRA_CAT_SLOT = {
+    'helmets': ('helmets', '54c8d2be'),
+    'masks': ('masks', '31ef8d0c'),
+    'glasses': ('glasses', '671df70d'),
+    'gloves': ('bags', 'f5da1b9e'),
+    'gear': ('armour', '1078a25f'),
+    'armour': ('armour', '1078a25f'),
+    'hats': ('hats', 'a037e99f'),
+    'tops': ('tops', '025dd593'),
+    'bottoms': ('bottoms', '7b3af719'),
+    'shoes': ('shoes', '85fc2386'),
+    'jewellery': ('jewellery', '01add2ee'),
+    'under': ('underwear', '75eb6957'),
+    'full': ('other', '1023711e'),
+    'other': ('other', '1023711e'),
+}
+for _p in tryonpieces.PIECES:
+    if _p.get('noshow'):
+        continue
+    _hi = int(_p['id'], 16)
+    if _hi in ITEMS:
+        continue
+    _sub = _p.get('sub') or ''
+    _raw_cat = 'helmets' if (_p.get('cat') == 'helmets' or _sub == 'helmets' or 'helmet' in (_p.get('name') or '').lower() or 'hard hat' in (_p.get('name') or '').lower()) else (
+        'masks' if _sub == 'masks' else (
+        'gloves' if (_sub == 'gloves' or _p.get('cat') == 'gloves') else (
+        'armour' if _sub in ('armour', 'belts', 'holsters', 'badges', 'bags') else (_p.get('cat') or 'other'))))
+    _wd_cat, _wd_slot = _EXTRA_CAT_SLOT.get(_raw_cat, ('other', '1023711e'))
+    _ent = {
+        'id': _p['id'],
+        'k': 'clothing',
+        'l': 4,
+        'c': 'L' if _p['who'] == 'lucia' else 'J',
+        's': _wd_slot,
+        'cat': _wd_cat,
+        'tg': ['edited'],
+        't': _p['name'],
+    }
+    if _p.get('drawable'):
+        _ent['n'] = _p['drawable']
+    ITEMS[_hi] = _ent
+    SHOWN_ITEMS.append(_ent)
 
 # 1.53.1, pieces of other characters' clothes the Outfit editor offers to try on, for the page only (added by hand):
 # id -> who may try it, the picker's category ('full': Full outfits), and extra words its search finds it by. None is a
@@ -170,7 +226,6 @@ TRY_ON = {
 # Mascot costume's other colours and heads, animal masks, a mermaid tail, uniforms. The same rules as the suit above.
 # After 1.54.0: other characters' waist bags and air tank colours (tryonpieces.py BAGS, experimental), which carry 'sub':
 # 'bags', the picker's subcategory (the page files the rest under "Other").
-import tryonpieces  # noqa: E402
 TRY_ON.update(tryonpieces.try_on())
 
 

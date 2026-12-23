@@ -87,6 +87,10 @@ COMBOS = {
                'note': 'Pieces only other characters wear in the game, tried on. The game may drop them or hide the outfit.'},
     'mascot_head': {'evidence': 'ps5', 'blocked': True,
                     'note': 'A mascot head came off for a player even when the outfit was worn from a car trunk.'},
+    'heist_gear': {'evidence': 'untested', 'blocked': True,
+                   'note': 'Isolated heist gear piece (duffle bag, skull mask, or tactical gloves) paired with a clean tactical base.'},
+    'minimal_detail': {'evidence': 'untested', 'blocked': True,
+                       'note': 'Minimal 2-piece lower-body detail outfit written into a normal saved-outfit slot (never touches protected base slot 0x3db5f65a).'},
 }
 
 
@@ -415,6 +419,41 @@ PS5_MODDED_LOOKS = [
     {'id': 'j-xk-ps5-11', 'who': 'jason', 'title': 'Mechanic (PS5 Confirmed)', 'base': None,
      'combos': ['costume_mix'], 'allowUnwritten': True,
      'kits': [['72909e34', '44e21c90'], ['fc317d49', '44e21c90'], ['bdfb6b05', '44e21c90'], ['b01fda7c', '44e21c90'], ['bb95c020', '44e21c90'], ['8175868d', '9a169951'], ['e8b80b13', '44e21c90']]},
+    # ---- Heist Gear Saved Outfit Pack (Duffle Bags, Skull Masks & Tactical Gloves; isolated 1 heist piece per outfit)
+    {'id': 'l-heist-duffle-1', 'who': 'lucia', 'title': 'Heist Duffle Bag (Dark)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['386026f6', BASE], ['24f9b9b8', BASE], ['8c255759', BASE]]},
+    {'id': 'l-heist-duffle-2', 'who': 'lucia', 'title': 'Heist Duffle Bag (Alt)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['386026f6', BASE], ['24f9b9b8', BASE], ['4934a86a', BASE]]},
+    {'id': 'l-heist-skull-mask', 'who': 'lucia', 'title': 'Heist Skull Mask', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['386026f6', BASE], ['24f9b9b8', BASE], ['00fa47c7', BASE]]},
+    {'id': 'l-heist-gloves-long', 'who': 'lucia', 'title': 'Heist Tactical Gloves (Long)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['386026f6', BASE], ['24f9b9b8', BASE], ['5d998c03', BASE]]},
+    {'id': 'l-heist-gloves-short', 'who': 'lucia', 'title': 'Heist Tactical Gloves (Short)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['386026f6', BASE], ['24f9b9b8', BASE], ['3e2c6df9', BASE]]},
+    {'id': 'j-heist-duffle-1', 'who': 'jason', 'title': 'Heist Duffle Bag (Dark)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['f8511dd0', TUCK_LONG], ['7dcfb6c3', BASE], ['d13848ad', BASE]]},
+    {'id': 'j-heist-duffle-2', 'who': 'jason', 'title': 'Heist Duffle Bag (Alt)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['f8511dd0', TUCK_LONG], ['7dcfb6c3', BASE], ['b6e6b54c', BASE]]},
+    {'id': 'j-heist-skull-mask', 'who': 'jason', 'title': 'Heist Skull Mask', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['f8511dd0', TUCK_LONG], ['7dcfb6c3', BASE], ['4570f132', BASE]]},
+    {'id': 'j-heist-gloves-long', 'who': 'jason', 'title': 'Heist Tactical Gloves (Long)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['f8511dd0', TUCK_LONG], ['7dcfb6c3', BASE], ['e5ffb011', BASE]]},
+    {'id': 'j-heist-gloves-short', 'who': 'jason', 'title': 'Heist Tactical Gloves (Short)', 'base': None,
+     'combos': ['heist_gear'], 'allowUnwritten': True,
+     'kits': [['f8511dd0', TUCK_LONG], ['7dcfb6c3', BASE], ['0a121999', BASE]]},
+    # ---- Minimal / Lower-Body Detail Preset (Jason 2-row recipe; Lucia minimal already covered by l-xk-ps5-09/10)
+    {'id': 'j-minimal-detail', 'who': 'jason', 'title': 'Nothing + Lower-Body Detail (Experimental)', 'base': None,
+     'combos': ['minimal_detail'], 'allowUnwritten': True,
+     'kits': [['5de8bb60', BASE], ['7d49e472', '339ebdba']]},
 ]
 LOOKS += PS5_MODDED_LOOKS
 

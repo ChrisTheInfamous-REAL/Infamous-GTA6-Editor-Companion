@@ -1821,6 +1821,47 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
     });
   });
 
+  // Function = Clear Selected User Saves (keeps user folder intact)
+  ipcMain.handle('save-editor:clear-user-saves', (_event, options) => {
+    requireLocalFolderAvailable?.();
+    return storageAccess(async paths => {
+      const rawId = typeof options?.userId === 'string' ? options.userId.trim() : '';
+      if (!rawId) throw new Error('Select a specific account or LocalFolder first.');
+      const isLocal = rawId.toLowerCase() === 'localfolder';
+      if (!isLocal && !/^[0-9a-f]{16}$/i.test(rawId)) {
+        throw new Error('Only a 16-character PS5/PS4 account folder or LocalFolder can be cleared.');
+      }
+      const savesRoot = paths.root;
+      if (!savesRoot || !fs.existsSync(savesRoot)) throw new Error('Save storage folder is not configured.');
+      let folderName = isLocal ? 'LocalFolder' : rawId;
+      try {
+        const topEntries = await fs.promises.readdir(savesRoot, { withFileTypes: true });
+        const matched = topEntries.find(e => e.isDirectory() && e.name.toLowerCase() === folderName.toLowerCase());
+        if (matched) folderName = matched.name;
+      } catch {}
+      const targetDir = path.join(savesRoot, folderName);
+      const rel = path.relative(savesRoot, targetDir);
+      if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+        throw new Error('Invalid user saves path.');
+      }
+      let stat;
+      try { stat = await fs.promises.lstat(targetDir); } catch (e) {
+        if (e.code === 'ENOENT') return { folder: targetDir, removed: 0 };
+        throw e;
+      }
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        throw new Error('Linked or non-directory user folders cannot be cleared.');
+      }
+      const children = await fs.promises.readdir(targetDir);
+      let removed = 0;
+      for (const name of children) {
+        await fs.promises.rm(path.join(targetDir, name), { recursive: true, force: true });
+        removed++;
+      }
+      return { folder: targetDir, removed };
+    });
+  });
+
   // Function = Publish LocalFolder
   ipcMain.handle('save-editor:publish-localfolder', (event, options) => {
     requireLocalFolderAvailable?.();

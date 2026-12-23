@@ -910,6 +910,11 @@ function updateMyFileActions() {
   document.getElementById('chooseSaveStorageBtn').disabled = blocked;
   document.getElementById('chooseSaveStorageSettingsBtn').disabled = blocked;
   document.getElementById('openLocalFolderBtn').disabled = blocked;
+  const clearBtn = document.getElementById('clearUserSavesBtn');
+  if (clearBtn) {
+    const selUser = myControls.localUserSelect.value;
+    clearBtn.disabled = blocked || !selUser || selUser === 'unassigned';
+  }
   if (libraryBusy !== blocked) {
     libraryBusy = blocked;
     cmpLayout.setLibraryBusy(blocked);
@@ -1570,6 +1575,29 @@ document.getElementById('openLocalFolderBtn').addEventListener('click', () => ru
   selectedLocalSave = null;
   myControls.selectedSavePanel.hidden = true;
   await refreshMySaves(storageInventory);
+}));
+
+// Function = Clear Selected User Saves (keeps user folder intact)
+document.getElementById('clearUserSavesBtn')?.addEventListener('click', () => runMyOperation(async () => {
+  const userId = myControls.localUserSelect.value;
+  if (!userId || userId === 'unassigned') {
+    myStatus(uiText('Select a specific account or LocalFolder first.'));
+    return;
+  }
+  const label = myControls.localUserSelect.selectedOptions?.[0]?.textContent || userId;
+  if (!window.confirm(uiText`Delete all saves inside "${label}"?\n\nOnly the saves inside this user's folder will be removed. The user folder itself will be kept.`)) return;
+  const result = await window.saveEditor.clearUserSaves({ userId });
+  selectedLocalSave = null;
+  myControls.selectedSavePanel.hidden = true;
+  await loadSaveStorage();
+  if (myControls.localUserSelect.querySelector(`option[value="${CSS.escape(userId)}"]`)) {
+    myControls.localUserSelect.value = userId;
+    renderMySaves();
+  }
+  updateMyFileActions();
+  myStatus(result.removed
+    ? uiText`Cleared ${result.removed} item(s) from ${label} (user folder kept).`
+    : uiText`${label} is already empty.`);
 }));
 
 // Function = Decrypt Another Save

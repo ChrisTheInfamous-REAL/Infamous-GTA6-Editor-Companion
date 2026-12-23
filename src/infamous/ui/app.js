@@ -830,7 +830,7 @@
     gunsExp: null,
     arm: {sub: 'weapons', who: 'lucia', q: '', cat: 'all', loc: 'all'},
     mapDisc: {q: '', grp: 'all', onlyFound: true},
-    wd: {who: 'lucia', sub: 'clothing', cat: 'tops', gearCat: 'weapons', q: '', gun: null, partKind: '', game: false, story: false, watch: false, view: 'grid', ofQ: '', ofFilter: 'all', ofOpen: {}, limit: 120},
+    wd: {who: 'lucia', sub: 'clothing', cat: 'tops', gearCat: 'weapons', q: '', gun: null, partKind: '', game: false, story: false, watch: false, view: 'grid', ofQ: '', ofFilter: 'all', ofOpen: {}, limit: 300},
     garage: {}, ga: {q: '', cls: '', seen: false, view: 'grid', limit: 60, exp: null, target: null, replaceFor: null, moveFor: '', open: {},
                      sub: 'mine', mineQ: '', garageKey: '', looseFilter: '', propFilter: 'all',
                      pol: {group: '', sel: null, want: false, tier: null, lights: false, cfg: {}, paint: {}, garage: '', spot: '', owner: ''},
@@ -1663,6 +1663,7 @@
     if (newView && motionOK()) { main.classList.remove('is-entering'); void main.offsetWidth; main.classList.add('is-entering'); }   // a new screen rises in
     if (view === 'edit' && S.tab === 'teleport' && main.querySelector('[data-tpm-host]')) tpMount();   // the 3D map, moved into this drawing
     w3dMount();                                  // the Wardrobe's 3D outfit view, moved into this drawing (or let go)
+    bsMount();                                   // NPC Swaps Body Sliders live 3D preview & region filter
     if (main.querySelector('[data-gp3d-host]')) gpMount(); else if (GP.viewer || S.ga.pol.want) gpClose();   // the Police section's 3D preview
     if (main.querySelector('[data-ge3d-host]')) geMount(); else if (GE.viewer || S.ga.ge.want) geClose();   // the 3D garage editor
     // the long texts shortened (More help) and the warnings folded now, not a frame later: the page has its final height
@@ -3875,6 +3876,7 @@
                            ...(nwCount(d.npcWear) ? {npcWear: {experimental: true, ...nwEdit(d.npcWear)}} : {}),
                            ...(ecCount(d.eyeColour) ? {eyeColour: {experimental: true, ...ecEdit(d.eyeColour)}} : {}),
                            ...(d.clearTrunkOutfits ? {clearTrunkOutfits: d.clearTrunkOutfits} : {}),
+                           ...(d.trunkOutfits && Object.keys(d.trunkOutfits).length ? {trunkOutfits: Object.entries(d.trunkOutfits).map(([k, v]) => ({index: parseInt(k, 10), ref: v}))} : {}),
                            ...(fiCount(d.fixInventory) ? {fixInventory: {characters: [...d.fixInventory]}} : {}),
                            ...(shCount(d.storyHair) ? {storyHair: shEdit(d.storyHair)} : {}),
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
@@ -3959,7 +3961,7 @@
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
                          + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage)
                          + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + ecCount(d.eyeColour) + msCount(d.magazineStyles) + fiCount(d.fixInventory)
-                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + eqCount(d.equip) + oeCount(d.outfitEditor);
+                         + consCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + (d.clearTrunkOutfits ? 1 : 0) + Object.keys(d.trunkOutfits || {}).length + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
   const mapListKey = m => Object.fromEntries(Object.entries(m || {}).filter(([, v]) => Array.isArray(v) && v.length).map(([k, v]) => [k, [...v].sort()]));
@@ -4514,7 +4516,156 @@
       ${addGroups || `<p class="vc-arm-empty is-ok">${ic('check-circle')} ${esc(c.name)} already owns every addable weapon in the catalog!</p>`}
     </section>`;
 
-    return `${warnBlocks}${ownedCard}${addCard}`;
+    const wgState = (S.wgv2 ||= { bySlot: {}, custByKey: {}, custLoading: '', custSpec: {}, loading: '', err: '', picks: { lucia: [], jason: [] }, filter: 'missing', cls: 'all', finOnly: false, applying: false });
+    const wgData = wgState.bySlot[s.file] || null;
+    if (!wgData && wgState.loading !== s.file && !wgState.err) {
+      wgState.loading = s.file;
+      fetch('api/weapongiver/read?file=' + encodeURIComponent(s.file), { cache: 'no-store' })
+        .then(async r => {
+          const j = await r.json().catch(() => null);
+          if (r.ok && j && j.ok) { wgState.bySlot[s.file] = j; wgState.err = ''; }
+          else wgState.err = j?.detail || j?.error || `HTTP ${r.status} loading Full Armory v2.`;
+        })
+        .catch(e => { wgState.err = String(e?.message || e); })
+        .finally(() => {
+          if (wgState.loading === s.file) wgState.loading = '';
+          if (S.slot === s.file) { S.mainKey = ''; renderMain(); }
+        });
+    }
+    const w3dGuns = S.models3d?.manifest?.weapons?.guns || {};
+    const WG_CLASSES = [
+      ['all', 'All classes'], ['pistols', 'Pistols'], ['revolvers', 'Revolvers'], ['smgs', 'SMGs'],
+      ['rifles', 'Rifles'], ['shotguns', 'Shotguns'], ['snipers', 'Snipers'], ['heavy', 'Heavy'],
+      ['launchers', 'Launchers'], ['melee', 'Melee'], ['throwables', 'Throwables'], ['tools', 'Tools'],
+    ];
+    let fullArmoryV2Card = '';
+    if (wgState.err) {
+      fullArmoryV2Card = `<section class="vc-arm-card"><div class="callout danger"><p>Full Armory v2 could not load: ${esc(wgState.err)}</p><button type="button" class="btn small" data-act="wgv2-retry">Retry</button></div></section>`;
+    } else if (!wgData) {
+      fullArmoryV2Card = `<section class="vc-arm-card"><p class="note">Loading Full Armory v2 (225 weapons &amp; 130 named finishes)…</p></section>`;
+    } else {
+      const wc = wgData.characters?.[who];
+      if (wc) {
+        const pickedSet = new Set(wgState.picks[who] || []);
+        const flt = wgState.filter || 'missing';
+        const wcls = wgState.cls || 'all';
+        const finOnly = !!wgState.finOnly;
+        const custKey = `${s.file}:${who}`;
+        const custData = wgState.custByKey[custKey] || null;
+        if (flt === 'workbench' && !custData && wgState.custLoading !== custKey) {
+          wgState.custLoading = custKey;
+          fetch('api/weapongiver/customize?file=' + encodeURIComponent(s.file) + '&who=' + encodeURIComponent(who), { cache: 'no-store' })
+            .then(async r => {
+              const j = await r.json().catch(() => null);
+              if (r.ok && j && j.ok) wgState.custByKey[custKey] = j;
+              else toast(String(j?.detail || j?.error || `HTTP ${r.status} loading Workbench.`), 'err');
+            })
+            .catch(e => toast(String(e?.message || e || 'Failed to load Workbench.'), 'err'))
+            .finally(() => {
+              if (wgState.custLoading === custKey) wgState.custLoading = '';
+              if (S.slot === s.file) { S.mainKey = ''; renderMain(); }
+            });
+        }
+
+        let bodyV2 = '';
+        let classPillsV2 = '';
+        let missingInClassCount = 0;
+        if (flt === 'workbench') {
+          if (!custData) {
+            bodyV2 = `<p class="note">Loading Owned Weapon Workbench (572 game-seen mods, 130 direct finishes &amp; 66 stock recipes)…</p>`;
+          } else {
+            const cwList = custData.weapons || [];
+            if (!cwList.length) {
+              bodyV2 = `<p class="vc-arm-empty">${esc(c.name)} doesn’t own any customizable weapons in this save yet. Add weapons first from Missing or All.</p>`;
+            } else {
+              const curSpec = cwList.some(x => x.id === wgState.custSpec[who]) ? wgState.custSpec[who] : cwList[0].id;
+              wgState.custSpec[who] = curSpec;
+              const cw = cwList.find(x => x.id === curSpec) || cwList[0];
+              const selOpts = cwList.map(x => `<option value="${esc(x.id)}"${x.id === cw.id ? ' selected' : ''}>${esc(x.label)} (${x.slots.length} mod slots · ${x.finishes.length} finishes)</option>`).join('');
+              const artHtml = cw.art ? `<img class="vc-wb-art" src="${esc(cw.art)}" alt="" loading="lazy">` : '';
+              const has3d = !!w3dGuns[cw.id];
+              const slotRows = cw.slots.length
+                ? `<div class="vc-wb-slots">${cw.slots.map(sl => {
+                    const opts = sl.options.map(o => `<option value="${esc(o.part)}"${o.isFitted ? ' selected' : ''}>${esc(o.name)}${o.isFitted ? ' ✓ Fitted' : ''}${o.isStock ? ' (Stock)' : ''}</option>`).join('');
+                    return `<label class="vc-wb-slot"><span>${esc(sl.name)}</span><select data-wg-slot="${esc(sl.slot)}">${opts}</select></label>`;
+                  }).join('')}</div>
+                  <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+                    <button type="button" class="btn small primary" data-act="wgv2-mods-apply" data-who="${who}" data-spec="${esc(cw.spec)}"${wgState.applying || !cw.unique || !cw.hasStock ? ' disabled' : ''}>${wgState.applying ? 'Applying…' : 'Apply Selected Mods'}</button>
+                    ${cw.hasStock ? `<button type="button" class="btn small quiet" data-act="wgv2-stock-reset" data-who="${who}" data-spec="${esc(cw.spec)}"${wgState.applying || !cw.unique ? ' disabled' : ''}>Reset to Stock Kit</button>` : ''}
+                    ${has3d ? `<button type="button" class="btn small" data-act="wgv2-3d" data-id="${esc(cw.id)}" data-label="${esc(cw.label)}">View in 3D</button>` : ''}
+                  </div>`
+                : `<p class="note">No configurable game-seen attachment slots listed for this weapon.${has3d ? ` <button type="button" class="btn small" data-act="wgv2-3d" data-id="${esc(cw.id)}" data-label="${esc(cw.label)}">View in 3D</button>` : ''}</p>`;
+              const finRows = cw.finishes.length
+                ? `<div class="vc-wb-fins">${cw.finishes.map(f =>
+                    `<button type="button" class="chip-btn${f.selected ? ' is-on' : ''}" data-act="wgv2-finish-apply" data-who="${who}" data-spec="${esc(cw.spec)}" data-finish="${esc(f.hash)}"${wgState.applying || !cw.unique ? ' disabled' : ''}>${esc(f.name)}${f.selected ? ' ✓ Equipped' : f.owned ? ' (Owned)' : ''}</button>`
+                  ).join('')}</div>`
+                : `<p class="note">No named finishes listed for this weapon.</p>`;
+              bodyV2 = `<div class="vc-wb-panel" data-wg-workbench="${esc(cw.spec)}">
+                <div class="vc-wb-head">
+                  ${artHtml}
+                  <div class="vc-wb-pick">
+                    <label>Owned Weapon<select data-wg-cust-select data-who="${who}">${selOpts}</select></label>
+                    ${cw.unique ? '' : '<p class="note">Multiple copies of this weapon exist in inventory; direct mods/finishes require a uniquely owned weapon.</p>'}
+                  </div>
+                </div>
+                <div class="vc-wb-sec"><h4>Attachments (572 Game-Seen Mods)</h4>${slotRows}</div>
+                <div class="vc-wb-sec"><h4>Direct Finishes (Equip Immediately in Save)</h4>${finRows}</div>
+              </div>`;
+            }
+          }
+        } else {
+          classPillsV2 = `<div class="vc-arm-cats" role="group" aria-label="Weapon class" style="margin-bottom:10px">${WG_CLASSES.map(([k, lbl]) =>
+            `<button type="button" class="vc-arm-cat${wcls === k ? ' is-on' : ''}" data-act="wgv2-cls" data-cls="${k}" aria-pressed="${wcls === k}">${lbl}</button>`
+          ).join('')}</div>`;
+          const wlist = (wc.weapons || []).filter(w => {
+            if (flt === 'missing' && w.owned) return false;
+            if (wcls !== 'all' && (w.cls || 'other') !== wcls) return false;
+            if (finOnly && !(w.finishes && w.finishes.length)) return false;
+            if (q && !(String(w.label || '').toLowerCase().includes(q) || String(w.id || '').toLowerCase().includes(q) || (w.finishes || []).some(f => String(f.label || '').toLowerCase().includes(q)))) return false;
+            return true;
+          });
+          missingInClassCount = wcls !== 'all' ? (wc.weapons || []).filter(w => !w.owned && (w.cls || 'other') === wcls).length : 0;
+          bodyV2 = wlist.length ? `<ul class="vc-wgrid">${wlist.map(w => {
+            const on = pickedSet.has(w.id);
+            const finTags = (w.finishes || []).slice(0, 3).map(f => `<span class="vc-wtag" title="${esc(f.label)}">${esc(f.label)}</span>`).join('')
+              + ((w.finishes || []).length > 3 ? `<span class="vc-wtag">+${w.finishes.length - 3} finishes</span>` : '');
+            const thumb = w.art ? `<img class="vc-wthumb" src="${esc(w.art)}" alt="" loading="lazy">` : '';
+            const canCust = w.owned && (w.hasStock || w.modSlotCount > 0 || (w.finishes && w.finishes.length > 0));
+            const btn3d = w3dGuns[w.id] ? `<button type="button" class="btn small quiet" data-act="wgv2-3d" data-id="${esc(w.id)}" data-label="${esc(w.label)}" title="View modular 3D model">3D</button>` : '';
+            const act = w.owned
+              ? `<span class="vc-wloc vc-wloc--wheel">Owned</span>${canCust ? `<button type="button" class="btn small" data-act="wgv2-cust-open" data-who="${who}" data-id="${esc(w.id)}">Customize</button>` : ''}${btn3d}<button type="button" class="btn small quiet" data-act="wgv2-remove" data-who="${who}" data-spec="${esc(w.spec)}" data-label="${esc(w.label)}"${wgState.applying ? ' disabled' : ''}>Remove</button>`
+              : `<button type="button" class="btn small ${on ? 'primary' : ''} vc-wact is-add" data-act="wgv2-toggle" data-who="${who}" data-id="${esc(w.id)}" aria-pressed="${on}">${ic(on ? 'check' : 'plus')}${on ? 'Selected' : 'Select'}</button>${btn3d}`;
+            return `<li class="vc-wcard vc-wcard--add${on ? ' is-adding' : ''}">
+              ${thumb}
+              <div class="vc-wcard-top"><div class="vc-wcard-info"><span class="vc-wname">${esc(w.label)}</span><span class="vc-wmeta">${w.rows} ${w.rows === 1 ? 'row' : 'rows'} · <code class="vc-whex">0x${esc(w.id)}</code></span></div></div>
+              ${finTags ? `<div class="row" style="flex-wrap:wrap;gap:4px;margin-top:6px">${finTags}</div>` : ''}
+              <div class="vc-wcard-foot">${act}</div></li>`;
+          }).join('')}</ul>` : `<p class="vc-arm-empty">${wc.missingCount === 0 && flt === 'missing' ? `${esc(c.name)} already owns all ${wc.totalCount} weapons in the v2 library!` : 'No v2 weapons match this filter.'}</p>`;
+        }
+
+        const totalMissingBoth = (wgData.characters?.lucia?.missingCount || 0) + (wgData.characters?.jason?.missingCount || 0);
+        fullArmoryV2Card = `<section class="vc-arm-card vc-arm-add" aria-labelledby="vc-arm-v2-h">
+          <div class="vc-arm-card-h">
+            <div><h3 id="vc-arm-v2-h">Full Armory v2, Mods &amp; Finishes <span class="vc-arm-badge fig">${wc.ownedCount}/${wc.totalCount}</span></h3>
+              <p class="vc-arm-sub">All ${wgData.totalWeapons} save-seen base weapons (${wc.totalCount} for ${esc(c.name)}), 572 per-slot mods, 130 direct finishes, 66 stock kits &amp; ${Object.keys(w3dGuns).length} live 3D weapon models. Safe headroom: <b class="fig">${nf.format(wc.headroom)}</b> slots (${nf.format(wc.itemsCount)} / ${nf.format(wc.maxItems)}).</p></div>
+            <div class="vc-arm-card-acts">
+              <button type="button" class="chip-btn${flt === 'missing' ? ' is-on' : ''}" data-act="wgv2-filter" data-filter="missing">Missing (${wc.missingCount})</button>
+              <button type="button" class="chip-btn${flt === 'all' ? ' is-on' : ''}" data-act="wgv2-filter" data-filter="all">All (${wc.totalCount})</button>
+              <button type="button" class="chip-btn${flt === 'workbench' ? ' is-on' : ''}" data-act="wgv2-filter" data-filter="workbench">Workbench (Mods &amp; Finishes)</button>
+              ${flt !== 'workbench' ? `<button type="button" class="chip-btn${finOnly ? ' is-on' : ''}" data-act="wgv2-finonly">Named finishes (${wgData.totalNamedFinishes})</button>` : ''}
+              ${flt !== 'workbench' && pickedSet.size ? `<button type="button" class="btn small primary" data-act="wgv2-apply" data-who="${who}"${wgState.applying ? ' disabled' : ''}>${wgState.applying ? 'Applying…' : `Apply Selected (${pickedSet.size})`}</button><button type="button" class="btn small quiet" data-act="wgv2-clear" data-who="${who}">Clear</button>` : ''}
+              ${flt !== 'workbench' && missingInClassCount > 0 ? `<button type="button" class="btn small" data-act="wgv2-apply-class" data-who="${who}" data-cls="${esc(wcls)}"${wgState.applying ? ' disabled' : ''}>Add All in Class (${missingInClassCount})</button>` : ''}
+              ${flt !== 'workbench' && wc.missingCount > 0 ? `<button type="button" class="btn small" data-act="wgv2-apply-all" data-who="${who}"${wgState.applying ? ' disabled' : ''}>${wgState.applying ? 'Applying…' : `Add All Missing (${esc(c.name)})`}</button>` : ''}
+              ${flt !== 'workbench' && totalMissingBoth > 0 ? `<button type="button" class="btn small quiet" data-act="wgv2-apply-both" data-mode="all"${wgState.applying ? ' disabled' : ''}>Add All for Both</button><button type="button" class="btn small quiet" data-act="wgv2-apply-both" data-mode="stock"${wgState.applying ? ' disabled' : ''}>Add 66 Stock Weapons</button>` : ''}
+            </div>
+          </div>
+          ${classPillsV2}
+          ${bodyV2}
+        </section>`;
+      }
+    }
+
+    return `${warnBlocks}${ownedCard}${addCard}${fullArmoryV2Card}`;
   }
 
   const WE_ATTACH_OPTS = [
@@ -4661,7 +4812,8 @@
       const wmStagedIds = new Set(wmStaged.map(x => x.item));
       const wmFittedIds = new Set((wmGun?.fitted || []).map(x => x.id));
       const WM_CATS = [['mag', 'Magazines & Drums'], ['trigger', 'Full Auto & Triggers'], ['muzzle', 'Muzzles & Suppressors'],
-        ['sight', 'Sights & Optics'], ['barrel', 'Barrels'], ['accs', 'Flashlights & Grips'], ['finish', 'Finishes & Camos'], ['all', 'All Parts']];
+        ['sight', 'Sights & Optics'], ['barrel', 'Barrels'], ['slide', 'Slides & Receivers'], ['frame', 'Frames & Stocks'],
+        ['accs', 'Flashlights & Grips'], ['finish', 'Finishes & Camos'], ['all', 'All Parts']];
       const wmPool = (WM?.catalog || []).filter(p => {
         const isNative = Array.isArray(p.guns) && p.guns.includes(tw.id);
         if (!wmCross && !isNative) return false;
@@ -4685,7 +4837,16 @@
               <input type="checkbox" data-act="wm-cross-toggle"${wmCross ? ' checked' : ''}> <span>Allow Cross-Weapon Parts (Experimental)</span>
             </label>
           </div>
-          <p class="note" style="margin:.35rem 0 .6rem">Fit any native or cross-weapon magazine, Full Auto trigger, suppressor, optic, barrel, grip or finish directly onto <strong>${esc(tw.label)}</strong>’s moddable base kit (<code>${wmGun?.kitId ? '0x' + esc(wmGun.kitId) : 'auto-base-kit'}</code>). Automatically swaps <code>EquippedFlags</code> so the weapon loads fitted in-game.</p>
+          <p class="note" style="margin:.35rem 0 .6rem">Fit any native, same-family, or cross-weapon part onto <strong>${esc(tw.label)}</strong>’s base kit (<code>${wmGun?.kitId ? '0x' + esc(wmGun.kitId) : 'auto-base-kit'}</code>). <strong>PS5-verified:</strong> same-family magazine swaps (e.g. K17 MCD 24-rd stick mag on Klose K17) physically render &amp; boost clip size; foreign parts in native slots create an Invisible Finger Gun. (Full Auto is locked to K17 MCD’s weapon spec; RPG clip is locked to 1.)</p>
+          <div style="margin-bottom:10px">
+            <span class="note" style="display:block;margin-bottom:4px">1-Click Modded Weapon Presets:</span>
+            <div class="inf-mg-pills">
+              <button type="button" class="btn small primary" data-act="wm-preset" data-preset="k17-24-auto" data-who="${who}" data-gun="${esc(tw.id)}" title="PS5-verified on Klose K17: visible 24-round extended stick mag (24-rd clip)">K17 24-Rd Stick Mag (PS5-Verified)</button>
+              <button type="button" class="btn small" data-act="wm-preset" data-preset="max-mag" data-who="${who}" data-gun="${esc(tw.id)}" title="Auto-fits the largest native / same-family extended, long, or drum magazine for this weapon">Max Extended / Long Mag (Auto)</button>
+              <button type="button" class="btn small" data-act="wm-preset" data-preset="finger-gun" data-who="${who}" data-gun="${esc(tw.id)}" title="PS5-verified: swaps core slots to foreign parts so the weapon renders invisible (finger gun)">Invisible Finger Gun (PS5-Verified)</button>
+              <button type="button" class="btn small" data-act="wm-preset" data-preset="boxmag-auto" data-who="${who}" data-gun="${esc(tw.id)}" title="Experimental donor-slot Combat MG Large Box Mag + Full Auto Switch (keeps native parts intact)">Cross-Weapon Box Mag + Full Auto (Exp)</button>
+            </div>
+          </div>
           ${(wmGun?.fitted || []).length ? `<div style="margin-bottom:10px">
             <span class="note" style="display:block;margin-bottom:4px">Currently Fitted on ${esc(tw.label)}:</span>
             <div class="inf-mg-pills">${wmGun.fitted.map(f => `<span class="inf-mg-pill is-on" style="cursor:default;opacity:.92">${esc(f.cat)}: ${esc(f.label)} <small style="opacity:.7">0x${esc(f.slot)}</small></span>`).join('')}</div>
@@ -4786,13 +4947,28 @@
       const rows = by(inv);
       if (!rows.length) return '';
       const keyName = inv ? 'jason' : 'lucia';
+      const AMMO_ICON = {
+        pistol: 'ammo_pistol.svg', pistol_rubber: 'ammo_pistol.svg', revolver: 'ammo_revolver.svg',
+        smg: 'ammo_smg.svg', rifle: 'ammo_rifle.svg', rifle_rubber: 'ammo_rifle.svg',
+        shotgun: 'ammo_shotgun.svg', shotgun_bag: 'ammo_shotgun.svg', sniper: 'ammo_sniper.svg',
+        sniper_non_lethal: 'ammo_sniper.svg', marksman: 'ammo_marksman.svg', mg: 'ammo_mg.svg',
+        minigun: 'ammo_mg.svg', sporting: 'ammo_sporting.svg', launched_rpg: 'ammo_launched_rpg.svg',
+        launched_homing: 'ammo_launched_rpg.svg', speargun: 'ammo_launched_spear.svg',
+        thrown_grenade: 'ammo_thrown_grenade.svg', thrown_bomb: 'ammo_thrown_bomb.svg',
+        thrown_flashbang: 'ammo_thrown_flashbang.svg', molotov: 'ammo_thrown_grenade.svg',
+      };
+      const healList = S.wgv2?.bySlot?.[s.file]?.characters?.[keyName]?.healing || [];
+      const heal = healList.map(h => h.qty > 0
+        ? `<span class="vc-armory-pill" style="display:inline-flex;align-items:center;gap:4px">${esc(h.label)}: <input type="number" min="1" max="99" value="${h.qty}" data-wg-heal-qty="${esc(keyName)}:${esc(h.id)}" style="width:46px;padding:1px 4px;border-radius:5px;background:#170b0e;border:1px solid rgba(255,86,56,0.4);color:#fff;font-size:0.75rem"><button type="button" class="btn small" data-act="wgv2-healing-save" data-who="${keyName}" data-item="${esc(h.id)}" style="padding:1px 6px;font-size:0.7rem">Set</button></span>`
+        : `<span class="vc-armory-pill" title="Existing pocket items only">${esc(h.label)}: 0</span>`).join('');
       const cards = rows.map(a => {
         const id = `mg3-a-${a.inv}-${a.idx}`;
         const key = `${a.inv}:${a.idx}`, nowV = cur(a), cap = a.full || a.max || 1;
         const pct = Math.min(100, Math.max(0, Math.round((nowV / cap) * 100)));
         const isFull = a.full && nowV >= a.full;
+        const iconFile = AMMO_ICON[a.type] || 'fill_ammo.svg';
         return `<div class="field mg3-card mg3-ammo vc-ammo-card${isFull ? ' is-full' : ''}">
-            <div class="mg3-card-head"><span class="mg3-name" id="${id}">${esc(a.label)}</span><span class="vc-ammo-cap fig">${a.full ? `${nf.format(nowV)} / ${nf.format(a.full)}` : nf.format(nowV)}</span></div>
+            <div class="mg3-card-head"><span class="mg3-name" id="${id}"><img class="vc-ammo-ico" src="art/icons/${iconFile}" alt="" width="18" height="18">${esc(a.label)}</span><span class="vc-ammo-cap fig">${a.full ? `${nf.format(nowV)} / ${nf.format(a.full)}` : nf.format(nowV)}</span></div>
             <div class="vc-ammo-bar" aria-hidden="true"><span data-abar="${key}" data-amax="${cap}" style="width:${pct}%"></span></div>
             <p class="mg3-now"><span>In save:</span> <b class="fig">${a.full ? `${nf.format(a.value)} of ${nf.format(a.full)}` : nf.format(a.value)}</b></p>
             <div class="inputs" data-scope="ammo-${inv}">${cell({kind: 'ammo', key, label: /^(thrown|molotov)/.test(a.type) ? 'How many' : 'Rounds', value: a.value, display: String(a.value), unit: 'count', type: 'int', min: 1, max: a.max,
@@ -4803,13 +4979,14 @@
       }).join('');
       return `<section class="group mg3-who vc-armory-who vc-armory-who--${keyName}" aria-labelledby="mg3-ammo-${inv}">
         <div class="vc-armory-who-h">
-          <div class="vc-armory-who-l"><h3 id="mg3-ammo-${inv}">${person(keyName, who)}</h3><span class="vc-armory-pill${toFill(inv) ? '' : ' is-ok'}">${status(inv)}</span></div>
+          <div class="vc-armory-who-l"><h3 id="mg3-ammo-${inv}">${person(keyName, who)}</h3><span class="vc-armory-pill${toFill(inv) ? '' : ' is-ok'}">${status(inv)}</span>${heal}</div>
           <div class="head-actions"><button class="btn small" data-act="fillall" data-scope="ammo-${inv}" ${toFill(inv) ? '' : 'disabled'}>Refill all ${who}</button></div>
         </div>
         <div class="mg3-cards">${cards}</div></section>`;
     };
+    const bothToFill = toFill(0) + toFill(1);
     return `<div class="vc-arm-room">
-      ${(d.ammo || []).length ? block(0, 'Lucia') + block(1, 'Jason') : empty('Neither character is carrying ammo in this save.', 'ammo')}
+      ${(d.ammo || []).length ? `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn small primary" data-act="wgv2-fill-both-ammo"${bothToFill ? '' : ' disabled'}>Refill all ammo (Lucia + Jason)</button></div>${block(0, 'Lucia')}${block(1, 'Jason')}` : empty('Neither character is carrying ammo in this save.', 'ammo')}
       <section class="vc-arm-card vc-arm-mammo">
         <div class="vc-arm-card-h"><div><h3>Missing ammo types</h3><p class="vc-arm-sub">Add ammo types Lucia or Jason don’t have yet (including Grenade Launcher, RPG, Flare Gun, Coil Shocker &amp; Speargun).</p></div></div>
         ${missingAmmoSection(s, d)}
@@ -5594,15 +5771,16 @@
   // ---- Wardrobe and gear: add items from the item catalogue (engine/items.py) to Lucia's or Jason's inventory. The
   // catalogue (GET /api/items/catalog) is read once; what each character has (GET /api/items) per save. Lists show a page
   // of rows at a time, so a category of 1,000 items never puts 1,000 rows on the page. Item names are the game's.
-  const WD_CATS = [['tops', 'Tops', 1], ['bottoms', 'Bottoms', 1], ['shoes', 'Shoes', 1], ['hats', 'Hats and masks', 1], ['glasses', 'Glasses', 1],
+  const WD_CATS = [['tops', 'Tops', 1], ['bottoms', 'Bottoms', 1], ['shoes', 'Shoes', 1], ['hats', 'Hats', 1],
+    ['helmets', 'Helmets', 1], ['masks', 'Masks & balaclavas', 1], ['glasses', 'Glasses', 1], ['armour', 'Armour & tactical gear', 1],
     ['jewellery', 'Jewellery and watches', 1], ['underwear', 'Underwear and swimwear', 1], ['bags', 'Bags and gloves', 1], ['other', 'Other clothing', 1],
     ['npc', 'Worn by other characters'], ['npcwear', 'NPC chains & clothes'],
     ['cosmetics', 'Makeup, nails and grillz'], ['piercings', 'Piercings'], ['hair', 'Hair'], ['tattoos', 'Tattoos'], ['eyecolour', 'Eye colour'], ['phone', 'Phone cases and mods'],
     ['weapons', 'Weapons'], ['gear', 'Weapon parts']];
-  const WD_CAT_ICON = {tops: 'shirt', bottoms: 'pants', shoes: 'shoe', hats: 'hat', glasses: 'glasses', jewellery: 'gem', underwear: 'tag',
+  const WD_CAT_ICON = {tops: 'shirt', bottoms: 'pants', shoes: 'shoe', hats: 'hat', helmets: 'hat', masks: 'mask', glasses: 'glasses', armour: 'armour', jewellery: 'gem', underwear: 'tag',
     bags: 'bag', other: 'hanger', npc: 'hanger', npcwear: 'sparkles', cosmetics: 'sparkles', piercings: 'gem', hair: 'scissors', tattoos: 'palette', eyecolour: 'eye', phone: 'phone', weapons: 'gun', gear: 'wrench'};
   const WD_STYLE_GROUPS = [
-    ['Clothing', ['tops', 'bottoms', 'shoes', 'hats', 'glasses', 'jewellery', 'underwear', 'bags', 'other', 'npc', 'npcwear']],
+    ['Clothing', ['tops', 'bottoms', 'shoes', 'hats', 'helmets', 'masks', 'glasses', 'armour', 'jewellery', 'underwear', 'bags', 'other', 'npc', 'npcwear']],
     ['Salon & body', ['cosmetics', 'piercings', 'hair', 'tattoos', 'eyecolour'], true],
     ['Phone cases and mods', ['phone']],
   ];
@@ -5731,6 +5909,14 @@
     try {
       const r = await api('/api/models3d');
       S.models3d = r && r.assets ? r : {failed: 'request_failed'};
+      // Route remote assetsBase (e.g. savegarage.dev/assets3d/) through our same-origin backend proxy
+      // so browsers never hit Cloudflare/Origin 403 blocks on manifest.json, thumbs, carpics, or .glb models.
+      if (S.models3d.assets?.base && /^https?:\/\//i.test(S.models3d.assets.base)) {
+        const cur = location.href.split(/[?#]/)[0];
+        const dir = cur.endsWith('/') ? cur : cur + '/';
+        S.models3d.assets.remoteBase = S.models3d.assets.base;
+        S.models3d.assets.base = new URL('api/models3d/asset/', dir).href;
+      }
       if (S.models3d.assets?.base) S.models3d.manifest = await m3dManifest(S.models3d.assets.base);
     } catch (e) {
       // no engine behind the page (savegarage.dev's demo): the assets on the page's own site, if it has them
@@ -5747,12 +5933,17 @@
   // and vehicles keyed by hash), still read for vehicles
   async function m3dManifest(base) {
     try {
-      const r = await fetch(new URL('manifest.json', base).href, {credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', cache: 'no-cache', signal: AbortSignal.timeout(15000)});
+      const same = (() => { try { return new URL(base).origin === location.origin; } catch { return false; } })();
+      const fopts = (ms) => ({credentials: same ? 'same-origin' : 'omit', referrerPolicy: 'no-referrer', mode: same ? 'same-origin' : 'cors', cache: 'default', signal: AbortSignal.timeout(ms)});
+      const r = await fetch(new URL('manifest.json', base).href, fopts(45000));
       if (!r.ok) return null;
       const j = await r.json(), out = {bases: {}, garments: {}, vehicles: {}, garage: {}, chars: {}, items: {lucia: {}, jason: {}}};
       // the web3d export's format (1.51.0): cars made of a body and parts, per configuration (garage3d.js readGarage)
       if (String(j?.format || '').startsWith('save-garage-web3d/')) {
         try { const g3 = await g3dModule(); out.garage = g3.readGarage(j, base); G3D_MOD_SYNC ||= g3; } catch { /* no cars then */ }   // (G3D_MOD_SYNC: a parked car's picture is its closest configuration's)
+        if (j.weapons && j.weapons.format === 'save-garage-weapons/1') {
+          out.weapons = { base, models: j.weapons.models || {}, guns: j.weapons.guns || {} };
+        }
       }
       // and Lucia's and Jason's hair models (1.51.0: Story hairstyles' 3D buttons), by hair kit; the biggest file where
       // the export has two for one kit (a short stub and the whole style)
@@ -5818,21 +6009,21 @@
         // the catalogue's garment pictures (tools/thumbs3d), when the assets have them
         out.thumbs = {lucia: new Set(), jason: new Set()};
         try {
-          const t = await fetch(new URL('thumbs/manifest.json', base).href, {credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', cache: 'no-cache', signal: AbortSignal.timeout(15000)});
+          const t = await fetch(new URL('thumbs/manifest.json', base).href, fopts(15000));
           const tj = t.ok ? await t.json() : null;
           if (tj?.format === 'save-garage-thumbs/1') for (const w of ['lucia', 'jason']) out.thumbs[w] = new Set((tj.items?.[w] || []).filter(id => hex(id, 8)));
         } catch { /* no pictures: the cards show an icon */ }
         // the hairstyles' pictures (tools/thumbs3d --hair: each hair kit on the character's head), for Story hairstyles
         out.hairThumbs = {lucia: new Set(), jason: new Set()};
         try {
-          const t = await fetch(new URL('thumbs/hair/manifest.json', base).href, {credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', cache: 'no-cache', signal: AbortSignal.timeout(15000)});
+          const t = await fetch(new URL('thumbs/hair/manifest.json', base).href, fopts(15000));
           const tj = t.ok ? await t.json() : null;
           if (tj?.format === 'save-garage-hair-thumbs/1') for (const w of ['lucia', 'jason']) out.hairThumbs[w] = new Set((tj.items?.[w] || []).filter(id => hex(id, 8)));
         } catch { /* no pictures: the cards show the scissors */ }
         // the Garage's car pictures (1.55.0, tools/carpics), when the assets have them
         out.carpics = null;
         try {
-          const t = await fetch(new URL('carpics/manifest.json', base).href, {credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', cache: 'no-cache', signal: AbortSignal.timeout(15000)});
+          const t = await fetch(new URL('carpics/manifest.json', base).href, fopts(15000));
           out.carpics = gaCarpics(t.ok ? await t.json() : null, base);
         } catch { /* no pictures: the cars keep the pictures the page has */ }
         out.web3d = true;
@@ -5916,6 +6107,19 @@
       if (it) return {from: 'assets', src: m3dTier(it.src), tint: it.tint, slot: it.slot, who: A.items[who]?.[key] ? who : other, item: key};
       const a = A?.garments?.[key];
       if (a) return {from: 'assets', src: a.src, tint: a.tint, slot: a.slot};
+      // Sibling family fallback: reuse a live savegarage.dev 3D mesh from the same garment family (with this variant's true swatch color)
+      // before falling back to six.mics.dev, whose legacy glb/clothing_* paths return HTTP 404.
+      const fam = gg3Of(key)?.fam;
+      if (fam && Array.isArray(fam.items) && A?.items) {
+        const famWho = fam.who === 'jason' ? 'jason' : fam.who === 'lucia' ? 'lucia' : who;
+        const sibId = fam.items.find(id => A.items[famWho]?.[id] || A.items[who]?.[id] || A.items[other]?.[id]);
+        if (sibId) {
+          const sibW = A.items[famWho]?.[sibId] ? famWho : A.items[who]?.[sibId] ? who : other;
+          const sib = A.items[sibW][sibId];
+          const vRgb = gg3Of(key)?.rgb;
+          return {from: 'assets', src: m3dTier(sib.src), tint: vRgb || sib.tint, slot: sib.slot, who: sibW, item: key};
+        }
+      }
       const sx = six?.garments?.[key];
       if (sx) {
         const meshopt = /^(?:customizer|closet_game|shopbd)\//.test(sx[0]);
@@ -6249,8 +6453,19 @@
     return ch._w3d;
   }
   function w3dItem(who, id) {
-    const web = S.models3d?.manifest?.items?.[who]?.[id];
+    const itemsMap = S.models3d?.manifest?.items;
+    const web = itemsMap?.[who]?.[id];
     if (web) return web;
+    // Sibling family fallback: reuse a live savegarage.dev 3D mesh from the same garment family (tinted with this variant's swatch color)
+    const fam = gg3Of(id)?.fam;
+    if (fam && Array.isArray(fam.items) && itemsMap?.[who]) {
+      const sibId = fam.items.find(x => itemsMap[who][x]);
+      if (sibId) {
+        const sib = itemsMap[who][sibId];
+        const vRgb = gg3Of(id)?.rgb || sib.rgb;
+        return {...sib, rgb: vRgb, tint: vRgb || sib.tint, similar: true};
+      }
+    }
     const sx = S.models3d?.six?.on && S.models3d.six.garments?.[id];
     if (!sx) return null;
     const {slot, covers} = w3dSixSlot(sx[0], id);
@@ -6261,6 +6476,150 @@
     };
   }
   const w3dReady = who => !!w3dChar(who) && W3.failed !== 'webgl' && W3.failed !== 'module';
+  // Body Sliders live 3D preview & region filter (ui/body-preview.js) inside NPC Swaps
+  const BS = {preview: null, host: null, who: '', quality: 'web', region: 'All', fit: 'base', token: 0};
+  function bsClose() {
+    BS.token++;
+    if (BS.preview) { try { BS.preview.dispose(); } catch {} BS.preview = null; }
+    BS.host = null;
+  }
+  function bsReadAmounts(who) {
+    const s = slotOf(S.slot), cl = s ? S.items[s.file]?.charLooks : null;
+    const sliders = Array.isArray(cl?.sliders) ? cl.sliders : [];
+    const savedShape = cl?.characters?.[who]?.shape || {};
+    const draftShape = (s ? draftOf(s.file)?.charLooks?.[who]?.shape : null) || {};
+    const current = {}, saved = {};
+    for (const sl of sliders) {
+      const opts = Array.isArray(sl.opts) ? sl.opts : [];
+      const sk = savedShape[sl.id] || '';
+      const si = sk ? opts.findIndex(([, k]) => k === sk) : -1;
+      if (si >= 0) saved[sl.name] = Number(opts[si][0]) || 0;
+      const inp = document.getElementById(`vc-sl-${who}-${sl.id}`);
+      if (inp) {
+        const idx = parseInt(inp.value, 10) || 0;
+        if (idx > 0 && opts[idx - 1]) current[sl.name] = Number(opts[idx - 1][0]) || 0;
+      } else {
+        const ck = Object.prototype.hasOwnProperty.call(draftShape, sl.id) ? draftShape[sl.id] : sk;
+        const ci = ck ? opts.findIndex(([, k]) => k === ck) : -1;
+        if (ci >= 0) current[sl.name] = Number(opts[ci][0]) || 0;
+      }
+    }
+    return {current, saved};
+  }
+  function bsSyncAmounts(who) {
+    if (!BS.preview || BS.who !== who) return;
+    const {current, saved} = bsReadAmounts(who);
+    BS.preview.update(current, saved);
+  }
+  function bsApplyRegion(det, region) {
+    if (!det) return;
+    BS.region = region || 'All';
+    for (const b of det.querySelectorAll('[data-region]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.region === BS.region));
+    }
+    const list = det.querySelector('.cl-sl-list');
+    if (list) {
+      let curHead = null, headHasVisible = false;
+      for (const child of list.children) {
+        if (child.classList.contains('cl-sl-g')) {
+          if (curHead) curHead.hidden = !headHasVisible;
+          curHead = child;
+          headHasVisible = false;
+        } else if (child.classList.contains('cl-sl')) {
+          const show = BS.region === 'All' || child.dataset.part === BS.region;
+          child.hidden = !show;
+          if (show) headHasVisible = true;
+        }
+      }
+      if (curHead) curHead.hidden = !headHasVisible;
+    }
+    BS.preview?.highlight(BS.region === 'All' ? '' : BS.region);
+  }
+  function bsOutfitItems(who, fitKey) {
+    if (fitKey === 'base') return [];
+    const s = slotOf(S.slot), ch = s ? S.items[s.file]?.outfits?.[who] : null;
+    const looks = Array.isArray(ch?.saved) ? ch.saved : [];
+    const idx = parseInt(String(fitKey || '').replace(/^saved:/, ''), 10);
+    const items = Number.isFinite(idx) && looks[idx]?.items ? looks[idx].items : [];
+    return items.map(id => w3dItem(who, id)).filter(Boolean);
+  }
+  function bsMount() {
+    const det = main.querySelector('[data-npc-sliders]');
+    const host = det?.open ? det.querySelector('[data-body-preview]') : null;
+    if (!host) { bsClose(); return; }
+    const who = host.dataset.bodyPreview === 'jason' ? 'jason' : 'lucia';
+    bsApplyRegion(det, BS.region);
+    if (!det._bsBound) {
+      det._bsBound = true;
+      det.addEventListener('click', ev => {
+        const rb = ev.target.closest('[data-region]');
+        if (rb) { bsApplyRegion(det, rb.dataset.region); return; }
+        const dot = ev.target.closest('[data-dot]');
+        if (dot) {
+          const next = BS.region === dot.dataset.dot ? 'All' : dot.dataset.dot;
+          bsApplyRegion(det, next);
+        }
+      });
+    }
+    const selModel = host.querySelector('[data-bs-model]');
+    const selFit = host.querySelector('[data-bs-fit]');
+    const selQ = host.querySelector('[data-m3q]');
+    if (selModel && !selModel.options.length) {
+      const nm = who === 'jason' ? 'Jason (Base 3D)' : 'Lucia (Base 3D)';
+      selModel.innerHTML = `<option value="own">${esc(nm)}</option><option value="mannequin">Mannequin (Fast)</option>`;
+      selModel.value = 'own';
+    }
+    if (selFit && !selFit.options.length) {
+      const s = slotOf(S.slot), savedLooks = s ? (S.items[s.file]?.outfits?.[who]?.saved || []) : [];
+      const opts = ['<option value="base">Base body (no clothes)</option>'];
+      savedLooks.forEach((o, i) => {
+        if (o && Array.isArray(o.items) && o.items.length) {
+          opts.push(`<option value="saved:${i}">Saved Outfit ${i + 1}${o.name ? ' — ' + esc(o.name) : ''}</option>`);
+        }
+      });
+      selFit.innerHTML = opts.join('');
+      selFit.value = BS.fit && [...selFit.options].some(o => o.value === BS.fit) ? BS.fit : 'base';
+    }
+    if (selQ) selQ.value = BS.quality;
+    if (!host._bsSelBound) {
+      host._bsSelBound = true;
+      const reload = () => {
+        BS.quality = selQ?.value || 'web';
+        BS.fit = selFit?.value || 'base';
+        BS.host = null;
+        bsMount();
+      };
+      selModel?.addEventListener('change', reload);
+      selFit?.addEventListener('change', reload);
+      selQ?.addEventListener('change', reload);
+    }
+    if (BS.host === host && BS.who === who && BS.preview) {
+      bsSyncAmounts(who);
+      return;
+    }
+    bsClose();
+    BS.host = host;
+    BS.who = who;
+    const tok = ++BS.token;
+    const useMannequin = selModel?.value === 'mannequin';
+    const quality = BS.quality === 'simple' ? 'web' : BS.quality;
+    Promise.all([import('./viewer3d.js'), import('./body-preview.js')]).then(([vmod, bmod]) => {
+      if (tok !== BS.token || !host.isConnected) return;
+      const prev = bmod.createPreview(host, who, vmod, s => s, quality);
+      BS.preview = prev;
+      const {current, saved} = bsReadAmounts(who);
+      prev.update(current, saved);
+      prev.highlight(BS.region === 'All' ? '' : BS.region);
+      if (!useMannequin && BS.quality !== 'simple') {
+        const ch = w3dChar(who);
+        if (ch) prev.load(ch, bsOutfitItems(who, BS.fit), {model: 'own', name: who === 'jason' ? 'Jason' : 'Lucia'});
+      }
+    }).catch(err => {
+      const st = host.querySelector('.bs-status');
+      if (st) st.textContent = '3D unavailable';
+      console.warn('Body preview failed:', err);
+    });
+  }
   // the game's whole look for an outfit (high detail only: on Light the outfit is put together from its pieces)
   const w3dLook = (who, id) => (id && m3dIsHd() && S.models3d?.manifest?.looks?.[who]?.[id]) || null;
   // the status line's words (the page's translation turns the number into {0})
@@ -6554,7 +6913,15 @@
       const wa = oeWSlot(c, b.dataset.id), un = gone.filter(k => { const z = oeWSlot(c, k); return !wa || !z || wa !== z; });
       if (un.length) W3E.layer = {file: s.file, who, sel, id: b.dataset.id, before, after: kits};
     }
-    oeSet(s.file, who, sel, {...t, kits});
+    const needAllow = a === 'w3d-wear' && !!tryOnOf(b.dataset.id);
+    const needUntested = a === 'w3d-wear' && !!(c?._unt?.has(b.dataset.id));
+    if (needAllow || needUntested) {
+      const dr = (draftOf(s.file).outfitEditor ||= {});
+      const dc = (dr[who] ||= {slots: {}});
+      if (needAllow) dc.acknowledgeUnverified = true;
+      if (needUntested) dc.allowUntested = true;
+    }
+    oeSet(s.file, who, sel, {...t, kits, ...(needAllow ? {allowUnwritten: true} : {})});
     wdRender(true);
     const maskOn = a === 'w3d-wear' && oeMasks(s.file).has(b.dataset.id) ? T(MASK_TIP) : '';   // 1.55.0: the car trunk tip
     if (gone.length && a === 'w3d-wear') toast(`In place of: ${gone.map(k => w3eNice(w3dName(k, who), who, k)).join(', ')}${maskOn ? '. ' + maskOn : ''}`, 'info', {act: 'oe-undo', label: T('Undo')});
@@ -6571,7 +6938,7 @@
   // through the Outfit editor's own path (oeSet: Undo and the engine's refusals as before); the engine's check runs by
   // itself after each change, and its findings show on the pieces and above Save outfit. With no 3D models (or no
   // WebGL) the same layout shows the outfit's picture and the item catalogue's clothes.
-  const W3E = {cat: 'all', sub: 'all', q: '', limit: 36, sheet: false, adv: false, open: new Set(), order: null, top: null, typed: false, layer: null, code: ''};   // typed: a search was just typed (w3ePicker may go to Everything)
+  const W3E = {cat: 'all', sub: 'all', q: '', limit: 250, sheet: false, adv: false, open: new Set(), order: null, top: null, typed: false, layer: null, code: ''};   // typed: a search was just typed (w3ePicker may go to Everything)
   // the picker remembers its category and search for the session (the page loads again after an update, say), and its
   // place in the list while the same list shows (W3E.top: {list, y}, kept as it scrolls)
   const W3E_KEY = 'sg-w3e-picker';
@@ -6583,7 +6950,7 @@
   }, {capture: true, passive: true});
   // the picker's categories, plain words with an icon each
   const W3E_TOP = [['tops', 'Tops', 'shirt'], ['bottoms', 'Bottoms', 'pants'], ['shoes', 'Shoes', 'shoe'], ['hats', 'Hats', 'hat'],
-    ['masks', 'Masks', 'mask'], ['gloves', 'Gloves', 'glove'], ['glasses', 'Glasses', 'glasses'], ['gear', 'Armour & gear', 'armour'],
+    ['helmets', 'Helmets', 'hat'], ['masks', 'Masks', 'mask'], ['gloves', 'Gloves', 'glove'], ['glasses', 'Glasses', 'glasses'], ['gear', 'Armour & gear', 'armour'],
     ['jewellery', 'Jewellery', 'gem'], ['under', 'Underwear & swim', 'heart'], ['full', 'Full outfits', 'hanger'], ['other', 'Other', 'bag'],
     ['npc', 'Worn by other characters', 'user']];   // 1.52.0: as under Clothing & style; a garment's own category keeps it too (w3eIn)
   // the subcategories: a garment's type word first (socks are shoes, a holster is other), then its body slot
@@ -6599,7 +6966,7 @@
     full: [['dresses', 'Dresses', /dress|gown/], ['jumpsuits', 'Jumpsuits & Overalls', /jumpsuit|overall|boiler|coverall|onesie|scrub/]],
     feet: [['sneakers', 'Sneakers', /sneaker|trainer|runner|skate/], ['boots', 'Boots', /boot/], ['sandals', 'Sandals & Flip-flops', /sandal|flip|slide/],
       ['socks', 'Socks', /sock/], ['shoes', 'Shoes', /shoe|loafer|heel|flat|pump|oxford/]],
-    acc: [['hats', 'Hats', /hat|cap|beanie|helmet|bandana|visor/], ['glasses', 'Glasses', /glass|shade|goggle/], ['masks', 'Masks', /mask|balaclava|gaiter/],
+    acc: [['helmets', 'Helmets', /helmet|hard.?hat/], ['hats', 'Hats', /hat|cap|beanie|bandana|visor/], ['glasses', 'Glasses', /glass|shade|goggle/], ['masks', 'Masks', /mask|balaclava|gaiter/],
       ['neck', 'Necklaces', /neck|chain|choker|scarf|pendant|tie/], ['ears', 'Earrings', /earring|piercing|stud|hoop/],
       ['wrist', 'Watches & Bracelets', /watch|bracelet|bangle|wrist/], ['gloves', 'Gloves', /glove/], ['bags', 'Bags', /bag|backpack|purse|satchel/]],
     equip: [['belts', 'Belts', /belt|attachment|pouch/], ['holsters', 'Holsters', /holster/], ['armour', 'Armour', /armou?r|kevlar|plate/],
@@ -6609,7 +6976,7 @@
   const W3E_SLOT_CAT = {top: 'tops', outer: 'tops', bottom: 'bottoms', full: 'full', feet: 'feet', hat: 'acc', mask: 'acc', neck: 'acc', watch: 'acc', bracelet: 'acc', gloves: 'acc', accessory: 'acc'};
   // the item catalogue's categories, for the clothes picked without the 3D models
   // (piercings: earrings the Outfit editor writes like any wardrobe item, 1.52.0)
-  const W3E_WD_CAT = {tops: 'tops', bottoms: 'bottoms', shoes: 'feet', hats: 'acc', glasses: 'acc', jewellery: 'acc', piercings: 'acc', underwear: 'under', bags: 'acc', other: 'other'};
+  const W3E_WD_CAT = {tops: 'tops', bottoms: 'bottoms', shoes: 'feet', hats: 'acc', helmets: 'acc', masks: 'acc', glasses: 'acc', armour: 'equip', jewellery: 'acc', piercings: 'acc', underwear: 'under', bags: 'acc', other: 'other'};
   // a garment's type word: from its name (garment_s01_<type>_...), the catalogue's or the models' own
   function w3eType(who, id) {
     const n = WDX?.byId?.get(id)?.n || w3dItem(who, id)?.n || '';
@@ -6619,16 +6986,24 @@
   function w3eCatOf(who, id) {
     const e = WDX?.byId?.get(id), t = tryOnOf(id);
     if (t) {
-      const top = t.sub === 'masks' ? 'masks'
+      const lbl = String(S.catalog?.labels?.[id]?.[0] || t.name || '');
+      const isHelm = t.cat === 'helmets' || t.sub === 'helmets' || /helmet|hard hat/i.test(lbl);
+      const top = isHelm ? 'helmets'
+        : t.sub === 'masks' ? 'masks'
         : t.sub === 'gloves' ? 'gloves'
         : ['bags', 'armour', 'belts', 'holsters', 'badges'].includes(t.sub) ? 'gear'
         : (t.cat || 'full');
-      return {top, sub: t.sub || 'more', type: 'costume', npc: true};
+      return {top, sub: isHelm ? 'helmets' : (t.sub || 'more'), type: 'costume', npc: true};
     }
     return {...w3eCatOf1(who, id), npc: !!(e?.wb || e?.wm)};
   }
   function w3eCatOf1(who, id) {
     const g0 = w3dItem(who, id), t = w3eType(who, id), e = WDX?.byId?.get(id);
+    const lbl = String(S.catalog?.labels?.[id]?.[0] || e?.t || e?.n || '');
+    // Route all 46 official slot 54c8d2be helmets + any helmet/hard-hat named piece straight to the dedicated Helmets tab
+    if (e?.s === '54c8d2be' || /\b(?:helmet|hard hat|hardhat)\b/i.test(lbl) || /helmet/.test(t)) return {top: 'helmets', sub: 'helmets', type: t || 'helmet'};
+    // Route slot 1078a25f (belts, holsters & tactical gear) into Armour & gear instead of burying in Other
+    if (e?.s === '1078a25f') return {top: 'gear', sub: /holster/i.test(lbl) ? 'holsters' : /armou?r/i.test(lbl) ? 'armour' : 'belts', type: t || 'gear'};
     // a model on the generic accessory slot (most of those added for the catalogue: glasses, specs, balaclavas, rings,
     // corsets) goes by the catalogue's own category, as one without a model does
     const g = g0 && !(g0.slot === 'accessory' && W3E_WD_CAT[e?.cat] && e.cat !== 'other') ? g0 : null;
@@ -6645,7 +7020,7 @@
     const top = cat === 'tops' ? (['bras', 'swim', 'corsets'].includes(sub) ? 'under' : 'tops')
       : cat === 'bottoms' ? (sub === 'under' ? 'under' : 'bottoms') : cat === 'feet' ? 'shoes' : cat === 'full' ? 'full'
       : cat === 'equip' ? 'gear'
-      : cat === 'acc' ? (sub === 'masks' ? 'masks' : sub === 'gloves' ? 'gloves' : sub === 'hats' ? 'hats' : sub === 'glasses' ? 'glasses' : sub === 'bags' ? 'gear' : ['neck', 'ears', 'wrist'].includes(sub) ? 'jewellery' : 'other')
+      : cat === 'acc' ? (sub === 'helmets' ? 'helmets' : sub === 'masks' ? 'masks' : sub === 'gloves' ? 'gloves' : sub === 'hats' ? 'hats' : sub === 'glasses' ? 'glasses' : sub === 'bags' ? 'gear' : ['neck', 'ears', 'wrist'].includes(sub) ? 'jewellery' : 'other')
       : 'other';
     return {top, sub, type: t};
   }
@@ -6668,8 +7043,12 @@
   // wear in the game's own data (the catalogue's wb and wm, engine npcgarments.py), which has no subcategories
   const w3eIn = (x, k) => x.top === k || (k === 'npc' && x.npc);
   const w3eKindName = (who, id) => { const k = w3eCatOf(who, id); return k.sub !== 'more' && W3E_SUB_NAME[k.sub] ? W3E_SUB_NAME[k.sub] : w3eTopName(k.top); };
-  // a name a person reads: no hash in it (the hash is under Advanced options)
-  const w3eNice = (name, who, id) => String(name || '').replace(/\s*\(?0x[0-9a-f]{6,8}\)?/ig, '').trim() || w3eKindName(who, id);
+  // a name a person reads: keep explicit hash tags on extra numbered variants (e.g. Motorcycle Helmet #9 (0x4904236D))
+  const w3eNice = (name, who, id) => {
+    const s = String(name || '').trim();
+    if (/#\d+\s*\(0x[0-9a-f]{8}\)/i.test(s)) return s;
+    return s.replace(/\s*\(?0x[0-9a-f]{6,8}\)?/ig, '').trim() || w3eKindName(who, id);
+  };
   // ---- Garment families (1.53.0, engine/garmentfamilies.py, sent with the catalogue as 'families'): garments grouped the
   // way the game groups them, one garment model and style (the item database's name label) with its colours as variants.
   // DISPLAY ONLY: a colour picked still writes that variant's own item hash, by the same data-act and payload as before.
@@ -6765,23 +7144,22 @@
         const code = who === 'jason' ? 'J' : 'L', has = new Set(out.map(x => x.id));
         for (const e of WDX.byId.values()) if (e.l === 4 && e.c.includes(code) && W3E_WD_CAT[e.cat] && !has.has(e.id)) {
           has.add(e.id);
-          const gf = gg3Of(e.id);
+          const gf = tryOnOf(e.id) ? null : gg3Of(e.id);
           out.push({id: e.id, model: gf ? 'f' + gf.fam.key : 'i' + e.id, ...named(e.id, () => gnParts(e.id)?.[0] || wdName(e, S.catalog?.types || {})), tag: '', rgb: null, ...w3eCatOf(who, e.id)});
         }
       }
     } else {
       const code = who === 'jason' ? 'J' : 'L', seen = new Set();
       const add = id => { if (seen.has(id)) return; seen.add(id); const e = WDX.byId.get(id);
-        const gf = gg3Of(id);
+        const gf = tryOnOf(id) ? null : gg3Of(id);
         out.push({id, model: gf ? 'f' + gf.fam.key : 'i' + id, ...named(id, () => gnParts(id)?.[0] || (e ? wdName(e, S.catalog?.types || {}) : '')), tag: '', rgb: null, ...w3eCatOf(who, id)}); };
       for (const e of WDX.byId.values()) if (e.l === 4 && e.c.includes(code) && W3E_WD_CAT[e.cat]) add(e.id);
       for (const id of Object.keys(c?.shown || {})) add(id);
     }
-    // 1.53.1: the other characters' pieces offered to try on (tryOnOf), one tile each, with no 3D model yet
+    // 1.53.1: the other characters' pieces offered to try on (tryOnOf), one tile each so every variant is visible
     for (const [id, t] of Object.entries(S.catalog?.tryOn || {})) {
       if (t.who !== who || out.some(x => x.id === id)) continue;
-      const gf = gg3Of(id);
-      out.push({id, model: gf ? 'f' + gf.fam.key : 'i' + id, ...named(id, () => gnParts(id)?.[0] || ''), tag: '', rgb: null, ...w3eCatOf(who, id)});
+      out.push({id, model: 'i' + id, ...named(id, () => gnParts(id)?.[0] || ''), tag: '', rgb: null, ...w3eCatOf(who, id)});
     }
     return (W3EC[who] = out);
   }
@@ -7106,15 +7484,17 @@
       return `<button type="button" class="w3e-catb${on ? ' is-on' : ''}${n ? '' : ' is-none'}${w ? ' wd3-has' : ''}" data-act="w3e-cat" data-k="${k}" aria-pressed="${on}">${pic}<span>${esc(l)}</span>${count(n)}${k !== 'all' && wornIn(k) ? `<span class="w3e-dot" title="${esc(T('Something worn is in here'))}"></span>` : ''}</button>`; };
     const subN = k => tilesOf(hits.filter(x => inCat(x) && (k === 'all' || x.sub === k)));
     const tile = k => {
-      const x = k.x, on = k.xs.filter(y => worn.has(y.id)), w = on.length > 0, st = x.other ? {k: 'ok'} : w3eStatus(c, who, (on[0] || x).id, [...worn], allow);
+      const x = k.x, on = k.xs.filter(y => worn.has(y.id)), w = on.length > 0;
+      const effAllow = id => allow || !!tryOnOf(id);
+      const st = x.other ? {k: 'ok'} : w3eStatus(c, who, (on[0] || x).id, [...worn], effAllow((on[0] || x).id));
       if (x.other) return w3eOtherTile(k, x);
-      const off = q => q.k === 'no' || q.k === 'untested';
-      const bad = off(st) && (w || !k.xs.some(y => !off(w3eStatus(c, who, y.id, [...worn], allow))));
+      const off = q => q.k === 'no';
+      const bad = off(st) && (w || !k.xs.some(y => !off(w3eStatus(c, who, y.id, [...worn], effAllow(y.id)))));
       const gf = x.model[0] === 'f' ? gg3Of(x.id)?.fam : null, name = gf ? gg3Name(gf, x.name) : x.name;
       // each colour's words: the game's colour name (or the colour word), else its own name; an estimated one says so
       const cname = y => gg3ColourLabel(y.id) || (y.name !== name ? y.name : '') || w3eTag(y.tag);
-      const open = W3E.open.has(x.model), max = open ? 60 : 9, swx = k.xs.length > 1 ? k.xs : [];
-      const sw = swx.length ? `<span class="w3e-sws gg3-sws" role="group" aria-label="${esc(`${T('Colours')}: ${name}`)}">${swx.slice(0, max).map(y => { const yon = worn.has(y.id), lab = cname(y) || y.name, nope = ['no', 'untested'].includes(w3eStatus(c, who, y.id, [...worn], allow).k);
+      const open = W3E.open.has(x.model), max = open ? 60 : 12, swx = k.xs.length > 1 ? k.xs : [];
+      const sw = swx.length ? `<span class="w3e-sws gg3-sws" role="group" aria-label="${esc(`${T('Colours')}: ${name}`)}">${swx.slice(0, max).map(y => { const yon = worn.has(y.id), lab = cname(y) || y.name, nope = w3eStatus(c, who, y.id, [...worn], effAllow(y.id)).k === 'no';
           return `<button type="button" class="w3e-sw gg3-sw${yon ? ' is-on' : ''}${nope ? ' is-x' : ''}${words.length && score.has(y) && !k.xs.every(z => score.has(z)) ? ' gg3-hit' : ''}${y.id === x.id ? ' is-cur' : ''}" style="--sw: ${esc(gg3Rgb(y.id, y))}" data-act="${yon ? 'oe-remove' : 'w3d-wear'}" data-id="${y.id}" data-gg3-pic="${esc(w3eThumb(who, y.id))}" data-gg3-name="${esc(lab)}" aria-pressed="${yon}" title="${esc(lab)}" aria-label="${esc(`${T(yon ? 'Remove' : 'Try on')} ${name}, ${lab}${nope ? ', ' + T('can’t be saved yet') : ''}`)}" ${readOnly ? 'disabled' : ''}></button>`; }).join('')}${swx.length > max ? `<button type="button" class="w3e-swmore gg3-more" data-act="w3e-colours" data-k="${esc(x.model)}" aria-label="${esc(`${T('Show all colours')}: ${name}`)}">+${nf.format(swx.length - max)}</button>` : ''}</span>` : '';
       const sub = (swx.length ? T(`${nf.format(swx.length)} colours`) : m3 && x.model[0] === 'i' ? `${T(w3eKindName(who, x.id))}, ${T('no 3D preview')}` : cname(x) || T(w3eKindName(who, x.id)))
         + (x.similar ? `, ${T('similar model')}` : '');
@@ -7150,7 +7530,7 @@
     return `<section class="w3e-picker${W3E.sheet ? ' is-open' : ''}" id="w3e-picker" aria-labelledby="w3e-pick-h" data-keep="${esc(who)}" data-list="${esc(listKey)}">
       <button type="button" class="w3e-sheetb" data-act="w3e-sheet" aria-expanded="${W3E.sheet}" aria-controls="w3e-picker-body">${ic(W3E.sheet ? 'chevron-down' : 'plus')}<span>${esc(T(W3E.sheet ? 'Close the clothes' : 'Add clothes'))}</span></button>
       <div class="w3e-picker-body" id="w3e-picker-body">
-      <div class="w3e-sec-h"><h4 class="w3e-h" id="w3e-pick-h">Add clothes</h4><span class="w3e-count" role="status">${esc(words.length ? (nItems === 1 ? '1 match' : `${nf.format(nItems)} matches`) : nItems === 1 ? '1 item' : `${nf.format(nItems)} items`)}</span>
+      <div class="w3e-sec-h"><h4 class="w3e-h" id="w3e-pick-h">Add clothes</h4><span class="w3e-count" role="status">${esc(words.length ? (nItems === 1 ? '1 match' : `${nf.format(shown.length)}/${nf.format(tiles.length)} styles · ${nf.format(nItems)} matches`) : nItems === 1 ? '1 item' : tiles.length === nItems ? `${nf.format(shown.length)}/${nf.format(nItems)} items` : `${nf.format(shown.length)}/${nf.format(tiles.length)} styles · ${nf.format(nItems)} items`)}</span>
         <button type="button" class="btn small quiet w3e-pick-undo" data-act="oe-undo" ${undo ? '' : 'disabled'} title="${esc(T('Undo the last change'))}">${ic('restore')}<span>Undo</span></button></div>
       <search class="finder w3e-search"><span class="search">${ic('search')}<input type="search" class="in" data-w3e="q" aria-label="${esc(T('Search clothes'))}" aria-describedby="w3e-search-help" placeholder="${esc(T('Search clothes, like “bunny” or “boots”'))}" value="${esc(W3E.q)}" autocomplete="off" spellcheck="false" enterkeyhint="search"></span>
         <span class="vh" id="w3e-search-help">${esc(T('Searches the names, colours and categories. Escape clears it.'))}</span></search>
@@ -7160,7 +7540,7 @@
       ${!readOnly && w3eLayerOn(who, sel) ? `<p class="w3e-fine w3e-layer" role="status">${ic('info')}<span>${esc(T('To wear two bottoms together (like a skirt over fishnets), copy the piece’s code, then use Add piece by code.'))}</span>
         <button type="button" class="btn small quiet" data-act="oe-layer-code">${ic('copy')}<span>Copy its code and open Add piece by code</span></button></p>` : ''}
       ${skel || (shown.length ? `<ul class="w3e-tiles" aria-label="${esc(T('Clothes'))}">${shown.map((k, i) => (i === firstPart ? `<li class="gg3-part" role="presentation"><span>${esc(T(firstPart ? 'Close matches: not every word matches' : 'Nothing matches every word. Close matches:'))}</span></li>` : '') + tile(k)).join('')}</ul>` : empty)}
-      ${tiles.length > shown.length ? `<div class="more"><button class="btn small" data-act="w3e-more">${esc(`Show more (${nf.format(nLeft)} left)`)}</button></div>` : ''}
+      ${tiles.length > shown.length ? `<div class="more"><button class="btn small" data-act="w3e-more">${esc(`Show more (${nf.format(nLeft)} left)`)}</button> <button class="btn small quiet" data-act="w3e-all">${esc(`Show all ${nf.format(tiles.length)}`)}</button></div>` : ''}
       </div></section>`;
   }
   // the whole editor
@@ -7184,10 +7564,11 @@
   }
   function w3eAct(a, b) {
     const k = b.dataset.k;
-    if (a === 'w3e-cat') { W3E.cat = k; W3E.sub = 'all'; W3E.limit = 36; w3eRemember(); }
-    else if (a === 'w3e-sub') { W3E.sub = k; W3E.limit = 36; w3eRemember(); }
+    if (a === 'w3e-cat') { W3E.cat = k; W3E.sub = 'all'; W3E.limit = 250; w3eRemember(); }
+    else if (a === 'w3e-sub') { W3E.sub = k; W3E.limit = 250; w3eRemember(); }
     else if (a === 'w3e-clear') { w3eSearch(''); $('[data-w3e="q"]')?.focus({preventScroll: true}); return; }
-    else if (a === 'w3e-more') W3E.limit += 36;
+    else if (a === 'w3e-more') W3E.limit += 250;
+    else if (a === 'w3e-all') W3E.limit = 10000;
     else if (a === 'w3e-colours') W3E.open.add(k);
     else if (a === 'w3e-adv') { W3E.adv = !W3E.adv; wdRender(true); $('[data-act="w3e-adv"]')?.focus({preventScroll: true}); return; }
     else if (a === 'w3e-adv-open') {             // from a problem card: Advanced options opened and brought into view
@@ -7701,7 +8082,7 @@
       ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', outfitAvail ? `${nf.format(outfitAvail)} outfits` : '', outfitStaged],
       ['editor', 'Outfit editor', 'sliders', 'Build and share custom 3D outfits', edCount ? `${edCount} slots` : '', edStaged],
       ['barber', 'Barber & Hair', 'scissors', 'Hairstyles, story hair, beards and magazine styles', '', bbStaged(s.file, who) + msStaged(s.file, who) + (who === 'lucia' ? shCount(d.storyHair) : 0)],
-      ['npcswap', 'NPC Swap', 'user', 'Swap Lucia (female) & Jason (male) looks in the same save', '1,300+ looks', clCount(d.charLooks) + (d.world?.npcswap ? 1 : 0)],
+      ['npcswap', 'NPC Swap', 'user', 'Swap Lucia (female) & Jason (male) looks in the same save', '2,381 looks', clCount(d.charLooks) + (d.world?.npcswap ? 1 : 0)],
       ['tools', 'Tools & fixes', 'wrench', 'Item codes, wardrobe cleanup and shop/inventory fixes', tools.avail ? `${nf.format(tools.avail)} tools` : '', tools.staged],
     ];
     return `<nav class="ga-tabs wd-tabs wd3-tabs vc-wd-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
@@ -7811,7 +8192,12 @@
     const d = draftOf(s.file);
     const can3d = !!(S.models3d?.six?.on);
     if (!window.VCNpcSwap) return '<div class="group"><p class="note">NPC Swap module didn’t load. Reload the page and try again.</p></div>';
-    return wd3Intro('user', 'Swap Lucia (female looks) and Jason (male looks) independently on the same save with matched body skin, Body Sliders, and 3D previews.')
+    if (window.MareaNpc && !window.MareaNpc.state.error && (!window.MareaNpc.state.ready || !window.MareaNpc.state.inspectBySlot[s.file])) {
+      window.MareaNpc.inspectSlot(s.file, () => {
+        if (S.wd.sub === 'npcswap' && S.slot === s.file) wdRender(true);
+      });
+    }
+    return wd3Intro('user', 'Swap Lucia (899 looks) and Jason (1,482 looks) independently on the same save with the offline 2,381-look WebAssembly ped engine and Body Sliders.')
       + window.VCNpcSwap.render({slot: s, world: S.world[s.file], charLooks: S.items[s.file]?.charLooks, charLooksDraft: d.charLooks, npcDressDraft: d.npcDress, charStateDraft: d.world?.charstate, draftEdit: d.world?.npcswap, can3d, ic});
   }
   function panelWardrobe(s) {
@@ -8732,9 +9118,9 @@
   // a catalogue category's word for the search ("top" finds a tank). The catalogue's "bags" holds only gloves (every item
   // at slotid_wardrobe_gloves: the catalogue has no bag), so its words are "glove" and "Gloves", not
   // "bag" and "Bags and gloves", which made a search for a bag list the gloves (GG3_CAT_LABEL)
-  const GG3_CAT_WORD = {tops: 'top', bottoms: 'bottom', shoes: 'shoe', hats: 'hat', glasses: 'glasses', jewellery: 'jewellery', underwear: 'underwear', bags: 'glove', piercings: 'piercing'};
+  const GG3_CAT_WORD = {tops: 'top', bottoms: 'bottom', shoes: 'shoe', hats: 'hat', helmets: 'helmet', masks: 'mask', glasses: 'glasses', armour: 'armour', jewellery: 'jewellery', underwear: 'underwear', bags: 'glove', piercings: 'piercing'};
   const GG3_CAT_LABEL = {bags: 'Gloves'};
-  const GG3_CATS = new Set(['tops', 'bottoms', 'shoes', 'hats', 'glasses', 'jewellery', 'underwear', 'bags', 'other', 'npc', 'piercings']);
+  const GG3_CATS = new Set(['tops', 'bottoms', 'shoes', 'hats', 'helmets', 'masks', 'glasses', 'armour', 'jewellery', 'underwear', 'bags', 'other', 'npc', 'piercings']);
   // a catalogue item this character can be given from Clothing & style: a wardrobe item (list 4), or a piercing, which the
   // catalogue keeps in list 1 (1.54.0: 28 of Lucia's brow and ear piercings showed as "Costume piece" in the search)
   const gg3Can = (e, code) => !!e && e.c.includes(code) && (e.l === 4 || e.k === 'piercing');
@@ -8747,33 +9133,37 @@
     const words = S.wd.q.trim() ? new Set(list.map(e => e.id)) : null;
     const tiles = [], at = new Map();
     for (const e of list) {
-      const v = gg3Of(e.id), key = v ? v.fam.key : 'i' + e.id;
+      const v = tryOnOf(e.id) ? null : gg3Of(e.id), key = v ? v.fam.key : 'i' + e.id;
       if (at.has(key)) continue;
       // the family's colours the catalogue has for this character: on offer, or owned already
       const vs = v ? v.fam.items.map(id => WDX.byId.get(id)).filter(x => gg3Can(x, code)) : [e];
       at.set(key, tiles.length);
       tiles.push({key, fam: v?.fam || null, vs: vs.length ? vs : [e], first: e});
     }
-    const shown = tiles.slice(0, Math.max(12, Math.round(W.limit / 2)));
+    const shown = tiles.slice(0, Math.max(24, W.limit));
     const left = tiles.slice(shown.length).reduce((n, t) => n + t.vs.filter(x => !c?._have?.has(x.id)).length, 0);
-    const more = tiles.length > shown.length ? `<div class="more"><button class="btn small" data-act="wd-more">${esc(`Show more (${nf.format(left)} left)`)}</button></div>` : '';
+    const more = tiles.length > shown.length ? `<div class="more"><button class="btn small" data-act="wd-more">${esc(`Show more (${nf.format(left)} left)`)}</button> <button class="btn small quiet" data-act="wd-all">${esc(`Show all ${nf.format(tiles.length)}`)}</button></div>` : '';
     const tagsOf = e => e.tg.map(t => t === 'story' && e.sn ? wdTag(t).replace('<span ', `<span title="${esc(e.sn)}" `) : wdTag(t)).join('');
     const tile = t => {
       const own = x => !!c?._have?.has(x.id), picked = x => !!d.items[wdKey(who, x.id, '')];
-      const cur = t.vs.find(picked) || (words && t.vs.find(x => words.has(x.id))) || t.first;
+      const curMap = (S.wd.gg3Cur ||= {});
+      const cur = (curMap[t.key] && t.vs.find(x => x.id === curMap[t.key])) || t.vs.find(picked) || (words && t.vs.find(x => words.has(x.id))) || t.first;
       const name = t.fam ? gg3Name(t.fam, cur.name) : cur.name, n = t.vs.length;
       const cname = x => gg3ColourLabel(x.id) || (x.name !== name ? x.name : '') || x.sub || '';
       const nOwn = t.vs.filter(own).length, nPick = t.vs.filter(picked).length;
       const allHit = words && t.vs.every(x => words.has(x.id)), open = (S.wd.gg3Open ||= new Set()).has(t.key);
-      const max = open || t.vs.slice(14).some(x => picked(x) || (words?.has(x.id) && !allHit)) ? t.vs.length : 14;
+      const max = open || t.vs.slice(14).some(x => x.id === cur.id || picked(x) || (words?.has(x.id) && !allHit)) ? t.vs.length : 14;
       const sw = t.vs.slice(0, max).map(x => {
         const o = own(x), p = picked(x), lab = cname(x) || x.name;
         return `<li class="gg3-sw${p ? ' on' : ''}${o ? ' is-own' : ''}${words?.has(x.id) && !allHit ? ' gg3-hit' : ''}${x.id === cur.id ? ' is-cur' : ''}" data-gg3-pic="${esc(w3eThumb(who, x.id))}" data-gg3-name="${esc(lab)}">
-          <label title="${esc(o ? `${lab}: ${T('in the wardrobe already')}` : lab)}"><input type="checkbox" class="gg3-box" data-wd-item="${esc(x.id)}" data-wd-gun="" data-wd-kind="${esc(x.k)}" ${p || o ? 'checked' : ''} ${o ? 'disabled' : ''}>
-            <span class="gg3-chip" style="--sw: ${esc(gg3Rgb(x.id))}" aria-hidden="true"></span><span class="vh">${esc(`${name}, ${lab}${o ? `, ${T('in the wardrobe already')}` : ''}`)}</span></label></li>`;
+          <button type="button" class="gg3-chip" data-act="gg3-preview" data-key="${esc(t.key)}" data-id="${esc(x.id)}" style="--sw: ${esc(gg3Rgb(x.id))}" aria-pressed="${x.id === cur.id}" title="${esc(o ? `${lab}: ${T('in the wardrobe already')}` : `${lab} (${T('click to preview colour')})`)}" aria-label="${esc(`${name}, ${lab}${o ? `, ${T('in the wardrobe already')}` : ''}`)}"></button></li>`;
       }).join('') + (max < t.vs.length ? `<li class="gg3-sw"><button type="button" class="gg3-more" data-act="gg3-more" data-key="${esc(t.key)}" aria-label="${esc(`${T('Show all colours')}: ${name}`)}">+${nf.format(t.vs.length - max)}</button></li>` : '');
       const mesh = t.fam ? gg3Words(t.fam) : [];
       const sub = [n > 1 ? T(`${nf.format(n)} colours`) : '', nOwn ? T(`${nf.format(nOwn)} owned`) : '', nPick ? T(`${nf.format(nPick)} picked`) : ''].filter(Boolean).join(' · ');
+      const curOwn = own(cur), curPick = picked(cur);
+      const addBtn = curOwn
+        ? `<span class="btn small quiet" style="opacity:.65;cursor:default">${esc(T('Owned ✓'))}</span>`
+        : `<button type="button" class="btn small${curPick ? ' primary' : ''}" data-act="gg3-toggle" data-id="${esc(cur.id)}" data-kind="${esc(cur.k)}" aria-pressed="${curPick}">${esc(curPick ? T('Added ✓') : T('+ Add'))}</button>`;
       const g3d = gmLinkBtn(cur.id, true);
       return `<li class="gg3-wtile${nPick ? ' has-picks' : ''}" data-gg3="${esc(t.key)}">
         <span class="gg3-pic">${w3ePic(who, cur.id, 'gg3-img')}</span>
@@ -8781,7 +9171,7 @@
           <span class="gg3-cur" data-no-i18n>${esc(cname(cur))}</span>
           <span class="gg3-n">${esc(sub)}</span>
           ${mesh.length ? `<span class="gg3-words">${mesh.map(m => `<span class="gg3-word" data-no-i18n>${esc(m)}</span>`).join('')}</span>` : ''}</div>
-        ${g3d ? `<div class="gg3-acts">${g3d}</div>` : ''}
+        <div class="gg3-acts">${addBtn}${g3d || ''}</div>
         <ul class="gg3-sws gg3-wsws" aria-label="${esc(`${T('Colours')}: ${name}`)}">${sw}</ul>
         <div class="gg3-foot"><span class="tags">${tagsOf(cur)}</span>${wdWornBy(cur)}</div></li>`;
     };
@@ -8825,7 +9215,9 @@
     const code = who === 'jason' ? 'J' : 'L', firstPart = found.findIndex(x => !m.full(x.sc));
     const full = found.filter(x => m.full(x.sc)).length;
     const tile = r => {
-      const f = r.f, mineFam = f.who === who, cur = r.best, name = gg3Name(f, S.catalog?.labels?.[cur]?.[0] || '');
+      const f = r.f, mineFam = f.who === who, curMap = (S.wd.gg3Cur ||= {});
+      const cur = (curMap[f.key] && f.items.includes(curMap[f.key])) ? curMap[f.key] : r.best;
+      const name = gg3Name(f, S.catalog?.labels?.[cur]?.[0] || '');
       const items = f.items.map(id => ({id, e: WDX?.byId.get(id) || null})), max = (S.wd.gg3Open ||= new Set()).has(f.key) ? items.length : 14;
       const cat = items.filter(x => gg3Can(x.e, mineFam ? code : f.who === 'jason' ? 'J' : 'L'));
       const nOwn = mineFam ? cat.filter(x => c?._have?.has(x.id)).length : 0, costume = items.length - cat.length;
@@ -8837,15 +9229,19 @@
         const picked = canAdd && !!d.items[wdKey(who, id, '')];
         const why = !mineFam ? T(f.who === 'jason' ? 'Jason only' : 'Lucia only') : own ? T('in the wardrobe already') : !e ? T('Only in outfits: try it on in the Outfit editor') : '';
         const pic = `data-gg3-pic="${esc(w3eThumb(f.who, id))}" data-gg3-name="${esc(l)}"`;
-        if (canAdd) return `<li class="gg3-sw${picked ? ' on' : ''}${hit ? ' gg3-hit' : ''}${id === cur ? ' is-cur' : ''}" ${pic}><label title="${esc(l)}"><input type="checkbox" class="gg3-box" data-wd-item="${esc(id)}" data-wd-gun="" data-wd-kind="${esc(e.k)}" ${picked ? 'checked' : ''}>
-          <span class="gg3-chip" style="--sw: ${esc(gg3Rgb(id))}" aria-hidden="true"></span><span class="vh">${esc(`${name}, ${l}`)}</span></label></li>`;
-        return `<li class="gg3-sw is-own${own ? '' : ' is-na'}${hit ? ' gg3-hit' : ''}${id === cur ? ' is-cur' : ''}" ${pic} tabindex="0" title="${esc(`${l}: ${why}`)}"><span class="gg3-chip" style="--sw: ${esc(gg3Rgb(id))}" aria-hidden="true"></span><span class="vh">${esc(`${name}, ${l}, ${why}`)}</span></li>`;
+        return `<li class="gg3-sw${picked ? ' on' : ''}${own ? ' is-own' : ''}${!canAdd && !own ? ' is-own is-na' : ''}${hit ? ' gg3-hit' : ''}${id === cur ? ' is-cur' : ''}" ${pic}>
+          <button type="button" class="gg3-chip" data-act="gg3-preview" data-key="${esc(f.key)}" data-id="${esc(id)}" style="--sw: ${esc(gg3Rgb(id))}" aria-pressed="${id === cur}" title="${esc(why ? `${l}: ${why}` : `${l} (${T('click to preview colour')})`)}" aria-label="${esc(`${name}, ${l}${why ? `, ${why}` : ''}`)}"></button></li>`;
       }).join('') + (vis.length < items.length ? `<li class="gg3-sw"><button type="button" class="gg3-more" data-act="gg3-more" data-key="${esc(f.key)}" aria-label="${esc(`${T('Show all colours')}: ${name}`)}">+${nf.format(items.length - vis.length)}</button></li>` : '');
       const e = WDX?.byId.get(cur), mesh = gg3Words(f);
       const flags = [!mineFam ? `<span class="gg3-word is-who">${esc(f.who === 'jason' ? 'Jason only' : 'Lucia only')}</span>` : '',
         costume ? `<span class="gg3-word">${esc(T(cat.length ? 'Some colours only in outfits' : 'Costume piece'))}</span>` : '',
         tryOnOf(cur) ? `<span class="gg3-word" title="${esc(T(tryOnLine(cur)))}">${esc(T('Experimental'))}</span>` : '',
         ...mesh.map(w => `<span class="gg3-word" data-no-i18n>${esc(w)}</span>`)].join('');
+      const curOwn = mineFam && c?._have?.has(cur), curCanAdd = mineFam && gg3Can(e, code) && !curOwn;
+      const curPick = curCanAdd && !!d.items[wdKey(who, cur, '')];
+      const addBtn = curCanAdd
+        ? `<button type="button" class="btn small${curPick ? ' primary' : ''}" data-act="gg3-toggle" data-id="${esc(cur)}" data-kind="${esc(e.k)}" aria-pressed="${curPick}">${esc(curPick ? T('Added ✓') : T('+ Add'))}</button>`
+        : (curOwn ? `<span class="btn small quiet" style="opacity:.65;cursor:default">${esc(T('Owned ✓'))}</span>` : '');
       const go = !mineFam ? `<button type="button" class="btn small" data-act="gg3-who" data-who="${esc(f.who)}">${esc(f.who === 'jason' ? 'Switch to Jason' : 'Switch to Lucia')}</button>`
         : !cat.length ? `<button type="button" class="btn small" data-act="gg3-editor">${esc(T('Try it on in the Outfit editor'))}</button>` : '';
       const sub = [items.length > 1 ? T(`${nf.format(items.length)} colours`) : '', nOwn ? T(`${nf.format(nOwn)} owned`) : ''].filter(Boolean).join(' · ');
@@ -8855,11 +9251,12 @@
       const why = ins ? `<p class="gg3-why w3e-fine">${esc(ins.db ? T('InfamousGTA6 Editor doesn’t add this piece to the wardrobe. Wear it in an outfit: try it on in the Outfit editor.')
         : ins.ins.length ? T(`The game has no wardrobe item for this piece, so it can’t be added to the wardrobe or given by the story. It only comes with ${ins.ins.join(', ')}. Wear it in an outfit: try it on in the Outfit editor, or wear the whole look from Saved outfits.`)
         : T('The game has no wardrobe item for this piece, so it can’t be added to the wardrobe or given by the story. Wear it in an outfit: try it on in the Outfit editor.'))}</p>` : '';
+      const acts = [addBtn, go || (e ? gmLinkBtn(cur, true) : '')].filter(Boolean).join('');
       return `<li class="gg3-wtile${mineFam ? '' : ' gg3-other'}" data-gg3="${esc(f.key)}">
         <span class="gg3-pic">${w3ePic(f.who, cur, 'gg3-img')}</span>
         <div class="gg3-body"><span class="gg3-nm" data-no-i18n>${esc(name)}</span><span class="gg3-cur" data-no-i18n>${esc(lab(cur))}</span>
           ${sub ? `<span class="gg3-n">${esc(sub)}</span>` : ''}${flags ? `<span class="gg3-words">${flags}</span>` : ''}${why}</div>
-        ${go || (e ? gmLinkBtn(cur, true) : '') ? `<div class="gg3-acts">${go || gmLinkBtn(cur, true)}</div>` : ''}
+        ${acts ? `<div class="gg3-acts">${acts}</div>` : ''}
         <ul class="gg3-sws gg3-wsws" aria-label="${esc(`${T('Colours')}: ${name}`)}">${sw}</ul>
         ${e ? `<div class="gg3-foot"><span class="tags">${e.tg.map(t => wdTag(t)).join('')}</span>${wdWornBy(e)}</div>` : ''}</li>`;
     };
@@ -10588,16 +10985,45 @@
       ${ofUnknownNote(c)}
       ${(() => {
         const tr = S.items[s.file]?.trunkOutfits;
-        if (!tr?.supported || !tr.occupied) return '';
-        const staged = !!draftOf(s.file).clearTrunkOutfits;
+        if (!tr?.supported) return '';
+        const d = draftOf(s.file);
+        const stagedAll = !!d.clearTrunkOutfits;
+        const stagedMap = d.trunkOutfits || {};
         const w = c.key || c.character || S.wd?.who || 'lucia';
-        const bc = tr.byCharacter?.[w];
-        const cnt = bc?.occupied > 0 ? bc.occupied : tr.occupied;
-        const target = bc?.occupied > 0 ? w : 'all';
-        return `<div class="callout of-trunk-fix${staged ? ' is-on' : ''}" role="status">
-          <p><strong>${nf.format(cnt)} vehicle trunk outfit slot${cnt === 1 ? '' : 's'} occupied</strong> (${nf.format(tr.occupied)} total in save). Clear stuck trunk slots back to 0 without touching your 10 saved wardrobe outfits.</p>
-          <button type="button" class="btn small${staged ? ' danger' : ''}" data-act="of-clear-trunk" data-who="${esc(target)}">${staged ? 'Undo clear trunk slots' : `Clear ${target === 'all' ? 'all' : (target === 'lucia' ? 'Lucia’s' : 'Jason’s')} trunk outfit slots`}</button>
-        </div>`;
+        const wName = w === 'lucia' ? 'Lucia' : 'Jason';
+        const bc = tr.byCharacter?.[w] || {total: 0, occupied: 0};
+        const charSlots = (tr.slots || []).filter(sl => sl.character === w);
+        const showSlots = charSlots.length ? charSlots : (tr.slots || []);
+        const target = bc.occupied > 0 ? w : 'all';
+        const fmtHex = v => typeof v === 'number' ? (v === 0 ? 'Empty (0)' : `0x${(v >>> 0).toString(16).padStart(8, '0')}`) : esc(String(v || 'Empty (0)'));
+        const rowsHtml = showSlots.map(sl => {
+          const hasStaged = Object.prototype.hasOwnProperty.call(stagedMap, String(sl.index));
+          const effRef = stagedAll ? 0 : (hasStaged ? stagedMap[String(sl.index)] : sl.ref);
+          const isOcc = typeof effRef === 'string' ? !/^0x0+$|^0$|^$/.test(effRef.trim()) : !!effRef;
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(0,0,0,.22);font-size:12px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong>Slot #${nf.format(sl.index)}</strong>
+              <span style="opacity:.7">Cat ${fmtHex(sl.category)}</span>
+              <span>Ref: <code>${fmtHex(effRef)}</code></span>
+              <span class="vc-bound-pill">${hasStaged || stagedAll ? 'Staged' : (isOcc ? 'Occupied' : 'Empty')}</span>
+            </div>
+            <div style="display:flex;gap:6px">
+              ${isOcc ? `<button type="button" class="btn small quiet" data-act="of-trunk-clear" data-idx="${sl.index}">Clear</button>` : ''}
+              <button type="button" class="btn small quiet" data-act="of-trunk-edit" data-idx="${sl.index}" data-ref="${esc(typeof effRef === 'number' ? (effRef ? '0x' + (effRef >>> 0).toString(16) : '') : String(effRef || ''))}">Set Ref</button>
+              ${hasStaged ? `<button type="button" class="btn small quiet" data-act="of-trunk-undo" data-idx="${sl.index}">Undo</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        return `<details class="callout of-trunk-fix${stagedAll || Object.keys(stagedMap).length ? ' is-on' : ''}"${tr.occupied || Object.keys(stagedMap).length ? ' open' : ''}>
+          <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none">
+            <span><strong>Vehicle Trunk Outfit Slots (${esc(wName)}): ${nf.format(bc.occupied)}/${nf.format(bc.total)} occupied</strong> <span style="opacity:.75">(${nf.format(tr.occupied)}/${nf.format(tr.total)} total in save · ScriptOutfits 0xe20d2759)</span></span>
+          </summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+            <p class="note" style="margin:0">Inspect, clear individual stuck vehicle trunk outfit slots, or set a slot’s outfit reference hex without touching your 10 saved wardrobe outfits.</p>
+            ${rowsHtml || '<p class="note" style="margin:0">No trunk outfit records found for this character.</p>'}
+            ${tr.occupied > 0 ? `<div style="margin-top:4px"><button type="button" class="btn small${stagedAll ? ' danger' : ''}" data-act="of-clear-trunk" data-who="${esc(target)}">${stagedAll ? 'Undo clear all trunk slots' : `Clear all ${target === 'all' ? '' : `${wName}’s `}occupied trunk slots`}</button></div>` : ''}
+          </div>
+        </details>`;
       })()}
       ${c.leftovers ? `<p class="note of-leftovers">${c.leftovers === 1 ? 'One outfit slot holds a name but no garments: the game emptied it and doesn’t list it.'
         : esc(`${nf.format(c.leftovers)} outfit slots hold a name but no garments: the game emptied them and doesn’t list them.`)} InfamousGTA6 Editor counts these as empty and may put an outfit there (not tested on a PS5 yet).</p>` : ''}
@@ -10766,7 +11192,31 @@
       const d = draftOf(s.file);
       if (d.clearTrunkOutfits) delete d.clearTrunkOutfits;
       else { const w = b.dataset.who; d.clearTrunkOutfits = (w === 'lucia' || w === 'jason') ? w : true; }
-      wdRender(true);
+      wdRender(true); renderPending(); renderCounts();
+      return;
+    }
+    if (a === 'of-trunk-clear' || a === 'of-trunk-edit' || a === 'of-trunk-undo') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const idx = String(b.dataset.idx ?? '');
+      if (!/^\d+$/.test(idx)) return;
+      const d = draftOf(s.file);
+      d.trunkOutfits ||= {};
+      if (a === 'of-trunk-undo') {
+        delete d.trunkOutfits[idx];
+      } else if (a === 'of-trunk-clear') {
+        d.trunkOutfits[idx] = 0;
+      } else if (a === 'of-trunk-edit') {
+        const cur = b.dataset.ref || '';
+        const entered = window.prompt(`Enter outfit reference hex for Trunk Slot #${idx} (e.g. 0x12345678, or 0 to clear):`, cur);
+        if (entered === null) return;
+        const clean = entered.trim();
+        if (clean === '' || clean === '0') d.trunkOutfits[idx] = 0;
+        else if (/^(?:0x)?[0-9a-fA-F]{1,16}$/.test(clean)) d.trunkOutfits[idx] = clean.startsWith('0x') || clean.startsWith('0X') ? clean.toLowerCase() : ('0x' + clean.toLowerCase());
+        else { toast('Enter a valid hex reference (e.g. 0x12345678) or 0 to clear.', 'error'); return; }
+      }
+      if (!Object.keys(d.trunkOutfits).length) delete d.trunkOutfits;
+      wdRender(true); renderPending(); renderCounts();
       return;
     }
     if (a === 'of-preview') {
@@ -12590,7 +13040,6 @@
     { label: 'Bulletproof Tires', words: ['0x814a5969', '0x701436fd'] },
     { label: 'Bulletproof Glass', words: ['0xb8f23806'] },
     { label: 'Bulletproof Body', words: ['0xf9951ee2', '0x06f8b9a9'] },
-    { label: 'Max Chaos Stack (All Armor)', words: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
     { label: 'Yellow Window Tint', words: ['0x17fe6b4c'] },
     { label: 'Underglow Front', words: ['0x52b492a1'] },
     { label: 'Underglow Back', words: ['0x15ceb2aa'] },
@@ -12613,6 +13062,222 @@
   ];
   const gaNormHex = w => String(w || '').trim().toLowerCase().replace(/^0x/i, '');
   const gaNormColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c.trim()) ? c.trim().toLowerCase() : null);
+
+  // ---- MOD LAB: FORZA-STYLE STANCE, LIFT & 54" WHEEL ENGINE (cmn_statmod_* + PS5-verified stacking kits) ----
+  const gaJoaat = s => {
+    let h = 0;
+    for (const ch of String(s).toLowerCase()) {
+      h = (h + ch.charCodeAt(0)) >>> 0;
+      h = (h + (h << 10)) >>> 0;
+      h = (h ^ (h >>> 6)) >>> 0;
+    }
+    h = (h + (h << 3)) >>> 0;
+    h = (h ^ (h >>> 11)) >>> 0;
+    h = (h + (h << 15)) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  };
+  const GA_SIZE_WORDS = ['07ebdfb6', '1a8104d4', '1c038781', '1dc5eed7', '30f7ca29', '3459b82d', '50caf167', '633f15f7', '638896e2', '7f8f4e97', '89c9630b', '9bee0758', '9bf86b3a', 'abf42764', 'bae3c59b', 'c25ab7fe', 'c58a5a90', 'cc31e837', 'd31fd988', 'd750fe1d', 'de9bf080', 'df8e8ef0', 'e37716cd', 'e6ba1cef', 'e7aa82a1', 'f0a5b11e', 'f5a93b31'];
+  const GA_SIZE_MAX = '30f7ca29';
+  const GA_OTHER_SIZES = GA_SIZE_WORDS.filter(w => w !== GA_SIZE_MAX);
+  const GA_AIR_PARTS = ['0dbdfd90', '1b14fc1c', '35e8f0c6', '5131ca5f', 'd58a3a68', 'a16cdac3', 'e46beb24', '1c80385e', '95eb379f'];
+  const GA_STANCE_KITS = {
+    lift:     { grp: 'Lift', label: 'Lift Piece (+1 Step)', add: ['5c912476'], drop: GA_AIR_PARTS },
+    liftkit:  { grp: 'Lift', label: 'Full Off-Road Lift Kit', add: ['c098317d', '51f996f6', '4e3e1521', 'fc452fa8', '5c912476', '36e8dc99', '2ef83c29', '30f7ca29'], drop: [...GA_OTHER_SIZES, ...GA_AIR_PARTS] },
+    rally:    { grp: 'Lift', label: 'Rally Lift', add: ['151aa2d5', 'f66e0870', '67d39c33', '07388d4a', 'a4da2dbd'], drop: GA_AIR_PARTS },
+    air:      { grp: 'Lower', label: 'Regular Drop', add: ['74151025', '866734bd', 'c0a52072', 'a6231a8b', 'd9d34d60', 'e00aa295', 'a16cdac3', 'e46beb24', '1c80385e', '95eb379f', '3691749e'], drop: [] },
+    drop:     { grp: 'Lower', label: 'Air Suspension Drop', add: ['74151025', '866734bd', 'c0a52072', 'a6231a8b', 'd9d34d60', 'e00aa295', '3691749e', '0dbdfd90', '1b14fc1c', '35e8f0c6', '5131ca5f', 'd58a3a68'], drop: [] },
+    lowrider: { grp: 'Lower', label: 'Lowrider Drop', add: ['c58a5a90', '31c205c7', '99efa6cc', '5aa7d621', '60a2e363', 'a6da431f', '74151025', '866734bd', 'dfb7f2cb', 'a97d4bbf'], drop: [] },
+    bigwheel: { grp: 'Wheels', label: 'Max Rim (Own Tire)', add: ['36e8dc99', '30f7ca29'], drop: GA_OTHER_SIZES },
+    hugerim:  { grp: 'Wheels', label: 'Max Rim + Thin Street Tire', add: ['e00aa295', '30f7ca29', '36e8dc99'], drop: ['18c4f848', 'a70104d4', '9cd63c42', '56544852', 'd651eac4', ...GA_OTHER_SIZES] },
+    hugemud:  { grp: 'Wheels', label: 'Max Rim + Thin Mud Tire', add: ['18c4f848', '30f7ca29', '36e8dc99'], drop: ['e00aa295', 'a70104d4', '9cd63c42', '56544852', 'd651eac4', ...GA_OTHER_SIZES] },
+    wide:     { grp: 'Stance', label: 'Wide Track (+2–3" Poke)', add: ['51f996f6'], drop: [] },
+    wbElegy:  { grp: 'Stance', label: 'Widebody (’90 Elegy)', add: ['dd804ee6'], drop: [] },
+    wbComet:  { grp: 'Stance', label: 'Widebody (’88 Comet)', add: ['6840fec1'], drop: [] },
+    wbDubsta: { grp: 'Stance', label: 'Widebody (Dubsta)', add: ['f4649856'], drop: [] },
+    wbCamber: { grp: 'Stance', label: 'Widebody Camber', add: ['ed91edf6'], drop: [] },
+  };
+  const GA_TUNE_SLIDERS = {
+    height:  { label: 'Ride Height (Lift / Drop)', stem: 'suspension',    up: 'raise',    down: 'lower',    min: -30, max: 50, def: 0, cap: 30, pair: 'stack', hint: '-30 slam · +50 sky-high lift (PS5-verified)' },
+    rim:     { label: 'Rim Size (Sizing 1–27)',    stem: null,            up: '',         down: '',         min: 1,   max: 27, def: 7, cap: 27, pair: 'rim',   hint: '7 stock · 27 max shop rim (supports staggered F/R)' },
+    wheel:   { label: 'Wheel & Tire Size (54s!)',  stem: 'wheel_size',    up: 'increase', down: 'decrease', min: -15, max: 15, def: 0, cap: 15, pair: 'stack', hint: '0 stock · +15 w/ Rim 27 = giant 54" wheels (PS5-verified)' },
+    width:   { label: 'Tire / Wheel Width',        stem: 'wheel_width',   up: 'increase', down: 'decrease', min: -3,  max: 15, def: 0, cap: 15, pair: 'stack', hint: '-1 skinny drag fronts · up to +10 fat rears (PS5-verified)' },
+    spacing: { label: 'Wheel Offset (Poke)',       stem: 'wheel_spacing', up: 'increase', down: 'decrease', min: -30, max: 30, def: 0, cap: 30, pair: 'split', hint: '+10 off-road poke · up to +30 max poke (PS5-verified)' },
+    camber:  { label: 'Camber (Tilt)',             stem: 'wheel_camber',  up: 'decrease', down: 'increase', min: -10, max: 15, def: 0, cap: 15, pair: 'split', hint: '-10 max tucked stance · 0 stock' },
+  };
+  const gaRimCode = n => n <= 6
+    ? gaJoaat(`cmn_statmod_rim_size_decrease_${String(7 - n).padStart(2, '0')}`)
+    : gaJoaat(`cmn_statmod_rim_size_increase_${String(n - 7).padStart(2, '0')}`);
+  const gaRimAxCode = (ax, n) => n > 0 ? gaJoaat(`cmn_statmod_rim_size_${ax}_increase_${String(n).padStart(2, '0')}`) : '';
+  function gaStatCode(fam, ax, n) {
+    if (!n) return '';
+    const F = GA_TUNE_SLIDERS[fam];
+    const axStr = ax === 'whole' ? '' : '_' + ax;
+    return gaJoaat(`cmn_statmod_${F.stem}${axStr}_${n > 0 ? F.up : F.down}_${String(Math.abs(n)).padStart(2, '0')}`);
+  }
+  let _GA_TUNE_REV = null;
+  function gaTuneRev() {
+    if (_GA_TUNE_REV) return _GA_TUNE_REV;
+    _GA_TUNE_REV = new Map();
+    for (let n = 1; n <= 27; n++) _GA_TUNE_REV.set(gaRimCode(n), ['rim', 'rim', n]);
+    for (let n = 1; n < 27; n++) {
+      _GA_TUNE_REV.set(gaRimAxCode('front', n), ['rim', 'rimF', n]);
+      _GA_TUNE_REV.set(gaRimAxCode('rear', n), ['rim', 'rimR', n]);
+    }
+    for (const [fam, F] of Object.entries(GA_TUNE_SLIDERS)) {
+      if (!F.stem) continue;
+      for (const ax of ['whole', 'front', 'rear']) {
+        for (let n = 1; n <= 60; n++) {
+          _GA_TUNE_REV.set(gaStatCode(fam, ax, n), [fam, ax, n]);
+          _GA_TUNE_REV.set(gaStatCode(fam, ax, -n), [fam, ax, -n]);
+        }
+      }
+    }
+    return _GA_TUNE_REV;
+  }
+  function gaTuneFamWords(fam) {
+    const out = new Set();
+    for (const [w, x] of gaTuneRev()) if (x[0] === fam) out.add(w);
+    if (fam === 'rim') for (const w of GA_SIZE_WORDS) out.add(w);
+    return out;
+  }
+  function gaTuneEffectiveWords(tv, cur) {
+    const dropped = new Set((cur?.dropWords || []).map(gaNormHex));
+    const set = new Set((tv?.recordWords || []).map(gaNormHex).filter(w => !dropped.has(w)));
+    for (const w of (cur?.addWords || [])) set.add(gaNormHex(w));
+    return [...set];
+  }
+  function gaTuneRead(words, fam) {
+    const R = gaTuneRev();
+    const o = { whole: 0, front: 0, rear: 0 };
+    let rim = 0, rf = 0, rr = 0;
+    for (const raw of words) {
+      const x = R.get(gaNormHex(raw));
+      if (!x || x[0] !== fam) continue;
+      if (x[1] === 'rim') rim = x[2];
+      else if (x[1] === 'rimF') rf += x[2];
+      else if (x[1] === 'rimR') rr += x[2];
+      else o[x[1]] += x[2];
+    }
+    if (fam === 'rim') {
+      const r = rim || 7;
+      return { F: Math.max(1, Math.min(27, r + rf)), R: Math.max(1, Math.min(27, r + rr)) };
+    }
+    return { F: o.whole + o.front, R: o.whole + o.rear };
+  }
+  function gaTuneBuildWords(fam, F, R) {
+    const def = GA_TUNE_SLIDERS[fam];
+    if (fam === 'rim') {
+      const f = Math.max(1, Math.min(27, Math.round(F)));
+      const r = Math.max(1, Math.min(27, Math.round(R)));
+      if (f === 7 && r === 7) return [];
+      const base = Math.min(f, r);
+      const out = [gaRimCode(base)];
+      if (f > base) out.push(gaRimAxCode('front', f - base));
+      if (r > base) out.push(gaRimAxCode('rear', r - base));
+      return out.filter(Boolean);
+    }
+    const f = Math.max(def.min, Math.min(def.max, Math.round(F)));
+    const r = Math.max(def.min, Math.min(def.max, Math.round(R)));
+    if (f === 0 && r === 0) return [];
+    const cap = def.cap || 30;
+    const out = [];
+    if (f === r) {
+      if (Math.abs(f) <= cap) out.push(gaStatCode(fam, 'whole', f));
+      else {
+        const sgn = f > 0 ? 1 : -1;
+        out.push(gaStatCode(fam, 'whole', sgn * cap));
+        out.push(gaStatCode(fam, 'front', f - sgn * cap));
+        out.push(gaStatCode(fam, 'rear', r - sgn * cap));
+      }
+      return out.filter(Boolean);
+    }
+    if (def.pair === 'stack' && Math.sign(f) === Math.sign(r) && f !== 0 && r !== 0) {
+      const sgn = f > 0 ? 1 : -1;
+      const base = sgn * Math.min(cap, Math.abs(f), Math.abs(r));
+      out.push(gaStatCode(fam, 'whole', base));
+      if (f !== base) out.push(gaStatCode(fam, 'front', f - base));
+      if (r !== base) out.push(gaStatCode(fam, 'rear', r - base));
+      return out.filter(Boolean);
+    }
+    if (f) {
+      if (Math.abs(f) <= cap) out.push(gaStatCode(fam, 'front', f));
+      else { const sgn = f > 0 ? 1 : -1; out.push(gaStatCode(fam, 'whole', sgn * (Math.abs(f) - cap))); out.push(gaStatCode(fam, 'front', sgn * cap)); }
+    }
+    if (r) {
+      if (Math.abs(r) <= cap) out.push(gaStatCode(fam, 'rear', r));
+      else { const sgn = r > 0 ? 1 : -1; out.push(gaStatCode(fam, 'rear', sgn * cap)); }
+    }
+    return [...new Set(out.filter(Boolean))];
+  }
+  function gaTuneStageWords(file, key, tv, addList, dropSet) {
+    const m = gaMergeEnsure(file, key);
+    m.addWords ||= [];
+    m.dropWords ||= [];
+    const savedSet = new Set((tv?.recordWords || []).map(gaNormHex));
+    const addNorm = new Set(addList.map(gaNormHex));
+    // Remove dropped words from addWords, and add saved dropped words to dropWords
+    m.addWords = m.addWords.filter(w => !dropSet.has(gaNormHex(w)));
+    m.dropWords = m.dropWords.filter(w => !addNorm.has(gaNormHex(w)));
+    for (const w of dropSet) {
+      if (savedSet.has(w) && !addNorm.has(w) && !m.dropWords.some(dw => gaNormHex(dw) === w)) m.dropWords.push('0x' + w);
+    }
+    for (const w of addNorm) {
+      if (!savedSet.has(w) && !m.addWords.some(aw => gaNormHex(aw) === w)) m.addWords.push('0x' + w);
+    }
+    gaMergePrune(file, key);
+  }
+  function gaTuneStageFamily(file, key, tv, fam, F, R) {
+    const famWords = gaTuneFamWords(fam);
+    const nextWords = gaTuneBuildWords(fam, F, R);
+    gaTuneStageWords(file, key, tv, nextWords, famWords);
+  }
+  // ---- CROSS-CAR HANDLING SWAPS (studio-handling.json: Grip & Drag, Air Intake Torque, Tire Grip, Steering Lock) ----
+  let GA_HMV = null;
+  function gaLoadHandling() {
+    if (GA_HMV) return;
+    GA_HMV = { loading: true };
+    fetch('studio-handling.json').then(r => r.json()).then(j => {
+      GA_HMV = (j && j.kinds && j.words) ? j : {};
+      if (S.tab === 'garage') gaRender();
+    }).catch(() => { GA_HMV = {}; });
+  }
+  const GA_HMV_KINDS = [
+    ['profile',  'Grip & Drag Profile',      'Lowers drag & changes grip/wheelspin using another car’s handling'],
+    ['intake',   'Air Intake (Extra Torque)', '11 bike-handling intake & filter torque steps on top of Stage 4'],
+    ['traction', 'Tire Grip Type',            'Swaps tire traction curve (drag slicks, track, off-road)'],
+    ['steer',    'Steering Lock / Drift',     'Overrides fSteeringLock for wider drift angle or tighter turns'],
+  ];
+  const GA_NITRO_CRASH_MODELS = new Set(['65bca221', '73920f8e', 'b9c8d333']); // Firetruck / Pumper / Wheelchair
+  const GA_NITRO_WORDS = new Set(['0e238755', '587b20f4', '1b6f6504']);        // Nitrous & KERS
+  // ---- TURRETS (slot f77d2a3e), PS5-VERIFIED TOW TRUCK BACKS, ALL RED CHROME & CROSS-CAR LIVERIES/GRADIENTS ----
+  const GA_TURRETS = [
+    ['07b616d2', 'APC Turret'],
+    ['c94ce5e2', 'Rhino Tank Turret'],
+    ['341de5d4', 'Ridgway Turret #1'],
+    ['df4d406f', 'Ridgway Turret #2'],
+    ['2534d3db', '’92 Patriot Roof Gun'],
+    ['4dabe7f6', 'Brigade Turret'],
+  ];
+  const GA_TURRET_SET = new Set(GA_TURRETS.map(x => x[0]));
+  const GA_TOW_BEDS = [
+    ['1f527e9a', 'Wrecker (Boom & Hook)'],
+    ['e5ad64b7', 'Flatbed (Headache Rack)'],
+    ['68a0f7a2', 'Box Body'],
+  ];
+  const GA_TOW_SET = new Set(GA_TOW_BEDS.map(x => x[0]));
+  const GA_TOW_OK = {
+    b12314e0: "'80 Yankee", '7a61b330': "'97 Benson", '32b91ae8': 'Biff', '02e19879': 'D7700',
+    '2954a08a': 'Iota', '9c46d824': 'MB2-10', '35ed670b': 'Mule', '9a5b1dcc': 'Rubble',
+  };
+  let GA_LIV = null;
+  function gaLoadLiveries() {
+    if (GA_LIV) return;
+    GA_LIV = { loading: true };
+    fetch('liveries.json').then(r => r.json()).then(j => {
+      GA_LIV = (j && Array.isArray(j.items)) ? j : {};
+      if (S.tab === 'garage') gaRender();
+    }).catch(() => { GA_LIV = {}; });
+  }
   function gaPaintColorFromWords(paintColors, words) {
     if (!Array.isArray(paintColors) || !paintColors.length || !words.length) return null;
     const layers = ['primary', 'secondary', 'pearl', 'paint4', 'premix'];
@@ -12711,6 +13376,8 @@
     // Group 3: Verified Armed Truck, Cosmetic Rocket Pods & Bulletproof Armor Upgrades (Works on PS5)
     { id: 'armed-patriot', group: 'exp', badge: 'Works · Mounted Gun', label: "Armed '92 Patriot (Turret)", desc: "Military '92 Patriot with real game-configured mounted gun + armor", model: 'd80f4a44', specModel: 'd80f4a44', armed: 'd80f4a44', mode: 'replace', syncSpec: true, callable: true, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806'] },
     { id: 'cosmetic-rocket-pods', group: 'exp', badge: 'PS5 Tested · Trucks/SUVs', label: 'Peacemaker Rocket Pods (Safe)', desc: 'Confirmed drivable on PS5 on trucks/SUVs/off-roaders (e.g. Sandking XT) keeping stock spec! Low supercars may lift off the ground on the pod hitbox.', model: '', specModel: '', armed: '2f03547b', mode: 'stack', syncSpec: false },
+    { id: 'monster-jeep-lift', group: 'exp', badge: 'Monster Build · Keep Body', label: 'Monster Lift + Giant Wheels', desc: 'Keep your SUV/Jeep/car body + stack Max Wheel Size (+10), Max Lift (+20), Max Wheel Spacing (+12), and Max Wheel Width (+5) for a Monster Jeep build.', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0x92c71104', '0x5c912476', '0x7b19eed8', '0x2d5d4dc2'] },
+    { id: 'marshall-chassis-swap', group: 'exp', badge: 'Experimental · Monster Spec', label: "Marshall Chassis + Monster Lift", desc: "Keep your current Jeep/SUV/car body while swapping Base Spec to '20 Marshall (0x49863e9c) + max lift and giant wheels.", model: '', specModel: '49863e9c', mode: 'stack', syncSpec: false, addWords: ['0x92c71104', '0x5c912476', '0x7b19eed8', '0x2d5d4dc2'] },
     { id: 'max-chaos', group: 'exp', badge: 'Works · Full Armor', label: 'Max Bulletproof Stack', desc: 'Keep current vehicle + stack Bulletproof Tires, Glass & Body', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'] },
     { id: 'bp-tires-glass', group: 'exp', badge: 'Works · Tires + Glass', label: 'Bulletproof Tires & Glass', desc: 'Keep current vehicle + add Bulletproof Tires and Glass', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0x814a5969', '0x701436fd', '0xb8f23806'] },
     { id: 'bp-body-only', group: 'exp', badge: 'Works · Armor Shell', label: 'Bulletproof Body Shell', desc: 'Keep current vehicle + add Bulletproof Body Armor', model: '', specModel: '', mode: 'stack', syncSpec: false, addWords: ['0xf9951ee2', '0x06f8b9a9'] },
@@ -12746,8 +13413,76 @@
     '0x8725995c', '0xb3ee1d37', '0x842b1b08', '0xe476e880', '0x184dd2f3',
     '0xcaace9fb', '0xf33fd98e', '0x6fdfbf3f', '0xfb76ceb1',
   ];
-  // 5 Confirmed Working on PS5 Modded Vehicles (dedicated Garage -> Modded Vehicles tab, no experimental toggle needed)
+  // Exact 90-word PS5-verified Infamous APC ("Big") Tag-1 part list (extracted from working PS5 save 29aa5fc1 / infamous_by_TheThunderkid)
+  const GA_INFAMOUS_APC_WORDS = [
+    '0xd9783924', '0x80a306cf', '0x785d7af9', '0x78a686bb', '0xb5b05fd4', '0x2a99048e', '0xbcf151cd', '0x09ad1256', '0x05f50f71', '0x82b2b132',
+    '0x6ba50e80', '0x1a082a9e', '0x00fce4ab', '0x1b4f4a9e', '0x4f3402e4', '0xdfa36f0a', '0xeaa8af33', '0x232be68a', '0x7af55e8b', '0x7d49571e',
+    '0x412f5fd1', '0xf20d3e14', '0xb0b2d5dd', '0xb6f9540b', '0xfc2cc028', '0x172cc303', '0xce476919', '0x3174597a', '0x44c046e7', '0xa31539f1',
+    '0x8a2f0dc8', '0x24057d0a', '0x3496abce', '0xa60c3676', '0x5e7b5550', '0x7497323e', '0x022dfb78', '0x58b6bea4', '0xe4a7267c', '0xa2d39e3d',
+    '0x0c091d74', '0xd15401fa', '0x3754a565', '0xcd92833b', '0x3c81cf4b', '0x1e9b03b0', '0xbd694ce7', '0xf82dc890', '0x3da800d2', '0xd58ce8ac',
+    '0x7bace45d', '0x2d343f3a', '0x13c96fce', '0xb0c25359', '0x2d46759c', '0xf770d132', '0x99f16c5d', '0x7ba9a82c', '0x75cb5c86', '0x43598a94',
+    '0x15931dde', '0x833e9362', '0xcc01bc50', '0x833d7bb3', '0xd8f8b639', '0xa97d4bbf', '0x866734bd', '0x5131ca5f', '0x74151025', '0xa6da431f',
+    '0x60a2e363', '0x99efa6cc', '0x4ade7c7f', '0x65f27ff6', '0x41e31298', '0xb2ae679f', '0x38edd550', '0x615171dc', '0x360cc493', '0xa3fa6600',
+    '0x597180f7', '0x541e402b', '0x4e3e1521', '0x2b065620', '0xca2612dc', '0x9bf86b3a', '0x4df242e5', '0x5fb2b980', '0x6e51c802', '0xfeecd1a0',
+  ];
+  // Confirmed Working on PS5 Modded Vehicles (dedicated Garage -> Modded Vehicles tab, no experimental toggle needed)
   const GA_FLYING_VEHICLES = [
+    {
+      id: 'mod-gunship-cliffhanger',
+      label: "Gunship '72 Cliffhanger (Buzzard Rockets & Miniguns)",
+      base: "'72 Cliffhanger Chopper · Buzzard Twin Miniguns, Rocket Pods & Bulletproof Stack",
+      plate: 'GUNBIKE6',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-gunship-cliffhanger.jpg',
+      tags: ['Working on PS5', 'Buzzard Twin Miniguns + Rocket Pods', 'Rhino Cannon Spec + Bulletproof Stack', 'Callable from Garage / Scooter Bros'],
+      model: '17420102',
+      specModel: '17420102',
+      armed: '2f03547b',
+      callable: false,
+      addWords: ['0x163b0df6', '0x814a5969', '0x701436fd', '0xb8f23806', '0xf9951ee2', '0x06f8b9a9'],
+    },
+    {
+      id: 'mod-invisible-lazer',
+      label: 'Ghost Invisible P-996 LAZER (Jet)',
+      base: 'P-996 LAZER Fighter Jet · 19-Word Stripped Tag-1 Invisible Shell',
+      plate: 'GHOSTJET',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-invisible-lazer.jpg',
+      tags: ['Working on PS5', 'Completely Invisible Fighter Jet Body', 'Floating Pilot + Landing Gear + Afterburner', 'Callable from Garage / Scooter Bros'],
+      model: 'b39b0ae6',
+      specModel: 'b39b0ae6',
+      callable: true,
+      mode: 'exact',
+      addWords: GA_INVISIBLE_TEMPESTA_WORDS,
+    },
+    {
+      id: 'mod-invisible-supervolito',
+      label: 'Ghost Invisible SuperVolito (Heli)',
+      base: 'SuperVolito Luxury Heli · 19-Word Stripped Tag-1 Invisible Shell',
+      plate: 'GHOSTHLI',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-invisible-supervolito.jpg',
+      tags: ['Working on PS5', 'Completely Invisible Helicopter Body', 'Floating Landing Skid Feet Only', 'Callable from Garage / Scooter Bros'],
+      model: '2a54c47d',
+      specModel: '2a54c47d',
+      callable: true,
+      mode: 'exact',
+      addWords: GA_INVISIBLE_TEMPESTA_WORDS,
+    },
+    {
+      id: 'mod-infamous-apc',
+      label: 'Infamous APC (Big · Armed 8x8)',
+      base: 'Armed APC · Large Flake Glitter Flip + Engraved Davis Wires Tri-Wing Rims',
+      plate: 'INFAMOUS',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-infamous-apc.jpg',
+      tags: ['Working on PS5', 'Armed Rocket Turret + 8-Wheel Chassis', 'Purple Glitter Flip + Gold/Wire Rims', 'Callable from Garage / Scooter Bros'],
+      model: '2189d250',
+      specModel: '2189d250',
+      callable: true,
+      mode: 'exact',
+      addWords: GA_INFAMOUS_APC_WORDS,
+    },
     {
       id: 'fly-boat-dodo',
       label: 'Flying Boat Dodo',
@@ -13139,6 +13874,7 @@
                   <option value="d4ae63d9"${cur.specModel === 'd4ae63d9' ? ' selected' : ''}>Sea Sparrow — Armed Heli Spec${tv.specModel === 'd4ae63d9' ? ' (Installed ✓)' : ''}</option>
                   <option value="8c0b8052"${cur.specModel === '8c0b8052' ? ' selected' : ''}>Mallard — Stunt Plane Spec${tv.specModel === '8c0b8052' ? ' (Installed ✓)' : ''}</option>
                   <option value="2189d250"${cur.specModel === '2189d250' ? ' selected' : ''}>APC — Armed Military Spec${tv.specModel === '2189d250' ? ' (Installed ✓)' : ''}</option>
+                  <option value="49863e9c"${cur.specModel === '49863e9c' ? ' selected' : ''}>'20 Marshall — Monster Truck Spec${tv.specModel === '49863e9c' ? ' (Installed ✓)' : ''}</option>
                   ${allModels.map(m => `<option value="${esc(m.model)}"${cur.specModel === m.model ? ' selected' : ''}>${esc(m.label)} (${esc(m.class || 'Vehicle')})${tv.specModel === m.model ? ' (Installed ✓)' : ''}</option>`).join('')}
                 </select>
               </label>
@@ -13209,6 +13945,194 @@
             <label class="toggle"><input type="checkbox" data-ga-merge-copyplate ${cur.copyPlate ? 'checked' : ''}><span class="track" aria-hidden="true"></span><span>Copy their license plate</span></label>
           </div>
 
+          ${(() => {
+            const savedWords = (tv?.recordWords || []).map(gaNormHex);
+            const savedSet = new Set(savedWords);
+            const effWords = gaTuneEffectiveWords(tv, cur);
+            const effSet = new Set(effWords);
+            const linked = S.ga.tuneLinked !== false;
+            const badgeFor = (inSave, isOn) => inSave && isOn
+              ? ' <span style="color:#4ade80;font-weight:700">✓ In save</span>'
+              : isOn ? ' <span style="color:#fed7aa;font-weight:700">Staged ✓</span>' : '';
+            const sliderHtml = Object.entries(GA_TUNE_SLIDERS).map(([fam, def]) => {
+              const savedVal = gaTuneRead(savedWords, fam);
+              const val = gaTuneRead(effWords, fam);
+              const inSaveNonStock = savedVal.F !== def.def || savedVal.R !== def.def;
+              const stagedDiff = val.F !== savedVal.F || val.R !== savedVal.R;
+              const changed = val.F !== def.def || val.R !== def.def;
+              const fmt = n => (fam === 'rim' ? String(n) : (n > 0 ? '+' + n : String(n)));
+              const stTag = stagedDiff
+                ? `<span style="font-size:10px;color:#fed7aa;font-weight:700">Staged ✓</span>`
+                : inSaveNonStock ? `<span style="font-size:10px;color:#4ade80;font-weight:700">✓ In save</span>` : '';
+              return `<div style="padding:8px 10px;border-radius:8px;border:1px solid ${stagedDiff ? 'rgba(249,115,22,.55)' : inSaveNonStock ? 'rgba(74,222,128,.4)' : 'rgba(255,255,255,.08)'};background:rgba(10,6,8,.65)">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+                  <strong style="font-size:12px;color:#fff">${esc(def.label)}</strong>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    ${stTag}
+                    <span class="fig" data-ga-tune-read="${fam}" style="font-size:12px;color:${changed ? '#fed7aa' : 'rgba(255,255,255,.75)'}">${linked ? fmt(val.F) : `F ${fmt(val.F)} / R ${fmt(val.R)}`}</span>
+                    ${changed ? `<button type="button" class="btn small quiet" style="padding:1px 6px;font-size:10px" data-act="ga-tune-reset-fam" data-fam="${fam}">Reset</button>` : ''}
+                  </div>
+                </div>
+                ${linked
+                  ? `<input type="range" min="${def.min}" max="${def.max}" step="1" value="${val.F}" data-ga-tune="${fam}" data-axle="both" style="width:100%;accent-color:#ef4444">`
+                  : `<div style="display:grid;gap:4px">
+                      <label style="display:grid;grid-template-columns:42px 1fr 34px;align-items:center;gap:6px;font-size:11px"><span style="opacity:.75">Front</span><input type="range" min="${def.min}" max="${def.max}" step="1" value="${val.F}" data-ga-tune="${fam}" data-axle="front" style="width:100%;accent-color:#ef4444"><span class="fig" data-ga-tune-ax="${fam}:front" style="text-align:right">${fmt(val.F)}</span></label>
+                      <label style="display:grid;grid-template-columns:42px 1fr 34px;align-items:center;gap:6px;font-size:11px"><span style="opacity:.75">Rear</span><input type="range" min="${def.min}" max="${def.max}" step="1" value="${val.R}" data-ga-tune="${fam}" data-axle="rear" style="width:100%;accent-color:#f97316"><span class="fig" data-ga-tune-ax="${fam}:rear" style="text-align:right">${fmt(val.R)}</span></label>
+                    </div>`}
+                <div class="note" style="font-size:10px;margin-top:3px">${esc(def.hint)}</div>
+              </div>`;
+            }).join('');
+            const kitGrps = ['Lift', 'Lower', 'Wheels', 'Stance'].map(grp => {
+              const btns = Object.entries(GA_STANCE_KITS).filter(([, k]) => k.grp === grp).map(([kid, k]) => {
+                const inSave = k.add.every(w => savedSet.has(w));
+                const isOn = k.add.every(w => effSet.has(w));
+                return `<button type="button" class="inf-mg-pill${isOn ? ' is-on' : ''}" data-act="ga-tune-kit" data-kit="${kid}" style="${inSave && isOn ? 'border-color:rgba(74,222,128,.55)' : ''}">${esc(k.label)}${badgeFor(inSave, isOn)}</button>`;
+              }).join('');
+              return `<div style="margin-top:6px"><span class="note" style="font-size:11px;display:block;margin-bottom:3px">${grp}:</span><div class="inf-mg-pills">${btns}</div></div>`;
+            }).join('');
+            const bp5Words = ['b8f23806', '814a5969', '701436fd', 'f9951ee2', '06f8b9a9'];
+            const bp5InSave = bp5Words.every(w => savedSet.has(w));
+            const bp5On = bp5Words.every(w => effSet.has(w));
+            const rcInSave = gaNormHex(tv?.finish || '') === 'a6efcf0a' && savedSet.has('d03471e1');
+            const rcOn = gaNormHex(g.finishes?.[selKey] || tv?.finish || '') === 'a6efcf0a' && effSet.has('d03471e1');
+            const l54InSave = savedSet.has('30f7ca29') && gaTuneRead(savedWords, 'height').F >= 50 && gaTuneRead(savedWords, 'wheel').F >= 15;
+            const l54On = effSet.has('30f7ca29') && gaTuneRead(effWords, 'height').F >= 50 && gaTuneRead(effWords, 'wheel').F >= 15;
+            return `<div style="margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,69,34,.38);background:rgba(20,9,12,.72)">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+                <div>
+                  <h4 style="margin:0;color:#fff">2b. Lift Kits, 54" Monster Wheels &amp; Forza Stance Sliders</h4>
+                  <p class="note" style="margin:2px 0 0;font-size:11px">Stack lift/lowering kits and dial in independent Front &amp; Rear Ride Height (up to +50), Rim Size (1–27), Wheel Size (54s!), Width, Offset &amp; Camber.</p>
+                </div>
+                <label class="toggle" title="Uncheck for staggered Front &amp; Rear rims, Carolina Squat, or Drag Rake"><input type="checkbox" data-ga-tune-link${linked ? ' checked' : ''}><span class="track" aria-hidden="true"></span><span style="font-size:12px">Link Front &amp; Rear</span></label>
+              </div>
+              <div style="margin-bottom:10px">
+                <span class="note" style="font-size:11px;display:block;margin-bottom:4px">1-Click Pro Setups (PS5-Verified):</span>
+                <div class="inf-mg-pills">
+                  <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="lifted54">Sky-High Lifted 54s (+50 / Rim 27 / Wheel +15)${badgeFor(l54InSave, l54On)}</button>
+                  <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="redchrome" style="background:linear-gradient(135deg,#991b1b,#dc2626);border-color:#f87171">All Red Chrome (Hellfire Monochrome)${badgeFor(rcInSave, rcOn)}</button>
+                  <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="slampoke">Slammed with Poke</button>
+                  <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="mudlift">Lifted Mud Truck</button>
+                  <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="squat">Carolina Squat (F +35 / R -15)</button>
+                  <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="drag">Drag Stance (Skinny F / Meaty R)</button>
+                  <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="bp5" style="${bp5InSave && bp5On ? 'border-color:rgba(74,222,128,.6)' : ''}">5-Part Stacked Bulletproof${badgeFor(bp5InSave, bp5On)}</button>
+                  <button type="button" class="btn small quiet" data-act="ga-tune-combo" data-combo="stock">Reset Stance to Stock</button>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-bottom:10px">${sliderHtml}</div>
+              <details style="margin-top:6px"><summary class="note" style="cursor:pointer;font-weight:700;color:#fecaca">Stacking Lift, Drop, Wheel &amp; Widebody Kits (14 Kits)</summary>${kitGrps}</details>
+              ${(() => {
+                gaLoadHandling();
+                const effModelHex = gaNormHex(cur.model || tv.model || '');
+                const nitroCrash = GA_NITRO_CRASH_MODELS.has(effModelHex);
+                const hmvHtml = (!GA_HMV || GA_HMV.loading)
+                  ? '<p class="note" style="font-size:11px;margin:6px 0 0">Loading cross-car handling lists…</p>'
+                  : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:8px">${GA_HMV_KINDS.map(([kind, lbl, desc]) => {
+                      const K = GA_HMV.kinds?.[kind];
+                      if (!K) return '';
+                      const savedW = K.words.find(w => savedSet.has(w)) || '';
+                      const curW = K.words.find(w => effSet.has(w)) || '';
+                      const isInSave = !!curW && curW === savedW;
+                      const isStaged = curW !== savedW;
+                      const opts = K.words.map(w => {
+                        const info = GA_HMV.words?.[w];
+                        const d = info ? info[2] : w;
+                        return [w, d];
+                      }).sort((a, b) => a[1].localeCompare(b[1], 'en', { numeric: true }));
+                      return `<label class="inf-mg-field" style="padding:7px 9px;border-radius:8px;border:1px solid ${isStaged ? 'rgba(249,115,22,.55)' : isInSave ? 'rgba(74,222,128,.45)' : 'rgba(255,255,255,.08)'};background:rgba(10,6,8,.6)">
+                        <span style="font-size:11px;font-weight:700;color:#fff;display:flex;justify-content:space-between;gap:6px"><span>${esc(lbl)}</span>${isInSave ? '<span style="color:#4ade80;font-size:10px">✓ In save</span>' : isStaged ? '<span style="color:#fed7aa;font-size:10px">Staged ✓</span>' : ''}</span>
+                        <select data-ga-hmv="${kind}" style="margin-top:4px;font-size:11px">
+                          <option value="">Stock (car’s own)${!savedW ? ' (✓ In save)' : ''}</option>
+                          ${opts.map(([w, d]) => `<option value="${w}"${curW === w ? ' selected' : ''}>${esc(d)}${savedW === w ? ' (✓ In save)' : ''}</option>`).join('')}
+                        </select>
+                        <small class="note" style="font-size:10px;margin-top:3px">${esc(desc)}</small>
+                      </label>`;
+                    }).join('')}</div>`;
+                const phoneNameHtml = tv && tv.guid ? (() => {
+                  const names = G.appNames || [];
+                  const savedPair = tv.nameWords || ['00000000', '00000000'];
+                  const activePair = g.renames?.[tv.guid] || savedPair;
+                  const liveAppName = vshName(G, activePair) || (tvModelObj?.label || tv.label || '');
+                  const renameDirty = !!g.renames?.[tv.guid];
+                  const hasSavedName = savedPair[0] !== '00000000' || savedPair[1] !== '00000000';
+                  const wSel = idx => `<select data-ga-rename-w="${idx}" data-guid="${esc(tv.guid)}" style="flex:1;min-width:0;font-size:12px">
+                    <option value="00000000">(no word)</option>
+                    ${['first', 'last'].map(l => `<optgroup label="${l === 'first' ? 'First words' : 'Last words'}">${names.filter(n => n.list === l).map(n => `<option value="${esc(n.hash)}"${activePair[idx] === n.hash ? ' selected' : ''}>${esc(n.text)}${savedPair[idx] === n.hash ? ' (✓ In save)' : ''}</option>`).join('')}</optgroup>`).join('')}
+                  </select>`;
+                  return `<div style="margin-top:10px;padding:9px 11px;border-radius:9px;border:1px solid ${renameDirty ? 'rgba(249,115,22,.5)' : hasSavedName ? 'rgba(74,222,128,.35)' : 'rgba(255,255,255,.1)'};background:rgba(10,6,8,.55)">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+                      <strong style="font-size:12px;color:#fff">Custom Phone App Name (Scooter Bros)</strong>
+                      <span class="inf-mg-pill is-on" style="cursor:default;font-size:11px;padding:2px 8px">${esc(liveAppName)}${renameDirty ? ' · Staged ✓' : hasSavedName ? ' · ✓ In save' : ''}</span>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${wSel(0)}${wSel(1)}
+                      <button type="button" class="btn small quiet" data-act="ga-rename-clear" data-guid="${esc(tv.guid)}">Use Model Name</button>
+                      ${renameDirty ? `<button type="button" class="btn small quiet" data-act="ga-rename-reset" data-guid="${esc(tv.guid)}">Undo</button>` : ''}
+                    </div>
+                  </div>`;
+                })() : '';
+                const turretSaved = GA_TURRETS.find(([w]) => savedSet.has(w))?.[0] || '';
+                const turretCur = GA_TURRETS.find(([w]) => effSet.has(w))?.[0] || '';
+                const towSaved = GA_TOW_BEDS.find(([w]) => savedSet.has(w))?.[0] || '';
+                const towCur = GA_TOW_BEDS.find(([w]) => effSet.has(w))?.[0] || '';
+                const isTowWorkTruck = !!GA_TOW_OK[effModelHex];
+                const plateDesigns = G.plateDesigns || [];
+                const plateSaved = plateDesigns.find(pd => savedSet.has(pd.word))?.word || '';
+                const plateCur = plateDesigns.find(pd => effSet.has(pd.word))?.word || '';
+                gaLoadLiveries();
+                const livQ = (S.ga.livQ || '').trim().toLowerCase();
+                const livMode = S.ga.livMode || 'grad';
+                const livItems = (GA_LIV && Array.isArray(GA_LIV.items)) ? GA_LIV.items.filter(it => {
+                  const isGrad = /gradient/i.test(it[3] || '');
+                  if (livMode === 'grad' && !isGrad) return false;
+                  if (livMode === 'liv' && isGrad) return false;
+                  if (!livQ) return true;
+                  const carName = (GA_LIV.cars?.[it[1]]?.[0] || '').toLowerCase();
+                  return (it[3] || '').toLowerCase().includes(livQ) || carName.includes(livQ);
+                }) : [];
+                return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,69,34,.22)">
+                  <strong style="font-size:12px;color:#fecaca">Cross-Car Handling Swaps (Speed, Torque, Grip &amp; Drift Lock — stacks on top of Stage 4)</strong>
+                  ${nitroCrash ? `<p class="note" style="color:#ff6b57;margin:6px 0 0"><strong>PS5 Crash Guard Active:</strong> Nitrous &amp; KERS are blocked on Firetruck and Wheelchair (calling them in with boost crashes the PS5).</p>` : ''}
+                  ${hmvHtml}
+                  <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px">
+                    <div style="padding:8px 10px;border-radius:8px;border:1px solid ${turretCur ? 'rgba(74,222,128,.35)' : 'rgba(255,255,255,.1)'};background:rgba(10,6,8,.55)">
+                      <strong style="font-size:11px;color:#fff;display:block;margin-bottom:4px">Pickup / Truck Turrets (Untested on PS5)</strong>
+                      <div class="inf-mg-pills">${GA_TURRETS.map(([w, lbl]) => `<button type="button" class="inf-mg-pill${turretCur === w ? ' is-on' : ''}" data-act="ga-turret-pick" data-word="${w}">${esc(lbl)}${badgeFor(turretSaved === w, turretCur === w)}</button>`).join('')}${turretCur ? `<button type="button" class="inf-mg-pill" data-act="ga-turret-pick" data-word="">Remove</button>` : ''}</div>
+                    </div>
+                    <div style="padding:8px 10px;border-radius:8px;border:1px solid ${isTowWorkTruck ? 'rgba(74,222,128,.35)' : 'rgba(255,255,255,.1)'};background:rgba(10,6,8,.55)">
+                      <strong style="font-size:11px;color:#fff;display:block;margin-bottom:4px">Tow Truck Backs ${isTowWorkTruck ? '(PS5-Verified Work Truck ✓)' : '(PS5-Verified on Yankee/Benson/Biff/Iota/Mule/Rubble)'}</strong>
+                      <div class="inf-mg-pills">${GA_TOW_BEDS.map(([w, lbl]) => `<button type="button" class="inf-mg-pill${towCur === w ? ' is-on' : ''}" data-act="ga-tow-pick" data-word="${w}">${esc(lbl)}${badgeFor(towSaved === w, towCur === w)}</button>`).join('')}${towCur ? `<button type="button" class="inf-mg-pill" data-act="ga-tow-pick" data-word="">Remove</button>` : ''}</div>
+                    </div>
+                  </div>
+                  ${plateDesigns.length ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid ${plateCur !== plateSaved ? 'rgba(249,115,22,.5)' : plateSaved ? 'rgba(74,222,128,.35)' : 'rgba(255,255,255,.1)'};background:rgba(10,6,8,.55)">
+                    <label class="inf-mg-field">
+                      <span style="font-size:11px;font-weight:700;color:#fff;display:flex;justify-content:space-between;gap:6px"><span>Official License Plate Designs (${plateDesigns.length} Designs)</span>${plateCur && plateCur === plateSaved ? '<span style="color:#4ade80;font-size:10px">✓ In save</span>' : plateCur !== plateSaved ? '<span style="color:#fed7aa;font-size:10px">Staged ✓</span>' : ''}</span>
+                      <select data-ga-plate-design style="margin-top:4px;font-size:11px">
+                        <option value="">Keep current plate design</option>
+                        ${plateDesigns.map(pd => `<option value="${pd.word}"${plateCur === pd.word ? ' selected' : ''}>${esc(pd.label)} (${esc(pd.group)})${plateSaved === pd.word ? ' (✓ In save)' : ''}</option>`).join('')}
+                      </select>
+                    </label>
+                  </div>` : ''}
+                  <details style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,69,34,.25);background:rgba(10,6,8,.55)">
+                    <summary style="cursor:pointer;font-weight:700;font-size:11px;color:#fecaca">Cross-Car Liveries &amp; Gradients (${GA_LIV?.items ? GA_LIV.items.length : '…'} Total)</summary>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">
+                      <input type="search" data-ga-liv-q value="${esc(S.ga.livQ || '')}" placeholder="Search liveries, gradients, or car name…" style="flex:1;min-width:160px;font-size:11px">
+                      <button type="button" class="btn small${livMode === 'grad' ? ' primary' : ''}" data-act="ga-liv-mode" data-mode="grad">Gradients</button>
+                      <button type="button" class="btn small${livMode === 'liv' ? ' primary' : ''}" data-act="ga-liv-mode" data-mode="liv">Liveries</button>
+                      <button type="button" class="btn small${livMode === 'all' ? ' primary' : ''}" data-act="ga-liv-mode" data-mode="all">All</button>
+                    </div>
+                    <div class="inf-mg-pills" style="max-height:170px;overflow-y:auto">${livItems.slice(0, 80).map(it => {
+                      const inSave = savedSet.has(it[0]);
+                      const on = effSet.has(it[0]);
+                      const fromCar = GA_LIV.cars?.[it[1]]?.[0] || '';
+                      return `<button type="button" class="inf-mg-pill${on ? ' is-on' : ''}" data-act="ga-liv-pick" data-word="${it[0]}" data-name="${esc(it[3])}" title="${esc(fromCar)}">${esc(it[3])}${fromCar ? ` · ${esc(fromCar)}` : ''}${badgeFor(inSave, on)}</button>`;
+                    }).join('') || '<span class="note">No matching liveries.</span>'}</div>
+                    ${livItems.length > 80 ? `<p class="note" style="font-size:10px;margin:4px 0 0">Showing first 80 of ${livItems.length} — type above to narrow down.</p>` : ''}
+                  </details>
+                  ${phoneNameHtml}
+                </div>`;
+              })()}
+            </div>`;
+          })()}
+
           <details class="inf-mg-adv">
             <summary>Advanced: Filter Mod Categories, Catalogue Donor &amp; Raw Hex Word Forge</summary>
             <div class="inf-mg-adv-body">
@@ -13229,6 +14153,34 @@
                   return `<button type="button" class="btn small${hasChip || stagedChip ? ' primary' : ''}" data-act="ga-merge-chip" data-chip="${i}">${hasChip ? `${esc(c.label)} (Installed ✓)` : stagedChip ? `${esc(c.label)} (Staged ●)` : `+ ${esc(c.label)}`}</button>`;
                 }).join('')}
               </div>
+              ${(() => {
+                const mh = String(tv.model || '').toLowerCase().replace(/^0x/i, '');
+                const rt = G.ratings?.[mh];
+                if (!rt) return '';
+                const bar = (lbl, val, max = 750) => {
+                  const pct = Math.max(2, Math.min(100, Math.round((Number(val || 0) / max) * 100)));
+                  return `<div style="display:grid;grid-template-columns:76px 1fr 42px;align-items:center;gap:8px;font-size:11px">
+                    <span style="opacity:.8">${lbl}</span>
+                    <div style="height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden"><div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#b91c1c,#f97316)"></div></div>
+                    <span class="fig" style="text-align:right;opacity:.9">${Math.round(val)}</span>
+                  </div>`;
+                };
+                return `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,90,40,.25);background:rgba(12,8,10,.65)">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+                    <strong style="font-size:12px;color:#fff">Official GTA VI Vehicle Ratings</strong>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                      ${rt.topMph > 0 ? `<span style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(249,115,22,.16);color:#fed7aa;border:1px solid rgba(249,115,22,.4)">Top Speed: <strong>${rt.topMph} MPH</strong></span>` : ''}
+                      <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,60,60,.16);color:#fecaca;border:1px solid rgba(255,60,60,.38)">Overall: <strong>${Math.round(rt.overall)}</strong></span>
+                    </div>
+                  </div>
+                  <div style="display:grid;gap:5px">
+                    ${bar('Speed', rt.speed)}
+                    ${bar('Accel', rt.accel)}
+                    ${bar('Handling', rt.handling)}
+                    ${bar('Brakes', rt.brakes)}
+                  </div>
+                </div>`;
+              })()}
               ${(() => {
                 const ug = gaVehicleUnderglow(s.file, tv);
                 const ugCol = ug.color || '#ff2a2a';
@@ -13399,6 +14351,111 @@
     </section>`;
   }
 
+  function gaGarageExtras(s) {
+    const st = (S.gex ||= { bySlot: {}, loading: '', err: '', tab: 'rims', fam: 'All', bcat: 'all', q: '', guid: '', busy: false });
+    const data = st.bySlot[s.file] || null;
+    if (!data && st.loading !== s.file && !st.err) {
+      st.loading = s.file;
+      fetch('api/garage/extras?file=' + encodeURIComponent(s.file), { cache: 'no-store' })
+        .then(async r => {
+          const j = await r.json().catch(() => null);
+          if (r.ok && j && j.ok) { st.bySlot[s.file] = j; st.err = ''; }
+          else st.err = j?.detail || j?.error || `HTTP ${r.status} loading Garage Extras.`;
+        })
+        .catch(e => { st.err = String(e?.message || e); })
+        .finally(() => {
+          if (st.loading === s.file) st.loading = '';
+          if (S.slot === s.file) { S.mainKey = ''; renderMain(); }
+        });
+    }
+    if (st.err) return `<section class="vc-arm-card"><div class="callout danger"><p>Garage Vault &amp; Rims could not load: ${esc(st.err)}</p><button type="button" class="btn small" data-act="gex-retry">Retry</button></div></section>`;
+    if (!data) return `<section class="vc-arm-card"><p class="note">Loading Garage Vault &amp; Rims (569 Astraxo rims, 125 curated builds, 157 unseen vehicles, 280 named versions &amp; 33 Modshop teleports)…</p></section>`;
+
+    const owned = data.owned || [];
+    if (owned.length && !owned.some(c => c.guid === st.guid)) st.guid = owned[0].guid;
+    const curCar = owned.find(c => c.guid === st.guid) || null;
+    const q = String(st.q || '').trim().toLowerCase();
+    const tab = st.tab || 'rims';
+    const carPicker = owned.length
+      ? `<label style="display:flex;flex-direction:column;gap:4px;min-width:240px;font-size:0.78rem;color:#ffb4a2">Target Parked Vehicle<select data-gex-car style="padding:7px 10px;border-radius:8px;background:#170b0e;border:1px solid rgba(255,86,56,0.42);color:#fff">${owned.map(c =>
+          `<option value="${esc(c.guid)}"${c.guid === st.guid ? ' selected' : ''}>${esc(c.label)}${c.currentRim ? ` · Rim: ${esc(c.currentRim)}` : ''} (${c.wordCount} parts)</option>`
+        ).join('')}</select></label>`
+      : `<p class="note">No parked vehicles with editable records in this save yet.</p>`;
+
+    let body = '';
+    if (tab === 'rims') {
+      const fams = [['All', data.rims.length], ...(data.rimFamilies || []).map(f => [f.name, f.count])];
+      const list = (data.rims || []).filter(r => {
+        if (st.fam && st.fam !== 'All' && r.family !== st.fam) return false;
+        if (q && !(r.label.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.family.toLowerCase().includes(q) || r.hash.includes(q))) return false;
+        return true;
+      }).slice(0, 120);
+      body = `<div class="vc-arm-cats" style="margin-bottom:10px">${fams.map(([nm, cnt]) =>
+        `<button type="button" class="vc-arm-cat${(st.fam || 'All') === nm ? ' is-on' : ''}" data-act="gex-fam" data-fam="${esc(nm)}">${esc(nm)} (${cnt})</button>`
+      ).join('')}</div>
+      <div class="vc-wb-fins">${list.map(r =>
+        `<button type="button" class="chip-btn${curCar?.currentRim === r.label ? ' is-on' : ''}" data-act="gex-rim" data-rim="${esc(r.hash)}"${st.busy || !curCar ? ' disabled' : ''} title="${esc(r.family + ' · ' + r.hash)}">${esc(r.label)} <small style="opacity:.65">${esc(r.family)}</small></button>`
+      ).join('') || '<p class="note">No Astraxo rims match this filter.</p>'}</div>`;
+    } else if (tab === 'builds') {
+      const cats = [['all', `All (${(data.builds || []).length})`], ['special', 'Special 7'], ['rare', 'Rare 17'], ['police', 'Police, Rhino & Nimbus'], ['sitepass', 'Site-Pass 81'], ['standout', 'Standouts']];
+      const list = (data.builds || []).filter(b => {
+        if (st.bcat !== 'all' && b.category !== st.bcat) return false;
+        if (q && !(b.name.toLowerCase().includes(q) || b.model.toLowerCase().includes(q) || b.note.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      body = `<div class="vc-arm-cats" style="margin-bottom:10px">${cats.map(([k, lbl]) =>
+        `<button type="button" class="vc-arm-cat${st.bcat === k ? ' is-on' : ''}" data-act="gex-bcat" data-bcat="${k}">${lbl}</button>`
+      ).join('')}</div>
+      <ul class="vc-wgrid">${list.map(b => `<li class="vc-wcard vc-wcard--add">
+        ${b.art ? `<img class="vc-wthumb" src="${esc(b.art)}" alt="" loading="lazy">` : ''}
+        <div class="vc-wcard-top"><div class="vc-wcard-info"><span class="vc-wname">${esc(b.name)}</span><span class="vc-wmeta">${esc(b.model || b.modelHash)} · ${b.parts.length} parts</span></div></div>
+        ${b.note ? `<p class="note" style="margin:6px 0 0;font-size:0.75rem">${esc(b.note)}</p>` : ''}
+        <div class="vc-wcard-foot"><button type="button" class="btn small primary" data-act="gex-build" data-build="${esc(b.id)}"${st.busy || !curCar || !b.parts.length ? ' disabled' : ''}>${st.busy ? 'Applying…' : 'Apply Build Parts'}</button></div>
+      </li>`).join('') || '<p class="note">No builds match this filter.</p>'}</ul>`;
+    } else if (tab === 'catalog') {
+      const uList = (data.unseen || []).filter(u => !q || u.name.toLowerCase().includes(q) || u.model.toLowerCase().includes(q) || u.hash.includes(q)).slice(0, 80);
+      const vList = (data.versions || []).filter(v => !q || v.name.toLowerCase().includes(q) || v.model.toLowerCase().includes(q) || v.about.toLowerCase().includes(q)).slice(0, 80);
+      body = `<h4 style="margin:8px 0;color:#ffb4a2">157 Unseen Garage Vehicles</h4>
+      <ul class="vc-wgrid">${uList.map(u => `<li class="vc-wcard">
+        ${u.art ? `<img class="vc-wthumb" src="${esc(u.art)}" alt="" loading="lazy">` : ''}
+        <div class="vc-wcard-top"><div class="vc-wcard-info"><span class="vc-wname">${esc(u.name)}</span><span class="vc-wmeta">${esc(u.model || 'unseen')} · <code class="vc-whex">${esc(u.hash)}</code></span></div></div>
+      </li>`).join('')}</ul>
+      <h4 style="margin:16px 0 8px;color:#ffb4a2">280 Named Vehicle Versions</h4>
+      <ul class="vc-wgrid">${vList.map(v => `<li class="vc-wcard">
+        ${v.art ? `<img class="vc-wthumb" src="${esc(v.art)}" alt="" loading="lazy">` : ''}
+        <div class="vc-wcard-top"><div class="vc-wcard-info"><span class="vc-wname">${esc(v.name)}</span><span class="vc-wmeta">${esc(v.model)} · <code class="vc-whex">${esc(v.preset)}</code></span></div></div>
+        ${v.about ? `<p class="note" style="margin:6px 0 0;font-size:0.74rem">${esc(v.about)}</p>` : ''}
+      </li>`).join('')}</ul>`;
+    } else {
+      body = `<div class="callout" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div><strong>Stolen-Vehicle &amp; Tracker Cleanup</strong><p class="note" style="margin:4px 0 0">Tracked cars: ${data.trackedCount} · Red-tagged cars: ${data.untagCount} · Tracker unlock state: ${esc(data.trackerState)}</p></div>
+        <button type="button" class="btn small primary" data-act="gex-clean-stolen"${st.busy ? ' disabled' : ''}>${st.busy ? 'Cleaning…' : 'Clean Trackers & Stolen Flags'}</button>
+      </div>
+      <h4 style="margin:8px 0;color:#ffb4a2">33 Vehicle Modshop Teleports</h4>
+      <div class="vc-wb-fins">${(data.modshops || []).map((sp, i) =>
+        `<button type="button" class="chip-btn" data-act="gex-modshop" data-spot="${i}"${st.busy ? ' disabled' : ''}>#${i + 1} ${esc(sp.label || 'Modshop')} (${Math.round(sp.x)}, ${Math.round(sp.y)})</button>`
+      ).join('')}</div>`;
+    }
+
+    return `<section class="vc-arm-card">
+      <div class="vc-arm-card-h">
+        <div><h3>Garage Vault, Astraxo Rims &amp; Rare Builds</h3>
+          <p class="vc-arm-sub">${data.counts.rims} Astraxo rims · ${data.counts.builds} curated builds · ${data.counts.unseen} unseen vehicles · ${data.counts.versions} named versions · ${data.counts.modshops} Modshop teleports · ${data.counts.modelNames + data.counts.partNames} expanded vehicle &amp; part names.</p></div>
+        <div class="vc-arm-card-acts">
+          <button type="button" class="chip-btn${tab === 'rims' ? ' is-on' : ''}" data-act="gex-tab" data-tab="rims">Astraxo Rims (${data.counts.rims})</button>
+          <button type="button" class="chip-btn${tab === 'builds' ? ' is-on' : ''}" data-act="gex-tab" data-tab="builds">Rare &amp; Standout Builds (${data.counts.builds})</button>
+          <button type="button" class="chip-btn${tab === 'catalog' ? ' is-on' : ''}" data-act="gex-tab" data-tab="catalog">Unseen 157 &amp; 280 Versions</button>
+          <button type="button" class="chip-btn${tab === 'tools' ? ' is-on' : ''}" data-act="gex-tab" data-tab="tools">Modshops (33) &amp; Tracker Cleanup</button>
+        </div>
+      </div>
+      <div class="row" style="gap:12px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
+        ${tab === 'rims' || tab === 'builds' ? carPicker : ''}
+        <label style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:200px;font-size:0.78rem;color:#ffb4a2">Filter<input type="search" value="${esc(st.q || '')}" placeholder="Search rims, builds, vehicles, or hashes…" data-gex-search style="padding:7px 10px;border-radius:8px;background:#170b0e;border:1px solid rgba(255,86,56,0.42);color:#fff"></label>
+      </div>
+      ${body}
+    </section>`;
+  }
+
   function panelGarage(s) {
     const G = S.garage[s.file];
     const head = `<header class="vc-studio-banner vc-ga-banner">
@@ -13408,7 +14465,7 @@
         </div>
       </header>`;
     if (G.problem) return head + `<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
-    const plan = gaPlan(s.file), sub = ['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'props', 'share', 'flying'].includes(S.ga.sub) ? S.ga.sub : 'mine';
+    const plan = gaPlan(s.file), sub = ['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'extras', 'props', 'share', 'flying'].includes(S.ga.sub) ? S.ga.sub : 'mine';
     const body = sub === 'add' ? gaAddCar(s, plan)
       : sub === 'merge' ? gaMergeLab(s, plan)
       : sub === 'flying' ? gaFlyingVehicles(s, plan)
@@ -13417,6 +14474,7 @@
       : sub === 'police' ? gaPolice(s, plan)
       : sub === 'studio' ? geEditor(s, plan)
       : sub === 'special' ? gaEditions(s, plan) + gaStandouts(s, plan) + gaSpecials(s, plan, true)
+      : sub === 'extras' ? gaGarageExtras(s)
       : sub === 'props' ? gaProperties(s)
       : gaGarages(s, plan) + gaTracker(s);
     const expOn = gaExpOn(s.file);
@@ -13459,6 +14517,7 @@
       ['add', 'Add a car', 'plus', nf.format(visCatalog), addPicks, addActive],
       ['police', 'Police & emergency', 'wanted', nf.format((G.policeLooks || []).length), polPicks],
       ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount), specPicks],
+      ['extras', 'Vault & Rims', 'sparkles', '569 Rims · 122 Builds', 0],
       ['props', 'Garages and properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
       ['share', 'Share & import', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
       ['flying', 'Modded Vehicles', 'send', `${nf.format(GA_FLYING_VEHICLES.length)} · Working on PS5`, Object.values(g.merges || {}).filter(m => m?._flyId).length],
@@ -14770,6 +15829,12 @@
               <button type="button" class="ga-vbtn" data-act="ga-view" data-value="grid" aria-pressed="${W.view !== 'list'}">${ic('grid')}Grid</button>
               <button type="button" class="ga-vbtn" data-act="ga-view" data-value="list" aria-pressed="${W.view === 'list'}">${ic('list')}List</button>
             </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px"><span>Sort</span>
+              <select id="ga-sort" data-ga-sort aria-label="Sort vehicles" style="background:rgba(12,10,14,.9);color:inherit;border:1px solid rgba(255,60,60,.3);border-radius:8px;padding:5px 8px;font-size:12px">
+                ${[['', 'Name (A–Z)'], ['roadMph', 'Fastest Road (mph)'], ['offMph', 'Fastest Off-Road (mph)'], ['qtrS', 'Quickest 1/4 Mile'], ['roadRating', 'Best Road Rating'], ['offRating', 'Best Off-Road Rating']].map(([val, lbl]) =>
+                  `<option value="${val}"${(W.sort || '') === val ? ' selected' : ''}>${lbl}</option>`).join('')}
+              </select>
+            </label>
             <label class="toggle"><input type="checkbox" role="switch" id="ga-seen" data-ga-seen ${W.seen ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only models seen in a game garage</label></div>
           <div id="ga-models">${gaModelList(s, plan, repFor ? true : !gaAddBlock(s.file, plan))}</div></div></div>
       <dl class="wd-legend">${['garage_seen', 'garage_unseen', 'edition'].map(t => `<div><dt>${gaTagChip(t)}</dt><dd>${GA_LEGEND[t]}</dd></div>`).join('')}
@@ -14956,8 +16021,26 @@
     const expOn = gaExpOn(file);
     const squash = t => t.replace(/[\s\u2010-\u2015-]+/g, '');
     const text = m => m.text + ' ' + (cls[m.class] ??= String(T(gaClass(m.class))).toLowerCase());
-    return X.models.filter(m => (m.name === 'pulsebike' || m.name === 'ridgway' || (m.name === 'dibnah' && m.callable) || ((!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m))))) && (!W.cls || m.class === W.cls) && (!W.seen || m.tag === 'garage_seen')
+    const out = X.models.filter(m => (m.name === 'pulsebike' || m.name === 'ridgway' || (m.name === 'dibnah' && m.callable) || ((!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m))))) && (!W.cls || m.class === W.cls) && (!W.seen || m.tag === 'garage_seen')
       && words.every(w => { const t = text(m); return t.includes(w) || squash(t).includes(squash(w)); }));
+    const sortBy = W.sort || '';
+    if (sortBy) {
+      const metric = m => {
+        const tm = m.telemetry;
+        if (!tm) return sortBy === 'qtrS' ? 9999 : -1;
+        if (sortBy === 'roadMph') return tm.roadMph || -1;
+        if (sortBy === 'offMph') return tm.offMph || -1;
+        if (sortBy === 'qtrS') return tm.qtrS > 0 ? tm.qtrS : 9999;
+        if (sortBy === 'roadRating') return tm.road?.overall || -1;
+        if (sortBy === 'offRating') return tm.offroad?.overall || -1;
+        return -1;
+      };
+      out.sort((a, b) => {
+        const va = metric(a), vb = metric(b);
+        return sortBy === 'qtrS' ? (va - vb) : (vb - va);
+      });
+    }
+    return out;
   }
   // a search in Add a car that finds police or emergency looks (their words, or a look's name) points to their section
   const GP_WORDS = ['police', 'cop', 'sheriff', 'highway', 'patrol', 'slicktop', 'unmarked', 'emergency', 'ambulance', 'fire', 'pumper', 'siren', 'light bar'];
@@ -14989,6 +16072,18 @@
     const shown = list.slice(0, W.limit);
     const meta = `<div class="ga-meta"><span class="ga-count">${esc(list.length === 1 ? '1 vehicle' : `${nf.format(list.length)} vehicles`)}${shown.length < list.length ? esc(` · showing ${nf.format(shown.length)}`) : ''}</span></div>`;
     const more = list.length > shown.length ? `<div class="more"><button class="btn small" data-act="ga-more">${esc(`Show more (${nf.format(list.length - shown.length)} left)`)}</button></div>` : '';
+    const telPills = m => {
+      const tm = m.telemetry;
+      if (!tm || (!tm.roadMph && !tm.offMph)) return '';
+      const offFocus = W.sort === 'offMph' || W.sort === 'offRating' || ((tm.offroad?.overall || 0) > (tm.road?.overall || 0) + 40);
+      const parts = [];
+      if (offFocus && tm.offMph) parts.push(`<span class="wd-tag" title="GTA VI Off-Road Top Speed">Off-Road ${tm.offMph.toFixed(1)} mph</span>`);
+      else if (tm.roadMph) parts.push(`<span class="wd-tag" title="GTA VI Road Top Speed">${tm.roadMph.toFixed(1)} mph</span>`);
+      if (tm.qtrS > 0 && !offFocus) parts.push(`<span class="wd-tag" title="Standing Quarter-Mile">1/4 mi ${tm.qtrS.toFixed(1)}s</span>`);
+      if (offFocus && tm.offroad?.overall) parts.push(`<span class="wd-tag" title="Off-Road Overall Rating">Off-Road ${tm.offroad.overall}</span>`);
+      else if (tm.road?.overall) parts.push(`<span class="wd-tag" title="Road Overall Rating">Road ${tm.road.overall}</span>`);
+      return parts.length ? `<div class="ga-card-tags" style="margin-top:4px">${parts.join('')}</div>` : '';
+    };
     if (W.view !== 'list') {
       const cards = shown.map(m => {
         const picked = n[gaRowKey(m)] || 0;
@@ -15000,6 +16095,7 @@
           <div class="ga-card-body">
             <span class="nm" data-no-i18n>${esc(m.label || m.name || m.model)}</span>
             <span class="sub"><span>${esc(gaClass(m.class))}</span>${m.edition ? `<span data-no-i18n> · ${esc(m.edition)}</span>` : ''}</span>
+            ${telPills(m)}
             ${(() => { const t = (m.tag === 'garage_seen' ? '' : gaTagChip(m.tag)) + (gaAutoRecord(m) === 'donor' ? '' : gaRecordChip(m)) + parked;   // 1.53.0: the usual case (seen in a garage, with a record) goes unsaid; the legend below says what each tag means
               return t ? `<div class="ga-card-tags">${t}</div>` : ''; })()}
           </div>
@@ -15009,7 +16105,7 @@
       return `${hint}${meta}<ul class="ga-grid">${cards}</ul>${more}`;
     }
     const rows = shown.map(m => `<li class="${n[gaRowKey(m)] ? 'on' : ''}"${why(m)}><div class="ga-mrow">${gaPic(m)}
-        <span class="txt"><span class="nm" data-no-i18n>${esc(m.label || m.name || m.model)}</span><span class="sub"><span>${esc(gaClass(m.class))}</span>${m.edition ? `<span data-no-i18n> · ${esc(m.edition)}</span>` : ''}</span></span>
+        <span class="txt"><span class="nm" data-no-i18n>${esc(m.label || m.name || m.model)}</span><span class="sub"><span>${esc(gaClass(m.class))}</span>${m.edition ? `<span data-no-i18n> · ${esc(m.edition)}</span>` : ''}${m.telemetry?.roadMph ? ` · ${m.telemetry.roadMph.toFixed(1)} mph` : ''}${m.telemetry?.road?.overall ? ` · Road ${m.telemetry.road.overall}` : ''}</span></span>
         <span class="tags">${gaTagChip(m.tag)}${gaRecordChip(m)}${m.owned && !m.policeRow ? '<span class="wd-tag">In this save</span>' + gaParked(s.file, plan, m.model) : ''}${n[gaRowKey(m)] ? `<span class="wd-tag ga-tag--picked">${esc(`${nf.format(n[gaRowKey(m)])} picked`)}</span>` : ''}</span>
         ${gaM3d(m)}${geBtn('m:' + m.model, m.label || m.name)}${addBtn(m)}</div></li>`).join('');
     return `${hint}${meta}<ul class="ga-list${shown.some(gaArt) ? ' with-pics' : ''}">${rows}</ul>${more}`;
@@ -16256,6 +17352,30 @@
           <div class="vc-preset-row" role="group" aria-label="Suspension presets">${GE_SUSP_PRESETS.map(([lbl, map]) => `<button type="button" class="vc-preset-chip" data-act="ge-stance-preset" data-preset="${esc(JSON.stringify(map))}" ${canStance ? '' : 'disabled'}>${esc(lbl)}</button>`).join('')}</div>
           <div class="vc-stance-list">${suspSpecs.map(stanceSliderHtml).join('')}</div>
           <p class="ge-fine">Writes GTA VI’s native <code>cmn_statmod_suspension_lower / raise</code> words directly into Tag-1. Experimental, not tested on a PS5 yet.</p>`;
+      } else if (drill === '__intakes') {
+        inspTitle = 'Air Intakes (Torque Steps)';
+        inspIcon = 'sliders';
+        gaLoadHandling();
+        const curM = pv?.key ? (g.merges?.[pv.key] || {}) : {};
+        const savedSet = new Set((pv?.recordWords || []).map(gaNormHex));
+        const effSet = new Set(pv ? gaTuneEffectiveWords(pv, curM) : []);
+        const K = GA_HMV?.kinds?.intake;
+        if (!GA_HMV || GA_HMV.loading || !K) {
+          inspBody = '<p class="ge-fine">Loading cross-car air intake torque list…</p>';
+        } else {
+          const savedW = K.words.find(w => savedSet.has(w)) || '';
+          const curW = K.words.find(w => effSet.has(w)) || '';
+          const opts = K.words.map(w => [w, GA_HMV.words?.[w]?.[2] || w]).sort((a, b) => a[1].localeCompare(b[1], 'en', { numeric: true }));
+          inspBody = `${expHint}
+            <div class="vc-insp-grp">
+              <h5 class="vc-insp-gh">CROSS-CAR AIR INTAKE TORQUE STEPS (11 OPTIONS)</h5>
+              <p class="ge-fine">This model has no cosmetic hood intake slot, so you can apply GTA VI’s cross-car Air Intake handling words for extra pulling torque on top of Stage 4.</p>
+              <select data-ga-hmv="intake" data-ge-hmv-key="${esc(pv?.key || '')}" style="width:100%;margin-top:8px" ${pv?.key ? '' : 'disabled'}>
+                <option value="">Factory (Stock)${!savedW ? ' (✓ In save)' : ''}</option>
+                ${opts.map(([w, d]) => `<option value="${w}"${curW === w ? ' selected' : ''}>${esc(d)}${savedW === w ? ' (✓ In save)' : ''}</option>`).join('')}
+              </select>
+            </div>`;
+        }
       } else if (drill === '__turbo') {
         inspTitle = 'Turbo & supercharger';
         inspIcon = 'gauge';
@@ -16354,10 +17474,18 @@
           <div class="vc-insp-grp">
             <h5 class="vc-insp-gh">PERFORMANCE</h5>
             <div class="vc-insp-rows">
-              ${engSl ? drillRow('Engine', partName(engSl, curOf(engSl)), 'engine', Object.prototype.hasOwnProperty.call(picks, 'engine')) : drillRow('Engine', 'Factory', 'engine', false, true)}
+              ${engSl ? drillRow('Engine', partName(engSl, curOf(engSl)), 'engine', Object.prototype.hasOwnProperty.call(picks, 'engine')) : drillRow('Engine', pv?.upgrades?.installed?.includes('engine') ? 'Upgraded' : 'Factory', '__turbo', !!(pv?.key && (g.upgrades?.[pv.key] || []).includes('engine')), !pv?.upgradeEdit)}
               ${trSl ? drillRow('Transmission', partName(trSl, curOf(trSl)), 'transmission', Object.prototype.hasOwnProperty.call(picks, 'transmission')) : drillRow('Transmission', pv?.upgrades?.installed?.includes('transmission') ? 'Upgraded' : 'Factory', '__turbo', !!(pv?.key && (g.upgrades?.[pv.key] || []).includes('transmission')), !pv?.upgradeEdit)}
               ${drillRow('Turbo & supercharger', turboSummary, '__turbo', !!(Object.prototype.hasOwnProperty.call(picks, 'boost') || (pv?.key && (g.upgrades?.[pv.key] || []).length)), !boSl && !pv?.upgradeEdit)}
-              ${inSl ? drillRow('Intakes', partName(inSl, curOf(inSl)), 'intakes', Object.prototype.hasOwnProperty.call(picks, 'intakes')) : drillRow('Intakes', 'Factory', 'intakes', false, true)}
+              ${(() => {
+                if (inSl) return drillRow('Intakes', partName(inSl, curOf(inSl)), 'intakes', Object.prototype.hasOwnProperty.call(picks, 'intakes'));
+                gaLoadHandling();
+                const curM = pv?.key ? (g.merges?.[pv.key] || {}) : {};
+                const effSet = new Set(pv ? gaTuneEffectiveWords(pv, curM) : []);
+                const iW = (GA_HMV?.kinds?.intake?.words || []).find(w => effSet.has(w)) || '';
+                const iLbl = iW ? (GA_HMV?.words?.[iW]?.[2] || 'Upgraded') : 'Factory';
+                return drillRow('Intakes', iLbl, '__intakes', !!iW, !pv?.key);
+              })()}
               ${drillRow('Suspension Kits', suspSummary, '__suspension', suspChanged, !pv?.stanceEdit)}
             </div>
           </div>
@@ -16580,6 +17708,29 @@
             <div><span>Model hash</span><code>0x${esc(car.model)}</code></div>
             ${pv?.record ? `<div><span>Record</span><code>0x${esc(pv.key || '')} (${pv.fuelEdit ? 'street' : 'garage'})</code></div>` : ''}
           </div>
+          ${(() => {
+            const tm = mObj.telemetry;
+            if (!tm || (!tm.roadMph && !tm.offMph)) return '';
+            const bar = (lbl, val, color) => `<div style="display:flex;align-items:center;gap:8px;font-size:11px"><span style="width:74px;opacity:.78">${lbl}</span><div style="flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.min(100, Math.round((val || 0) / 10))}%;background:${color};border-radius:4px"></div></div><strong style="width:30px;text-align:right">${val || 0}</strong></div>`;
+            return `<div class="vc-insp-grp" style="margin-top:10px">
+              <h5 class="vc-insp-gh">GTA VI ENGINE TELEMETRY</h5>
+              <div class="vc-car-spec-card" style="margin-bottom:8px">
+                ${tm.roadMph ? `<div><span>Road Top Speed</span><strong>${tm.roadMph.toFixed(1)} mph</strong></div>` : ''}
+                ${tm.offMph ? `<div><span>Off-Road Top Speed</span><strong>${tm.offMph.toFixed(1)} mph</strong></div>` : ''}
+                ${tm.accelS ? `<div><span>0–60 / Accel</span><strong>${tm.accelS.toFixed(2)}s</strong></div>` : ''}
+                ${tm.qtrS ? `<div><span>Quarter-Mile</span><strong>${tm.qtrS.toFixed(2)}s @ ${tm.qtrMph.toFixed(0)} mph</strong></div>` : ''}
+                ${tm.brakeS ? `<div><span>Braking</span><strong>${tm.brakeS.toFixed(2)}s</strong></div>` : ''}
+                ${tm.traction ? `<div><span>Cornering / Grip</span><strong>${tm.cornerMph.toFixed(0)} mph · ${tm.traction.toFixed(2)}G</strong></div>` : ''}
+                <div><span>Road / Off-Road Rating</span><strong>${tm.road?.overall || 0} / ${tm.offroad?.overall || 0}</strong></div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px">
+                ${bar('Speed', tm.road?.speed, 'linear-gradient(90deg,#e11d48,#f97316)')}
+                ${bar('Acceleration', tm.road?.accel, 'linear-gradient(90deg,#dc2626,#fb923c)')}
+                ${bar('Handling', tm.road?.handling, 'linear-gradient(90deg,#be123c,#f43f5e)')}
+                ${bar('Brakes', tm.road?.brakes, 'linear-gradient(90deg,#991b1b,#ef4444)')}
+              </div>
+            </div>`;
+          })()}
           <div class="vc-car-quick-acts">
             <button type="button" class="btn small primary" data-act="ge-share-publish">${ic('sparkles')}<span>Share Car Code</span></button>
             <button type="button" class="btn small quiet" data-act="ge-share-copy">${ic('copy')}<span>Copy code</span></button>
@@ -16676,14 +17827,21 @@
             <button type="button" class="vc-stage-cbtn${vw?.underglowColor ? ' is-on' : ''}" data-act="ge-underglow" aria-pressed="${!!vw?.underglowColor}" ${dis} title="Toggle Live Neon Underglow">NEON</button>
             <input type="color" value="${esc(gePickerUnderglowColor(s.file, car, vw))}" data-ge-underglow-color aria-label="Underglow neon color" title="Pick Underglow Neon Color" ${dis} style="width:26px;height:26px;padding:1px;border-radius:6px;border:1px solid rgba(255,60,60,.45);background:#0c0a0d;cursor:pointer">
             <button type="button" class="vc-stage-cbtn${vw?.wheelSpin ? ' is-on' : ''}" data-act="ge-wheelspin" aria-pressed="${!!vw?.wheelSpin}" ${dis} title="Spin Wheels">${ic('wheel')}</button>
+            <button type="button" class="vc-stage-cbtn${vw?.doorsOpen ? ' is-on' : ''}" data-act="ge-doors" aria-pressed="${!!vw?.doorsOpen}" ${dis} title="Open / Close Doors, Hood &amp; Trunk">DOORS</button>
+            <button type="button" class="vc-stage-cbtn${vw?.wireframeOn ? ' is-on' : ''}" data-act="ge-wire" aria-pressed="${!!vw?.wireframeOn}" ${dis} title="Toggle Wireframe Mesh Inspector">WIRE</button>
+            <button type="button" class="vc-stage-cbtn" data-act="ge-snap" ${dis} title="Download 3D Showroom PNG Snapshot">SNAP</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-cam" data-cam="auto" ${dis} title="Reset camera view">${ic('focus')}</button>
             <button type="button" class="vc-stage-cbtn${vw?.spin ? ' is-on' : ''}" data-act="ge-spin" aria-pressed="${!!vw?.spin}" ${dis} title="Turntable spin">${ic('refresh')}</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="in" ${dis} title="Zoom in">${ic('plus')}</button>
             <button type="button" class="vc-stage-cbtn" data-act="ge-3d" data-do="out" ${dis} title="Zoom out">${ic('minus')}</button>
             ${vw?.hasSirens ? `<button type="button" class="vc-stage-cbtn${vw.sirens.on ? ' is-on' : ''}" data-act="ge-lights" aria-pressed="${!!vw.sirens.on}" ${dis} title="Light bar">${ic('sparkles')}</button>` : ''}
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 0;justify-content:center;align-items:center" role="group" aria-label="Camera angle presets">
-            <span style="font-size:11px;opacity:.75;margin-right:4px">Stage: <strong>${esc((vw?.stageMode || 'studio').toUpperCase())}</strong></span>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 0;justify-content:center;align-items:center" role="group" aria-label="Lighting moods and camera angle presets">
+            <span style="font-size:11px;opacity:.75;margin-right:2px">Mood:</span>
+            ${[['studio', 'Studio'], ['hellfire', 'Hellfire'], ['sunset', 'Sunset'], ['night', 'Night'], ['day', 'Day']].map(([k, lbl]) =>
+              `<button type="button" class="btn small${(vw?.stageMode || 'studio') === k ? ' primary' : ' quiet'}" style="padding:3px 8px;font-size:11px" data-act="ge-stage" data-mode="${k}" ${dis}>${lbl}</button>`
+            ).join('')}
+            <span style="font-size:11px;opacity:.75;margin:0 2px 0 8px">Cam:</span>
             ${[['auto', '3/4 Front'], ['front', 'Front'], ['side', 'Side'], ['rear', '3/4 Rear'], ['top', 'Top'], ['wheels', 'Wheels']].map(([k, lbl]) =>
               `<button type="button" class="btn small${(vw?.camPreset || 'auto') === k ? ' primary' : ' quiet'}" style="padding:3px 9px;font-size:11px" data-act="ge-cam" data-cam="${k}" ${dis}>${lbl}</button>`
             ).join('')}
@@ -17235,6 +18393,23 @@
     if (a === 'ge-3d') { geTurn(b.dataset.do); return; }
     if (a === 'ge-cam') { v.setCamPreset?.(b.dataset.cam || 'auto'); geRefresh(); return; }
     if (a === 'ge-stage') { v.setStageMode?.(b.dataset.mode || 'studio'); geRefresh(); return; }
+    if (a === 'ge-doors') {
+      const moved = v.setDoorsOpen?.(!v.doorsOpen) || 0;
+      if (v.doorsOpen && !moved) toast('This 3D model has no separate articulated door/hood meshes.', 'info');
+      geRefresh();
+      return;
+    }
+    if (a === 'ge-wire') { v.setWireframe?.(!v.wireframeOn); geRefresh(); return; }
+    if (a === 'ge-snap') {
+      const url = v.snapshot?.();
+      if (!url) { toast('Could not capture 3D showroom snapshot.', 'err'); return; }
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'infamous-gta6-showroom-3d.png';
+      link.click();
+      toast('3D showroom PNG snapshot downloaded.', 'ok');
+      return;
+    }
     if (a === 'ge-headlights') { v.setHeadlights?.(!v.headlightsOn); geRefresh(); return; }
     if (a === 'ge-brakes') { v.setBrakes?.(!v.brakesOn); geRefresh(); return; }
     if (a === 'ge-hazards') { v.setHazards?.(!v.hazardsOn); geRefresh(); return; }
@@ -17457,6 +18632,11 @@
     const g = gaDraft(s.file), d = el.dataset;
     if (d.gaSeen !== undefined) {
       S.ga.seen = el.checked; S.ga.limit = GA_PAGE;
+      const m = $('#ga-models'), plan = gaPlan(s.file); if (m) m.innerHTML = gaModelList(s, plan, gaCanAdd(s.file, plan));
+      return;
+    }
+    if (d.gaSort !== undefined) {
+      S.ga.sort = el.value || ''; S.ga.limit = GA_PAGE;
       const m = $('#ga-models'), plan = gaPlan(s.file); if (m) m.innerHTML = gaModelList(s, plan, gaCanAdd(s.file, plan));
       return;
     }
@@ -18790,6 +19970,125 @@
         </div></section>`;
   }
 
+  function tabExtrasCard(s, kind) {
+    if (!s || !s.file) return '';
+    const st = (S.tex ||= { bySlot: {}, loading: '', err: '', busy: false, tpQ: '', tpCat: 'All', tpRes: null, tpLoading: false, awQ: '' });
+    const data = st.bySlot[s.file] || null;
+    if (!data && st.loading !== s.file && !st.err) {
+      st.loading = s.file;
+      fetch('api/tabextras/read?file=' + encodeURIComponent(s.file), { cache: 'no-store' })
+        .then(async r => {
+          const j = await r.json().catch(() => null);
+          if (r.ok && j && j.ok) { st.bySlot[s.file] = j; st.err = ''; }
+          else st.err = j?.detail || j?.error || `HTTP ${r.status} loading tab extras.`;
+        })
+        .catch(e => { st.err = String(e?.message || e); })
+        .finally(() => {
+          if (st.loading === s.file) st.loading = '';
+          if (S.slot === s.file) { S.mainKey = ''; renderMain(); }
+        });
+    }
+    if (st.err) return `<section class="vc-arm-card" style="margin-top:14px"><div class="callout danger"><p>Extended module could not load: ${esc(st.err)}</p><button type="button" class="btn small" data-act="tex-retry">Retry</button></div></section>`;
+    if (!data) return `<section class="vc-arm-card" style="margin-top:14px"><p class="note">Loading extended save intelligence…</p></section>`;
+
+    const H = data.health || {};
+    if (kind === '100') {
+      const cp = data.completion || {};
+      const fams = (cp.collectibleFamilies || []).map(f => `<span class="vc-armory-pill">${esc(f.name)}${f.count ? `: ${f.count}` : ''}</span>`).join('');
+      return `<section class="vc-arm-card" style="margin-top:14px">
+        <div class="vc-arm-card-h">
+          <div><h3>100% Completion Engine &amp; Extended Progress</h3>
+            <p class="vc-arm-sub">Current save: <b class="fig">${H.overallPct ?? 0}%</b> (${H.linesDone ?? 0}/${H.linesTotal ?? 35} lines at 100%) · ${cp.doubloonsCount || 99} Doubloons · ${cp.optionalTasksCount || 32} Optional + ${cp.storyTasksCount || 12} Story Tasks.</p></div>
+          <div class="vc-arm-card-acts">
+            <button type="button" class="btn small primary" data-act="tex-complete100" data-mode="display"${st.busy ? ' disabled' : ''}>${st.busy ? 'Applying…' : 'Set 100% Display (35 Lines)'}</button>
+            <button type="button" class="btn small" data-act="tex-complete100" data-mode="full_counters"${st.busy ? ' disabled' : ''}>${st.busy ? 'Applying…' : 'Full 100% Counters + Sync'}</button>
+          </div>
+        </div>
+        ${fams ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${fams}</div>` : ''}
+      </section>`;
+    }
+    if (kind === 'world') {
+      const W = data.world || {};
+      const seasons = (W.seasons || []).map(x => `<span class="vc-armory-pill">${esc(typeof x === 'string' ? x : (x.label || x.name || x.id || ''))}</span>`).join('');
+      const presets = (W.presets || []).slice(0, 18).map(p => `<span class="vc-wtag">${esc(p.name || p.weather)}</span>`).join('');
+      return `<section class="vc-arm-card" style="margin-top:14px">
+        <div class="vc-arm-card-h">
+          <div><h3>Extended World Seasons, Presets &amp; Full Map Fog</h3>
+            <p class="vc-arm-sub">${(W.seasons || []).length} seasons · ${(W.presets || []).length} world presets · Full Leonida natural map fog reveal.</p></div>
+          <div class="vc-arm-card-acts">
+            <button type="button" class="btn small primary" data-act="tex-fog-full"${st.busy ? ' disabled' : ''}>${st.busy ? 'Revealing…' : 'Reveal Full Map Fog'}</button>
+          </div>
+        </div>
+        ${seasons ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px"><strong style="font-size:0.78rem;color:#ffb4a2">Seasons:</strong>${seasons}</div>` : ''}
+        ${presets ? `<div class="row" style="flex-wrap:wrap;gap:5px;margin-top:8px">${presets}${(W.presets || []).length > 18 ? `<span class="vc-wtag">+${W.presets.length - 18} more presets</span>` : ''}</div>` : ''}
+      </section>`;
+    }
+    if (kind === 'teleport') {
+      if (!st.tpRes && !st.tpLoading) {
+        st.tpLoading = true;
+        fetch('api/tabextras/teleports?q=' + encodeURIComponent(st.tpQ || '') + '&cat=' + encodeURIComponent(st.tpCat || 'All') + '&limit=60', { cache: 'no-store' })
+          .then(async r => { const j = await r.json().catch(() => null); if (r.ok && j && j.ok) st.tpRes = j; })
+          .catch(() => {})
+          .finally(() => { st.tpLoading = false; if (S.slot === s.file) { S.mainKey = ''; renderMain(); } });
+      }
+      const cats = [['All', data.teleportTotal || 7192], ...(data.teleportCategories || []).slice(0, 60)];
+      const items = st.tpRes?.items || [];
+      return `<section class="vc-arm-card" style="margin-top:14px">
+        <div class="vc-arm-card-h">
+          <div><h3>Leonida World Directory (${nf.format(data.teleportTotal || 7192)} Destinations · ${(data.teleportCategories || []).length} Categories)</h3>
+            <p class="vc-arm-sub">Search any landmark, Vehicle Mod Shop (33), safehouse, stunt jump, or POI and teleport immediately.</p></div>
+        </div>
+        <div class="row" style="gap:10px;margin:10px 0;flex-wrap:wrap">
+          <input type="search" value="${esc(st.tpQ || '')}" placeholder="Search 7,192 destinations (e.g. Mod Shop, Airport, Beach, Casino)…" data-tex-tp-q style="flex:1;min-width:220px;padding:7px 10px;border-radius:8px;background:#170b0e;border:1px solid rgba(255,86,56,0.42);color:#fff">
+          <select data-tex-tp-cat style="min-width:200px;padding:7px 10px;border-radius:8px;background:#170b0e;border:1px solid rgba(255,86,56,0.42);color:#fff">${cats.map(([c, n]) =>
+            `<option value="${esc(c)}"${(st.tpCat || 'All') === c ? ' selected' : ''}>${esc(c)} (${nf.format(n)})</option>`
+          ).join('')}</select>
+        </div>
+        <div class="vc-wb-fins">${items.map(it =>
+          `<button type="button" class="chip-btn" data-act="tex-tp-go" data-x="${it.x}" data-y="${it.y}" data-z="${it.z}" data-label="${esc(it.name)}"${st.busy ? ' disabled' : ''} title="${esc(it.cat)} (${it.x}, ${it.y}, ${it.z})">${esc(it.name)} <small style="opacity:.65">${esc(it.cat)}</small></button>`
+        ).join('') || '<p class="note">No destinations match your search.</p>'}</div>
+      </section>`;
+    }
+    if (kind === 'trophies') {
+      const awQ = String(st.awQ || '').trim().toLowerCase();
+      const awList = (data.awards || []).filter(a => !awQ || a.name.toLowerCase().includes(awQ) || a.desc.toLowerCase().includes(awQ));
+      return `<section class="vc-arm-card" style="margin-top:14px">
+        <div class="vc-arm-card-h">
+          <div><h3>54 In-Game Awards Catalog</h3>
+            <p class="vc-arm-sub">All ${(data.awards || []).length} GTA VI story Awards tracked alongside your 55 PlayStation Trophies.</p></div>
+          <input type="search" value="${esc(st.awQ || '')}" placeholder="Filter 54 Awards…" data-tex-aw-q style="min-width:200px;padding:6px 10px;border-radius:8px;background:#170b0e;border:1px solid rgba(255,86,56,0.42);color:#fff">
+        </div>
+        <ul class="vc-wgrid">${awList.map(a => `<li class="vc-wcard"><div class="vc-wcard-top"><div class="vc-wcard-info"><span class="vc-wname">${esc(a.name)}</span><span class="vc-wmeta">${esc(a.cat)}</span></div></div>${a.desc ? `<p class="note" style="margin:6px 0 0;font-size:0.74rem">${esc(a.desc)}</p>` : ''}</li>`).join('') || '<p class="note">No Awards match this search.</p>'}</ul>
+      </section>`;
+    }
+    if (kind === 'fix') {
+      const pct = (v, m) => Math.min(100, Math.round((v / Math.max(1, m)) * 100));
+      const bar = (lbl, val, max, unit) => {
+        const p = pct(val, max);
+        const col = p >= 95 ? '#ff3b1f' : p >= 80 ? '#ff9f1c' : '#3ddc84';
+        return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:4px"><strong>${esc(lbl)}</strong><span class="fig">${nf.format(val)} / ${nf.format(max)} ${unit} (${p}%)</span></div><div style="height:8px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden"><div style="height:100%;width:${p}%;background:${col}"></div></div></div>`;
+      };
+      const caps = Object.entries((data.itemCaps || {}).pocket || {}).slice(0, 12).map(([k, v]) => `<span class="vc-wtag">${esc(k.replace(/^consumable_(?:pocket|drink|food)_/, '').replace(/_\d+$/, ''))}: max ${v}</span>`).join('');
+      return `<section class="vc-arm-card" style="margin:14px 0">
+        <div class="vc-arm-card-h">
+          <div><h3>Save Health &amp; Capacity Bars</h3>
+            <p class="vc-arm-sub">Live PS5 save safety monitor · ${nf.format((data.statCounts?.base || 0) + (data.statCounts?.qual || 0) + (data.statCounts?.owner || 0))} named stats · ${nf.format(data.statCounts?.pairs || 0)} Jason/Lucia stat pairs.</p></div>
+          <div class="vc-arm-card-acts">
+            <span class="vc-armory-pill ${H.sizeStatus === 'danger' ? 'is-bad' : H.sizeStatus === 'warn' ? 'is-warn' : 'is-ok'}">${H.sizeStatus === 'danger' ? 'Over Manual Cap' : H.sizeStatus === 'warn' ? 'Manual Save Size OK (>2MB Autosave)' : 'Healthy Save Size'}</span>
+            <button type="button" class="btn small" data-act="tex-sync-physique"${st.busy ? ' disabled' : ''}>${st.busy ? 'Syncing…' : 'Sync Physique Bars'}</button>
+          </div>
+        </div>
+        <p class="note" style="margin:0 0 10px;font-size:0.75rem">PS5 hard engine ceilings: <b>8 MB</b> manual save (2.08 MB autosave) and <b>4,000</b> inventory items per character (3,995 safe cap). Always edit Manual Saves for large additions.</p>
+        ${bar('Save File Size (vs 8 MB Manual Cap)', Math.round((H.sizeBytes || 0) / 1024), Math.round((H.manualLimit || 8388608) / 1024), 'KB')}
+        ${bar('Lucia Inventory Items (Safe Cap 3,995)', H.luciaItems || 0, H.itemSafeCap || 3995, 'items')}
+        ${bar('Jason Inventory Items (Safe Cap 3,995)', H.jasonItems || 0, H.itemSafeCap || 3995, 'items')}
+        ${bar('Parked Garage Vehicles', H.parkedCars || 0, H.maxVehicles || 30, 'vehicles')}
+        ${caps ? `<div class="row" style="flex-wrap:wrap;gap:5px;margin-top:8px"><strong style="font-size:0.76rem;color:#ffb4a2">Pocket Caps:</strong>${caps}</div>` : ''}
+      </section>`;
+    }
+    return '';
+  }
+
   function panelCompletion(s) {
     const C = S.comp[s.file];
     const missing = Object.keys(C.errors || {});
@@ -18851,6 +20150,7 @@
           `<p class="note">The same edits in finer steps, plus extras the checklist doesn’t count: map discoveries, gym memberships, convenience-store robberies, single challenge categories, and the experiments.</p>${stuntGroups(s)}${compParts(s)}`,
           !!(d.discovery || d.gyms || d.robberies?.lines?.includes('convenience') || (d.challenges && d.challenges.categories !== 'all')))}
         ${cp3Fold('compLeft', S.keep.compLeft, 'What’s left to play in the game', '', leftToPlay(s) || '<p class="note">Not available for this save.</p>')}
+        ${tabExtrasCard(s, '100')}
         </div></section>`;
   }
 
@@ -19208,10 +20508,65 @@
       const inSave = W?.preset === p.id;
       return `<button type="button" class="btn small vc-tp-btn${on ? ' is-on' : ''}" data-act="vc-weather-preset" data-preset="${esc(p.id)}" aria-pressed="${on}">${esc(p.label)}${inSave ? ' <span style="opacity:.85;font-size:10px">✓ In save</span>' : ''}</button>`;
     }).join('');
+    const WCAT = w.catalog;
+    const SH = w.safehouses;
+    const shDraft = d.safehouses || null;
+    const safehouseCard = SH && Array.isArray(SH.safehouses) ? (() => {
+      const enSet = new Set(shDraft?.unlockAll ? SH.safehouses.map(x => x.id) : (shDraft?.enable || []));
+      const disSet = new Set(shDraft?.disable || []);
+      const effOn = x => shDraft ? (enSet.has(x.id) ? true : disSet.has(x.id) ? false : x.active) : x.active;
+      const effCount = SH.safehouses.filter(effOn).length;
+      const rows = SH.safehouses.map(x => {
+        const on = effOn(x);
+        const changed = on !== x.active;
+        return `<div style="padding:9px 11px;border-radius:10px;border:1px solid ${changed ? 'rgba(249,115,22,.55)' : on ? 'rgba(74,222,128,.35)' : 'rgba(255,255,255,.1)'};background:rgba(12,7,9,.7);display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <strong style="font-size:12px;color:#fff">${esc(x.label)}</strong>
+            <span class="inf-mg-pill${on ? ' is-on' : ''}" style="cursor:default;font-size:10px;padding:2px 7px">${changed ? (on ? 'Staged: Unlocking ✓' : 'Staged: Locking') : (x.active ? '✓ In save (Unlocked)' : 'Locked (In save)')}</span>
+          </div>
+          <div class="note" style="font-size:10px">${esc(x.owner)} · ${esc(x.note)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
+            <button type="button" class="btn small${on ? '' : ' primary'}" data-act="world-sh-toggle" data-sh="${esc(x.id)}">${on ? 'Lock / Turn Off' : 'Unlock Ownership + Map Icon'}</button>
+            <button type="button" class="btn small quiet" data-act="world-sh-only" data-sh="${esc(x.id)}" title="Make this your only active safehouse">Select Only This</button>
+          </div>
+        </div>`;
+      }).join('');
+      return worldField('Jason & Lucia Safehouses (Ownership, Parking & Map Icons)', 'experimental',
+        `${effCount} of ${SH.safehouses.length} safehouses unlocked. Pick individual safehouses below to unlock property ownership, parking spots & green map icons. Note: physical front doors and interiors remain controlled by your current story chapter.`,
+        `${shDraft ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn small quiet" data-act="world-sh-undo">Undo Safehouse Changes</button></div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">${rows}</div>`);
+    })() : '';
+    const extrasCard = (() => {
+      const RR = w.rangeRewards, NW = w.news, SI = w.shopIntros, NL = w.nails;
+      if (!RR && !NW && !SI && !NL) return '';
+      const unseenShops = (SI?.shops || []).filter(x => !x.seen).length;
+      const luciaNails = NL?.characters?.lucia?.kinds || {};
+      const nailApplied = ['manicure', 'pedicure'].filter(k => luciaNails[k]?.applied).length;
+      return worldField('Shooting Range Rewards, Lucia’s Nails, News App & Shop Intros', 'experimental',
+        'One-click unlocks and quality-of-life fixes for weapon range rewards, stuck nail salon polish, unread phone news, and mod shop intro cutscenes.',
+        `<div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${RR ? `<button type="button" class="btn small${d.rangeRewards?.give === 'all' ? ' primary' : ''}" data-act="world-ex-range" ${RR.missing === 0 ? 'disabled' : ''}>${d.rangeRewards?.give === 'all' ? 'Granting All Range Rewards · Staged ✓' : RR.missing ? `Grant All ${RR.missing} Missing Shooting Range Rewards (${RR.given}/${RR.total} ✓ In save)` : `All ${RR.total} Range Rewards · ✓ In save`}</button>` : ''}
+          ${NW ? `<button type="button" class="btn small${d.news?.read === 'all' ? ' primary' : ''}" data-act="world-ex-news" ${NW.unread === 0 ? 'disabled' : ''}>${d.news?.read === 'all' ? 'Marking All News Read · Staged ✓' : NW.unread ? `Mark All ${NW.unread} Unread News Articles Read` : 'All News Read · ✓ In save'}</button>` : ''}
+          ${SI ? `<button type="button" class="btn small${d.shopIntros?.mark === 'all' ? ' primary' : ''}" data-act="world-ex-shops" ${unseenShops === 0 ? 'disabled' : ''}>${d.shopIntros?.mark === 'all' ? 'Skipping All Shop Intros · Staged ✓' : unseenShops ? `Skip All ${unseenShops} Unseen Mod Shop Intros` : 'All Shop Intros Seen · ✓ In save'}</button>` : ''}
+          ${NL ? `<button type="button" class="btn small${d.nails?.lucia ? ' primary' : ''}" data-act="world-ex-nails">${d.nails?.lucia ? 'Clearing Lucia’s Nails · Staged ✓' : nailApplied ? `Clear Lucia’s Nails (${nailApplied} equipped · ✓ In save)` : 'Lucia’s Nails Clear · ✓ In save'}</button>` : ''}
+        </div>`);
+    })();
+    const weatherStatesHtml = (W?.states || []).length ? `<details style="margin-top:8px"><summary class="note" style="cursor:pointer">View all ${W.states.length} official GTA VI weather states (reference)</summary><div class="inf-mg-pills" style="margin-top:6px">${W.states.map(st => `<span class="inf-mg-pill" style="cursor:default;font-size:11px">${esc(st)}</span>`).join('')}</div></details>` : '';
+    const catalogExplorer = WCAT ? `<details style="margin-top:10px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,60,60,.2);background:rgba(12,8,10,.55)">
+      <summary style="cursor:pointer;font-weight:700;font-size:12px;color:#fecaca">Leonida World Data Catalog (${(WCAT.locations||[]).length} Locations · ${(WCAT.missions||[]).length} Missions · ${(WCAT.bodyShapes||[]).length} Body Shapes · ${(WCAT.factions||[]).length} Factions · ${(WCAT.radioPacks||[]).length} Radio Packs)</summary>
+      <div style="display:grid;gap:8px;margin-top:8px;font-size:11px">
+        <details><summary style="cursor:pointer;color:#fed7aa">Ped Body-Shape Presets (${(WCAT.bodyShapes||[]).length})</summary><div class="inf-mg-pills" style="margin-top:6px">${(WCAT.bodyShapes||[]).map(x => `<span class="inf-mg-pill" style="cursor:default">${esc(x.replace(/^PED_BODYSHAPE_/i,''))}</span>`).join('')}</div></details>
+        <details><summary style="cursor:pointer;color:#fed7aa">Gang &amp; Faction Relationship Groups (${(WCAT.factions||[]).length})</summary><div class="inf-mg-pills" style="margin-top:6px">${(WCAT.factions||[]).map(x => `<span class="inf-mg-pill" style="cursor:default">${esc(x)}</span>`).join('')}</div></details>
+        <details><summary style="cursor:pointer;color:#fed7aa">Official GTA VI Radio Station Packs (${(WCAT.radioPacks||[]).length})</summary><div class="inf-mg-pills" style="margin-top:6px">${(WCAT.radioPacks||[]).map(x => `<span class="inf-mg-pill" style="cursor:default">${esc(x)}</span>`).join('')}</div></details>
+        <details><summary style="cursor:pointer;color:#fed7aa">Official Story Mission Registry (${(WCAT.missions||[]).length})</summary><div class="inf-mg-pills" style="margin-top:6px;max-height:180px;overflow-y:auto">${(WCAT.missions||[]).map(m => `<span class="inf-mg-pill" style="cursor:default">#${m.index} ${esc(m.id)}</span>`).join('')}</div></details>
+        <details><summary style="cursor:pointer;color:#fed7aa">Named Leonida Map Locations (${(WCAT.locations||[]).length})</summary><div class="inf-mg-pills" style="margin-top:6px;max-height:200px;overflow-y:auto">${(WCAT.locations||[]).slice(0, 250).map(l => `<span class="inf-mg-pill" style="cursor:default">${esc(l)}</span>`).join('')}${(WCAT.locations||[]).length > 250 ? `<span class="note">… +${(WCAT.locations||[]).length - 250} more</span>` : ''}</div></details>
+      </div>
+    </details>` : '';
     const weatherCard = W && weatherPresets ? worldField('Weather & Season Cycle', 'tested',
       `Now ${esc(W.label || 'Unknown')} (SimpleVariables WeatherTypeSeason / WeatherTypeCycle). Pick one of the 5 verified GTA VI story season and weather cycle pairs.`,
       `<div class="vc-time-presets" role="group" aria-label="Weather season cycle presets" data-no-i18n>${weatherPresets}</div>
-       ${d.weather ? pp3Waiting(`Will switch to ${esc((W.presets || []).find(p => p.id === d.weather)?.label || d.weather)}.`, `data-act="world-undo" data-what="weather"`) : ''}`) : '';
+       ${d.weather ? pp3Waiting(`Will switch to ${esc((W.presets || []).find(p => p.id === d.weather)?.label || d.weather)}.`, `data-act="world-undo" data-what="weather"`) : ''}
+       ${weatherStatesHtml}${catalogExplorer}`) : '';
     const TUT = w.tutorials;
     const tutPending = (TUT?.remainingEscalations || 0) + (TUT?.remainingShopIntros || 0);
     const tutorialsCard = TUT ? worldField('Tutorial Pop-ups & Shop Intros', 'tested',
@@ -19259,7 +20614,8 @@
       <section class="group pp3-group vc-world-sec" aria-labelledby="pp3-hp-h"><div class="vc-world-sec-h"><h3 id="pp3-hp-h">${ic('health')}Health &amp; Armour</h3><span class="vc-sec-sub">Shared vitality &amp; vest protection</span></div><div class="pp3-cards">${health}${armour}</div></section>
       ${relationshipGroup(w.player, d)}
       ${charStateGroup(s)}
-      ${mapGroup(s, time + weatherCard + tutorialsCard + gameModesCard)}
+      ${mapGroup(s, time + weatherCard + safehouseCard + extrasCard + tutorialsCard + gameModesCard)}
+      ${tabExtrasCard(s, 'world')}
       ${worldStateGroup(s)}
       ${radioPhoneGroup(s)}</div>`;
   }
@@ -19895,7 +21251,8 @@
       </div>
       <details class="other-save adv st3-fold" data-keep="tpRisk" ${S.keep.tpRisk ? 'open' : ''}><summary>${ic('chevron-down')}What can go wrong with Teleport</summary>
         <div class="adv-body"><div class="callout">Street markers loaded on a PS5 in the owner’s test, but a rooftop or upper-floor marker can load the player under a bridge or an overpass instead. ${whoLine} The save keeps a position for that character alone. Inside a building, or somewhere only open during a mission, the game may not let them in. A save made during a mission may put them back where the mission needs them. The car they parked stays where it was. Keep a backup.</div></div></details>
-      ${custom}`;
+      ${custom}
+      ${tabExtrasCard(s, 'teleport')}`;
   }
   // the draft's choice when the tab is drawn again (another tab, a reload): the marker goes back where it was
   function tpFromDraft(s, st, t) {
@@ -21162,7 +22519,7 @@
     }).join('');
     const notBlock = not.length ? `<details class="more-opts cp3-fold" data-keep="trNot" ${S.keep.trNot ? 'open' : ''}><summary><span class="cp3-sum-t">Trophies you can’t set here</span><span class="cp3-sum-s">${nf.format(not.length)} trophies, with why and how to get each</span></summary>
         <div class="cp3-fold-body">${groups}</div></details>` : '';
-    return `${banner}${kpis}${hero}${risk}${setBlock}${awardsBlock}${notBlock}`;
+    return `${banner}${kpis}${hero}${risk}${setBlock}${awardsBlock}${notBlock}${tabExtrasCard(s, 'trophies')}`;
   }
 
   function ensureNpcSwapData(file) {
@@ -22188,6 +23545,7 @@
         </div>
       </header>
       ${liveRepair}
+      ${S.slot ? tabExtrasCard(slotOf(S.slot), 'fix') : ''}
       ${group('game', 'In-Game Save Repairs', 'repairs', 'wrench')}
       ${group('net', 'Pairing, Sending & PS Plus', 'guides', 'console')}
     </div>`;
@@ -23134,6 +24492,11 @@
       ...(w.phone?.unlockApps ? [{label: 'Smartphone apps (Jason & Lucia)', value: now?.phone?.apps ? `${now.phone.apps.jasonCount}/${now.phone.apps.total}, ${now.phone.apps.luciaCount}/${now.phone.apps.total}` : '', newValue: 'all 9 unlocked'}] : []),
       ...(w.phone?.unlockGallery ? [{label: 'Smartphone photo gallery albums', value: now?.phone?.gallery ? `${now.phone.gallery.unlockedPhotos}/${now.phone.gallery.totalKnownPhotos}` : '', newValue: 'unlocked'}] : []),
       ...(w.phone?.unlockMods ? [{label: 'Verified phone customization styles', value: now?.phone?.mods?.missingCount ?? '', newValue: 'all owned'}] : []),
+      ...(w.safehouses ? [{label: 'Jason & Lucia Safehouses', value: now?.safehouses ? `${now.safehouses.unlockedCount}/${now.safehouses.safehouses.length} unlocked` : '', newValue: w.safehouses.unlockAll ? 'ALL 5 unlocked + interiors' : `${(w.safehouses.enable||[]).length} unlock / ${(w.safehouses.disable||[]).length} lock`}] : []),
+      ...(w.rangeRewards?.give === 'all' ? [{label: 'Shooting Range Gold Rewards', value: now?.rangeRewards ? `${now.rangeRewards.missing} missing` : '', newValue: 'Grant all 12 rewards'}] : []),
+      ...(w.news?.read === 'all' ? [{label: 'Phone News App', value: now?.news ? `${now.news.unread} unread` : '', newValue: 'Mark all read'}] : []),
+      ...(w.shopIntros?.mark === 'all' ? [{label: 'Mod Shop Intro Cutscenes', value: '', newValue: 'Mark all seen'}] : []),
+      ...(w.nails?.lucia ? [{label: 'Lucia’s Nails Salon', value: '', newValue: 'Clear manicure & pedicure'}] : []),
       ...['jason', 'lucia'].flatMap(who => {
         const sub = w.phone?.[who];
         if (!sub || typeof sub !== 'object') return [];
@@ -23387,7 +24750,10 @@
 
   // ------------------------------------------------------------ events
   document.addEventListener('toggle', e => {
-    if (e.target?.hasAttribute?.('data-npc-sliders') && window.VCNpcSwap) window.VCNpcSwap.state.slidersOpen = !!e.target.open;
+    if (e.target?.hasAttribute?.('data-npc-sliders') && window.VCNpcSwap) {
+      window.VCNpcSwap.state.slidersOpen = !!e.target.open;
+      bsMount();
+    }
     if (e.target?.hasAttribute?.('data-npc-adv-models') && window.VCNpcSwap) window.VCNpcSwap.state.advOpen = !!e.target.open;
     const k = e.target?.dataset?.keep;
     if (k && S.keep[k] !== e.target.open) { S.keep[k] = e.target.open; try { localStorage.setItem(KEEP_KEY, JSON.stringify(S.keep)); } catch { /* private window */ } }
@@ -23492,6 +24858,60 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a === 'world-ex-range' || a === 'world-ex-news' || a === 'world-ex-shops' || a === 'world-ex-nails') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const d = draftOf(s.file);
+      d.world ||= {};
+      if (a === 'world-ex-range') {
+        if (d.world.rangeRewards) delete d.world.rangeRewards;
+        else { d.world.rangeRewards = { experimental: true, give: 'all' }; toast('Staged: Grant all missing Shooting Range gold rewards!', 'ok'); }
+      } else if (a === 'world-ex-news') {
+        if (d.world.news) delete d.world.news;
+        else { d.world.news = { read: 'all' }; toast('Staged: Mark all unread News App articles as read!', 'ok'); }
+      } else if (a === 'world-ex-shops') {
+        if (d.world.shopIntros) delete d.world.shopIntros;
+        else { d.world.shopIntros = { experimental: true, mark: 'all' }; toast('Staged: Skip all unseen Mod Shop intro cutscenes!', 'ok'); }
+      } else if (a === 'world-ex-nails') {
+        if (d.world.nails) delete d.world.nails;
+        else { d.world.nails = { lucia: { manicure: 'none', pedicure: 'none' } }; toast('Staged: Clear Lucia’s Manicure & Pedicure nails!', 'ok'); }
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts(); return;
+    }
+    if (a === 'world-sh-all' || a === 'world-sh-toggle' || a === 'world-sh-only' || a === 'world-sh-undo') {
+      const s = slotOf(S.slot);
+      const SH = s && S.world[s.file]?.safehouses;
+      if (!s || !SH?.safehouses) return;
+      const d = draftOf(s.file);
+      d.world ||= {};
+      if (a === 'world-sh-undo') {
+        delete d.world.safehouses;
+      } else if (a === 'world-sh-all') {
+        d.world.safehouses = { unlockAll: true };
+        toast(`Staged Unlock ALL ${SH.safehouses.length} Jason & Lucia Safehouses (+ Interiors)! Save edits to apply.`, 'ok');
+      } else if (a === 'world-sh-only') {
+        const sid = b.dataset.sh;
+        const others = SH.safehouses.filter(x => x.id !== sid).map(x => x.id);
+        d.world.safehouses = { enable: [sid], disable: others };
+        const lbl = SH.safehouses.find(x => x.id === sid)?.label || sid;
+        toast(`Selected "${lbl}" as active safehouse (+ interior enabled)!`, 'ok');
+      } else if (a === 'world-sh-toggle') {
+        const sid = b.dataset.sh;
+        const item = SH.safehouses.find(x => x.id === sid);
+        if (!item) return;
+        const cur = d.world.safehouses || {};
+        const en = new Set(cur.unlockAll ? SH.safehouses.map(x => x.id) : (cur.enable || []));
+        const dis = new Set(cur.disable || []);
+        const currentlyOn = en.has(sid) ? true : dis.has(sid) ? false : item.active;
+        if (currentlyOn) { en.delete(sid); dis.add(sid); }
+        else { dis.delete(sid); en.add(sid); }
+        const enArr = [...en].filter(id => !SH.safehouses.find(x => x.id === id)?.active);
+        const disArr = [...dis].filter(id => SH.safehouses.find(x => x.id === id)?.active);
+        if (enArr.length || disArr.length) d.world.safehouses = { enable: enArr, disable: disArr };
+        else delete d.world.safehouses;
+      }
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts(); return;
+    }
     if (a === 'vc-weather-preset') {
       const s = slotOf(S.slot), w = S.world[s?.file];
       if (!s || !w) return;
@@ -23586,7 +25006,25 @@
     if (a === 'gg3-try') { gg3Try(b); return; }
     if (a === 'gg3-who') { S.wd.who = b.dataset.who === 'jason' ? 'jason' : 'lucia'; wdRender(true); return; }   // the search stays
     if (a === 'gg3-editor') { W3E.q = S.wd.q.slice(0, 80); W3E.cat = 'all'; W3E.sub = 'all'; W3E.typed = true; w3eRemember(); S.wd.sub = 'editor'; wdRender(true); $('[data-w3e="q"]')?.focus({preventScroll: true}); return; }
-    if (a === 'gg3-more') { (S.wd.gg3Open ||= new Set()).add(b.dataset.key); const m = $('#wd-items'), sl = slotOf(S.slot); if (m && sl) m.innerHTML = wdList(sl); $(`[data-gg3="${CSS.escape(b.dataset.key)}"] .gg3-sw:last-child input`)?.focus({preventScroll: true}); return; }
+    if (a === 'gg3-more') { (S.wd.gg3Open ||= new Set()).add(b.dataset.key); const m = $('#wd-items'), sl = slotOf(S.slot); if (m && sl) m.innerHTML = wdList(sl); $(`[data-gg3="${CSS.escape(b.dataset.key)}"] .gg3-sw:last-child button`)?.focus({preventScroll: true}); return; }
+    if (a === 'gg3-preview') {
+      // Colour swatch click ONLY previews that colour on the card (never stages a save edit!)
+      (S.wd.gg3Cur ||= {})[b.dataset.key] = b.dataset.id;
+      const m = $('#wd-items'), sl = slotOf(S.slot);
+      if (m && sl) m.innerHTML = wdList(sl);
+      return;
+    }
+    if (a === 'gg3-toggle') {
+      // Explicit + Add / Added ✓ button stages or unstages the currently previewed colour
+      const sl = slotOf(S.slot), id = b.dataset.id, e = WDX?.byId.get(id);
+      if (!sl || !e) return;
+      const who = S.wd.who, d = draftOf(sl.file), on = !d.items?.[wdKey(who, id, '')];
+      wdSet(sl.file, who, e, '', on);
+      const m = $('#wd-items');
+      if (m) m.innerHTML = wdList(sl);
+      renderPending(); renderCounts();
+      return;
+    }
     if (a.startsWith('w3e-')) { w3eAct(a, b); return; }
     if (a === 'lightbox-close') { lightboxDlg?.close(); return; }
     if (a === 'go') {
@@ -24167,6 +25605,57 @@
       S.mainKey = ''; renderMain();
       return;
     }
+    if (a === 'wm-preset') {
+      const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who, gun = b.dataset.gun, pid = b.dataset.preset;
+      if (!s || !who || !gun || !pid) return;
+      const WM = S.detail[s.file]?.guns?.weaponMods;
+      const PRESETS = {
+        'k17-24-auto': [
+          {item: '14a423ce', slotMode: 'target'}, // Klose K17 MCD 24-Round Extended Stick Mag (PS5-verified!)
+          {item: '73e9e610', slotMode: 'donor'},  // Klose K17 MCD Full Auto Switch
+        ],
+        'boxmag-auto': [
+          {item: '09f9d96c', slotMode: 'donor'},  // Combat MG Large Box Mag (donor slot avoids 1-bullet fallback)
+          {item: '73e9e610', slotMode: 'donor'},  // Full Auto Switch
+        ],
+        'finger-gun': [
+          {item: 'e353389d', slotMode: 'target'}, // Foreign mag in native mag slot
+          {item: '7ee9f937', slotMode: 'target'}, // Foreign barrel in native barrel slot
+          {item: 'e9fa5ac4', slotMode: 'target'}, // Foreign trigger in native trigger slot
+        ],
+      };
+      let items = PRESETS[pid];
+      if (pid === 'max-mag') {
+        const cat = WM?.catalog || [];
+        const nativeMags = cat.filter(p => p.cat === 'mag' && Array.isArray(p.guns) && p.guns.includes(gun));
+        const rank = m => {
+          const h = `${m.name} ${m.label}`.toLowerCase();
+          if (h.includes('drum')) return 5;
+          if (h.includes('large') || h.includes('long_02') || h.includes('extended_02')) return 4;
+          if (h.includes('long') || h.includes('extended')) return 3;
+          if (h.includes('regular')) return 1;
+          return 2;
+        };
+        nativeMags.sort((a, b) => rank(b) - rank(a));
+        if (!nativeMags.length) {
+          toast('This weapon has no native magazine slot in the catalog (e.g. RPG / melee).', 'warn');
+          return;
+        }
+        items = [{item: nativeMags[0].id, slotMode: 'target'}];
+      }
+      if (!items) return;
+      S.arm.wmCross = true;
+      d.guns ||= {};
+      let next = Array.isArray(d.guns.weaponMods) ? [...d.guns.weaponMods] : [];
+      for (const it of items) {
+        next = next.filter(x => !(x.who === who && x.gun === gun && x.item === it.item));
+        next.push({who, gun, item: it.item, slotMode: it.slotMode, experimental: true});
+      }
+      d.guns.weaponMods = next;
+      S.mainKey = ''; renderMain(); renderPending(); renderCounts();
+      toast(`Staged ${items.length} weapon part${items.length > 1 ? 's' : ''} — Save edits to write them into your save!`, 'ok');
+      return;
+    }
     if (a === 'wm-fit' || a === 'wm-unfit') {
       const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who, gun = b.dataset.gun, item = b.dataset.item;
       if (!s || !who || !gun || !item) return;
@@ -24284,6 +25773,316 @@
       S.mainKey = ''; renderMain(); renderPending(); renderCounts();
       return;
     }
+    if (a.startsWith('tex-')) {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const st = (S.tex ||= { bySlot: {}, loading: '', err: '', busy: false, tpQ: '', tpCat: 'All', tpRes: null, tpLoading: false, awQ: '' });
+      const texPost = (endpoint, payload) => {
+        st.busy = true;
+        S.mainKey = ''; renderMain();
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).then(async r => {
+          const j = await r.json().catch(() => null);
+          if (!r.ok || !j || !j.ok) {
+            toast(String(j?.detail || j?.error || `Request failed (HTTP ${r.status}).`), 'err');
+            return;
+          }
+          if (j.data) st.bySlot[s.file] = j.data;
+          delete S.comp[s.file];
+          delete S.world[s.file];
+          delete S.detail[s.file];
+          toast(`${j.label || 'Edit'} applied — ready to Download or Send to PS5.`, 'ok');
+          poll();
+        }).catch(err => {
+          toast(String(err?.message || err || 'Edit request failed.'), 'err');
+        }).finally(() => {
+          st.busy = false;
+          S.mainKey = ''; renderMain();
+        });
+      };
+      if (a === 'tex-retry') { st.err = ''; delete st.bySlot[s.file]; S.mainKey = ''; renderMain(); return; }
+      if (a === 'tex-complete100') {
+        texPost('api/tabextras/complete100', { file: s.file, mode: b.dataset.mode === 'full_counters' ? 'full_counters' : 'display' });
+        return;
+      }
+      if (a === 'tex-fog-full') {
+        texPost('api/tabextras/fog-full', { file: s.file });
+        return;
+      }
+      if (a === 'tex-sync-physique') {
+        texPost('api/tabextras/sync-physique', { file: s.file });
+        return;
+      }
+      if (a === 'tex-tp-go') {
+        texPost('api/tabextras/teleport', { file: s.file, x: parseFloat(b.dataset.x), y: parseFloat(b.dataset.y), z: parseFloat(b.dataset.z), label: b.dataset.label || '' });
+        return;
+      }
+      return;
+    }
+    if (a.startsWith('gex-')) {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const st = (S.gex ||= { bySlot: {}, loading: '', err: '', tab: 'rims', fam: 'All', bcat: 'all', q: '', guid: '', busy: false });
+      const gexPost = (endpoint, payload) => {
+        st.busy = true;
+        S.mainKey = ''; renderMain();
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).then(async r => {
+          const j = await r.json().catch(() => null);
+          if (!r.ok || !j || !j.ok) {
+            toast(String(j?.detail || j?.error || `Garage edit failed (HTTP ${r.status}).`), 'err');
+            return;
+          }
+          if (j.data) st.bySlot[s.file] = j.data;
+          delete S.garage[s.file];
+          delete S.detail[s.file];
+          toast(`${j.label || 'Garage edit'} applied — ready to Download or Send to PS5.`, 'ok');
+          poll();
+        }).catch(err => {
+          toast(String(err?.message || err || 'Garage edit request failed.'), 'err');
+        }).finally(() => {
+          st.busy = false;
+          S.mainKey = ''; renderMain();
+        });
+      };
+      if (a === 'gex-retry') { st.err = ''; delete st.bySlot[s.file]; S.mainKey = ''; renderMain(); return; }
+      if (a === 'gex-tab') { st.tab = b.dataset.tab || 'rims'; S.mainKey = ''; renderMain(); return; }
+      if (a === 'gex-fam') { st.fam = b.dataset.fam || 'All'; S.mainKey = ''; renderMain(); return; }
+      if (a === 'gex-bcat') { st.bcat = b.dataset.bcat || 'all'; S.mainKey = ''; renderMain(); return; }
+      if (a === 'gex-rim') {
+        if (!st.guid) { toast('Select a target parked vehicle first.', 'err'); return; }
+        gexPost('api/garage/extras/rim', { file: s.file, guid: st.guid, rim: b.dataset.rim || '' });
+        return;
+      }
+      if (a === 'gex-build') {
+        if (!st.guid) { toast('Select a target parked vehicle first.', 'err'); return; }
+        gexPost('api/garage/extras/build', { file: s.file, guid: st.guid, build: b.dataset.build || '' });
+        return;
+      }
+      if (a === 'gex-clean-stolen') {
+        gexPost('api/garage/extras/clean-stolen', { file: s.file });
+        return;
+      }
+      if (a === 'gex-modshop') {
+        gexPost('api/garage/extras/teleport-modshop', { file: s.file, spot: parseInt(b.dataset.spot || '-1', 10) });
+        return;
+      }
+      return;
+    }
+    if (a.startsWith('wgv2-')) {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const wg = (S.wgv2 ||= { bySlot: {}, loading: '', err: '', picks: { lucia: [], jason: [] }, filter: 'missing', finOnly: false, applying: false });
+      if (a === 'wgv2-retry') {
+        wg.err = '';
+        delete wg.bySlot[s.file];
+        S.mainKey = ''; renderMain();
+        return;
+      }
+      if (a === 'wgv2-filter') {
+        wg.filter = b.dataset.filter || 'missing';
+        S.mainKey = ''; renderMain();
+        return;
+      }
+      if (a === 'wgv2-finonly') {
+        wg.finOnly = !wg.finOnly;
+        S.mainKey = ''; renderMain();
+        return;
+      }
+      if (a === 'wgv2-toggle') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const id = b.dataset.id;
+        const set = new Set(wg.picks[who] || []);
+        if (set.has(id)) set.delete(id); else set.add(id);
+        wg.picks[who] = [...set];
+        S.mainKey = ''; renderMain();
+        return;
+      }
+      if (a === 'wgv2-clear') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        wg.picks[who] = [];
+        S.mainKey = ''; renderMain();
+        return;
+      }
+      const wgPost = (endpoint, payload, whoForCache) => {
+        wg.applying = true;
+        S.mainKey = ''; renderMain();
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).then(async r => {
+          const j = await r.json().catch(() => null);
+          if (!r.ok || !j || !j.ok) {
+            toast(String(j?.detail || j?.error || `Request failed (HTTP ${r.status}).`), 'err');
+            return;
+          }
+          if (j.data) wg.bySlot[s.file] = j.data;
+          if (j.customize && whoForCache) { wg.custByKey ||= {}; wg.custByKey[`${s.file}:${whoForCache}`] = j.customize; }
+          else if (wg.custByKey) {
+            delete wg.custByKey[`${s.file}:lucia`];
+            delete wg.custByKey[`${s.file}:jason`];
+          }
+          if (whoForCache && endpoint === 'api/weapongiver/apply') wg.picks[whoForCache] = [];
+          delete S.items[s.file];
+          delete S.detail[s.file];
+          toast(`${j.label || 'Weapon edit'} applied — ready to Download or Send to PS5.`, 'ok');
+          poll();
+        }).catch(err => {
+          toast(String(err?.message || err || 'Weapon edit request failed.'), 'err');
+        }).finally(() => {
+          wg.applying = false;
+          S.mainKey = ''; renderMain();
+        });
+      };
+      if (a === 'wgv2-cls') {
+        wg.cls = b.dataset.cls || 'all';
+        S.mainKey = ''; renderMain();
+        return;
+      }
+      if (a === 'wgv2-3d') {
+        const specId = b.dataset.id || '';
+        const label = b.dataset.label || ('0x' + specId);
+        const wm = S.models3d?.manifest?.weapons;
+        const gun = wm?.guns?.[specId];
+        const mdl = gun ? wm?.models?.[gun.model] : null;
+        if (!gun || !mdl || !mdl.pieces) { toast('3D weapon model is not available in manifest yet.', 'err'); return; }
+        const old = document.getElementById('inf-w3d-modal');
+        if (old) old.remove();
+        const ov = document.createElement('div');
+        ov.id = 'inf-w3d-modal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(6,3,4,0.88);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(6px)';
+        ov.innerHTML = `<div style="width:min(760px,96vw);background:#12080a;border:1px solid rgba(255,86,56,0.45);border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.7)">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(255,86,56,0.28);background:#1a0b0e">
+            <strong style="color:#fff2ed;font-size:0.95rem">${esc(label)} · 3D Weapon Preview</strong>
+            <span data-w3d-st style="color:#ffb199;font-size:0.78rem;margin-left:auto;margin-right:12px">Loading 3D pieces…</span>
+            <button type="button" data-w3d-close class="btn small quiet">Close</button>
+          </div>
+          <div data-w3d-canvas style="width:100%;height:420px;position:relative;background:radial-gradient(circle at 50% 45%, rgba(92,24,26,0.38), rgba(7,4,6,0.98) 78%)"></div>
+        </div>`;
+        document.body.appendChild(ov);
+        let viewer = null, aborted = false;
+        const close = () => {
+          aborted = true;
+          if (viewer) { try { viewer.dispose(); } catch {} viewer = null; }
+          ov.remove();
+          document.removeEventListener('keydown', onKey);
+        };
+        const onKey = ev => { if (ev.key === 'Escape') close(); };
+        document.addEventListener('keydown', onKey);
+        ov.addEventListener('click', ev => { if (ev.target === ov || ev.target.closest('[data-w3d-close]')) close(); });
+        const hostEl = ov.querySelector('[data-w3d-canvas]');
+        const stEl = ov.querySelector('[data-w3d-st]');
+        Promise.all([import('three'), import('./viewer3d.js')]).then(async ([THREE, vmod]) => {
+          if (aborted) return;
+          viewer = new vmod.Viewer(hostEl, {view: [1, 0.25, 0.65], quality: 'web', backdrop: null, floor: false});
+          const base = wm.base || S.models3d?.assets?.base || '';
+          const pieceKeys = (Array.isArray(gun.factory) && gun.factory.length) ? gun.factory : Object.keys(mdl.pieces);
+          const group = new THREE.Group();
+          let loadedN = 0;
+          await Promise.all(pieceKeys.map(async pk => {
+            const pe = mdl.pieces[pk];
+            const f = pe?.file || pe?.hd?.file;
+            if (!f) return;
+            try {
+              const obj = await viewer.open({url: new URL(f, base).href, meshopt: true});
+              if (!aborted && obj) { group.add(obj); loadedN++; }
+            } catch { /* skip single missing piece */ }
+          }));
+          if (aborted) return;
+          if (!loadedN) {
+            if (stEl) stEl.textContent = 'Could not load 3D weapon meshes.';
+            return;
+          }
+          viewer.useBase(group);
+          viewer.frame();
+          if (stEl) stEl.textContent = `${loadedN} 3D pieces · drag to rotate, scroll to zoom`;
+        }).catch(err => {
+          if (stEl) stEl.textContent = '3D unavailable: ' + String(err?.message || err);
+        });
+        return;
+      }
+      if (a === 'wgv2-fill-both-ammo') {
+        for (const sc of ['ammo-0', 'ammo-1']) {
+          const btn = document.querySelector(`[data-act="fillall"][data-scope="${sc}"]:not([disabled])`);
+          if (btn) btn.click();
+        }
+        return;
+      }
+      if (a === 'wgv2-healing-save') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const item = b.dataset.item || '';
+        const inp = document.querySelector(`[data-wg-heal-qty="${who}:${item}"]`);
+        const qty = parseInt(inp?.value || '', 10);
+        if (!Number.isFinite(qty) || qty < 1 || qty > 99) {
+          toast('Enter a healing quantity between 1 and 99.', 'err');
+          return;
+        }
+        wgPost('api/weapongiver/healing', { file: s.file, who, item, qty }, who);
+        return;
+      }
+      if (a === 'wgv2-remove') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const spec = b.dataset.spec || '';
+        if (!spec) return;
+        wgPost('api/weapongiver/remove', { file: s.file, who, spec }, who);
+        return;
+      }
+      if (a === 'wgv2-apply-both') {
+        const mode = b.dataset.mode === 'stock' ? 'stock' : 'all';
+        wgPost('api/weapongiver/apply-both', { file: s.file, mode }, '');
+        return;
+      }
+      if (a === 'wgv2-apply-class') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const cls = b.dataset.cls || '';
+        const wc = wg.bySlot?.[s.file]?.characters?.[who];
+        const ids = (wc?.weapons || []).filter(w => !w.owned && (w.cls || 'other') === cls).map(w => w.id);
+        if (!ids.length) { toast('No missing weapons in this class.', 'err'); return; }
+        wgPost('api/weapongiver/apply', { file: s.file, who, ids }, who);
+        return;
+      }
+      if (a === 'wgv2-cust-open') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        wg.custSpec ||= {};
+        wg.custSpec[who] = b.dataset.id || '';
+        wg.filter = 'workbench';
+        S.mainKey = ''; renderMain();
+        return;
+      }
+      if (a === 'wgv2-mods-apply' || a === 'wgv2-finish-apply' || a === 'wgv2-stock-reset') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const spec = b.dataset.spec || '';
+        if (a === 'wgv2-mods-apply') {
+          const panel = b.closest('[data-wg-workbench]');
+          const choices = {};
+          for (const sel of (panel ? panel.querySelectorAll('[data-wg-slot]') : [])) {
+            const sl = sel.getAttribute('data-wg-slot');
+            if (sl && sel.value) choices[sl] = sel.value;
+          }
+          if (!Object.keys(choices).length) { toast('Select at least one attachment slot.', 'err'); return; }
+          wgPost('api/weapongiver/mods', { file: s.file, who, spec, choices }, who);
+        } else if (a === 'wgv2-finish-apply') {
+          wgPost('api/weapongiver/finish', { file: s.file, who, spec, finish: b.dataset.finish || '', use: true }, who);
+        } else {
+          wgPost('api/weapongiver/stock', { file: s.file, who, spec }, who);
+        }
+        return;
+      }
+      if (a === 'wgv2-apply' || a === 'wgv2-apply-all') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const ids = a === 'wgv2-apply-all' ? 'all' : [...(wg.picks[who] || [])];
+        if (ids !== 'all' && !ids.length) return;
+        wgPost('api/weapongiver/apply', { file: s.file, who, ids }, who);
+        return;
+      }
+    }
     if (a === 'gun-add-toggle') {
       const s = slotOf(S.slot), d = draftOf(s.file), who = b.dataset.who, mode = b.dataset.gunMode || 'verified', id = b.dataset.id;
       const cur = new Set(gunModeList(d.guns, mode, who));
@@ -24391,7 +26190,8 @@
         return;
       }
       if (a === 'wd-offilter') { W.ofFilter = b.dataset.filter || 'all'; wdRender(true); $(`[data-act="wd-offilter"][data-filter="${CSS.escape(W.ofFilter)}"]`)?.focus({preventScroll: true}); return; }
-      if (a === 'wd-more') { W.limit += WD_PAGE * 3; const m = $('#wd-items'); if (m) m.innerHTML = wdList(s); return; }
+      if (a === 'wd-more') { W.limit += 300; const m = $('#wd-items'); if (m) m.innerHTML = wdList(s); return; }
+      if (a === 'wd-all') { W.limit = 10000; const m = $('#wd-items'); if (m) m.innerHTML = wdList(s); return; }
       if (a === 'wd-tt-more') { W.ttLimit = (W.ttLimit || WD_PAGE) + WD_PAGE * 3; const m = $('#tt-items'); if (m) m.innerHTML = ttList(s, W.who); return; }
       if (a === 'wd-tattoos') { W.sub = 'clothing'; W.cat = 'tattoos'; wdRender(true); $('#wd-tab-clothing')?.focus({preventScroll: true}); return; }
       if (a === 'wd-all') { wdAddAll(s.file, W.who, wdActiveCat(), W.gun); wdRender(true); return; }
@@ -24429,7 +26229,7 @@
       wdRender(true);
       return;
     }
-    if (a.startsWith('npc-') && window.VCNpcSwap) {
+    if ((a.startsWith('npc-') || a.startsWith('marea-')) && window.VCNpcSwap) {
       const s = slotOf(S.slot), NS = window.VCNpcSwap;
       if (!s) return;
       const d = draftOf(s.file), ns = S.world[s.file]?.npcswap;
@@ -24448,6 +26248,79 @@
         }
         wdRender(true);
       };
+      if (a === 'marea-retry' && window.MareaNpc) {
+        window.MareaNpc.state.error = '';
+        window.MareaNpc.invalidateSlot(s.file);
+        window.MareaNpc.inspectSlot(s.file, () => wdRender(true), { force: true });
+        wdRender(true);
+        return;
+      }
+      if (a === 'marea-verified') {
+        NS.state.mareaVerifiedOnly = !NS.state.mareaVerifiedOnly;
+        NS.state.lookLimit = NS.PAGE_STEP;
+        wdRender(true);
+        return;
+      }
+      if (a === 'marea-cat') {
+        NS.state.mareaCategory = b.dataset.cat || 'all';
+        NS.state.lookLimit = NS.PAGE_STEP;
+        wdRender(true);
+        return;
+      }
+      if (a === 'marea-pick') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        const id = parseInt(b.dataset.id, 10);
+        if (!Number.isFinite(id)) return;
+        NS.state.mareaStaged ||= { lucia: null, jason: null };
+        NS.state.mareaStaged[who] = NS.state.mareaStaged[who] === id ? null : id;
+        if (window.MareaNpc) window.MareaNpc.state.statusMsg = '';
+        wdRender(true);
+        return;
+      }
+      if (a === 'marea-restore') {
+        const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
+        NS.state.mareaStaged ||= { lucia: null, jason: null };
+        NS.state.mareaStaged[who] = 'restore';
+        if (window.MareaNpc) window.MareaNpc.state.statusMsg = '';
+        wdRender(true);
+        return;
+      }
+      if (a === 'marea-clear') {
+        const who = b.dataset.who || 'both';
+        NS.state.mareaStaged ||= { lucia: null, jason: null };
+        if (who === 'both') { NS.state.mareaStaged.lucia = null; NS.state.mareaStaged.jason = null; }
+        else NS.state.mareaStaged[who === 'jason' ? 'jason' : 'lucia'] = null;
+        wdRender(true);
+        return;
+      }
+      if (a === 'marea-apply' && window.MareaNpc) {
+        const st = NS.state.mareaStaged || {};
+        const patch = {};
+        const parts = [];
+        if (st.lucia != null) {
+          patch.lucia = st.lucia;
+          parts.push(st.lucia === 'restore' ? 'Lucia restored' : `Lucia → ${window.MareaNpc.state.byId.get(st.lucia)?.name || '#' + st.lucia}`);
+        }
+        if (st.jason != null) {
+          patch.jason = st.jason;
+          parts.push(st.jason === 'restore' ? 'Jason restored' : `Jason → ${window.MareaNpc.state.byId.get(st.jason)?.name || '#' + st.jason}`);
+        }
+        if (!parts.length) return;
+        const summary = 'NPC Swap: ' + parts.join(', ');
+        wdRender(true);
+        window.MareaNpc.applySlot(s.file, patch, summary).then(() => {
+          NS.state.mareaStaged = { lucia: null, jason: null };
+          delete S.items[s.file];
+          delete S.world[s.file];
+          toast(summary + ' — ready to Download or Send to PS5.', 'ok');
+          poll();
+          wdRender(true);
+        }).catch(err => {
+          toast(String(err?.message || err || 'NPC Swap failed.'), 'err');
+          wdRender(true);
+        });
+        return;
+      }
       if (a === 'npc-look-who') {
         const who = b.dataset.who === 'jason' ? 'jason' : 'lucia';
         NS.state.lookWho = who;
@@ -25056,7 +26929,7 @@
         gaTidy(s.file); gaRender();
         return;
       }
-      if (a.startsWith('ga-merge-') || a === 'ga-copy-spawn-stage') {
+      if (a.startsWith('ga-merge-') || a.startsWith('ga-tune-') || a.startsWith('ga-turret-') || a.startsWith('ga-tow-') || a.startsWith('ga-liv-') || a === 'ga-copy-spawn-stage') {
         const vehicles = (G.vehicles || []).filter(v => v.mergeEdit && v.key);
         const selKey = vehicles.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vehicles[0]?.key;
         if (!selKey && a !== 'ga-copy-spawn-stage') return;
@@ -25154,10 +27027,16 @@
           m.categories = [...set];
           gaTidy(s.file); gaRender(); return;
         }
-        if (a === 'ga-merge-chip') {
+      if (a === 'ga-merge-chip') {
           const chip = GA_MERGE_CHIPS[Number(b.dataset.chip)];
           if (!chip) return;
           const m = gaMergeEnsure(s.file, selKey);
+          const tv = (G.vehicles || []).find(v => v.key === selKey);
+          const effM = gaNormHex(m.model || tv?.model || '');
+          if (GA_NITRO_CRASH_MODELS.has(effM) && chip.words.some(w => GA_NITRO_WORDS.has(gaNormHex(w)))) {
+            toast('PS5 Crash Guard: Nitrous / KERS cannot be added to Firetruck or Wheelchair (crashes PS5 when called in).', 'err');
+            return;
+          }
           m.addWords ||= [];
           for (const w of chip.words) if (!m.addWords.includes(w)) m.addWords.push(w);
           if (chip.words.some(w => GA_UNDERGLOW_WORDS.includes(gaNormHex(w)))) geSyncUnderglowForKey(s.file, selKey);
@@ -25210,6 +27089,113 @@
           gaTidy(s.file); gaRender();
           toast(`Staged ${b.dataset.name || h} (${layer}) — click Save edits!`, 'ok');
           return;
+        }
+        if (a === 'ga-turret-pick' || a === 'ga-tow-pick' || a === 'ga-liv-mode' || a === 'ga-liv-pick') {
+          if (a === 'ga-liv-mode') { S.ga.livMode = b.dataset.mode || 'grad'; gaRender(); return; }
+          const tv = (G.vehicles || []).find(v => v.key === selKey);
+          if (!tv) return;
+          const w = gaNormHex(b.dataset.word || '');
+          if (a === 'ga-turret-pick') {
+            gaTuneStageWords(s.file, selKey, tv, w ? [w] : [], GA_TURRET_SET);
+            toast(w ? 'Staged military turret on vehicle — Save edits to apply!' : 'Removed turret.', 'ok');
+          } else if (a === 'ga-tow-pick') {
+            gaTuneStageWords(s.file, selKey, tv, w ? [w] : [], GA_TOW_SET);
+            toast(w ? 'Staged Tow Truck back — Save edits to apply!' : 'Removed Tow Truck back.', 'ok');
+          } else if (a === 'ga-liv-pick') {
+            const cur = g.merges?.[selKey] || {};
+            const eff = new Set(gaTuneEffectiveWords(tv, cur));
+            const allLiv = new Set((GA_LIV?.items || []).map(it => it[0]));
+            if (eff.has(w)) gaTuneStageWords(s.file, selKey, tv, [], new Set([w]));
+            else gaTuneStageWords(s.file, selKey, tv, [w], allLiv);
+            toast(`${eff.has(w) ? 'Removed' : 'Staged'} livery "${b.dataset.name || w}" — Save edits to apply!`, 'ok');
+          }
+          gaTidy(s.file); gaRender(); return;
+        }
+        if (a === 'ga-tune-link-toggle') {
+          S.ga.tuneLinked = S.ga.tuneLinked === false;
+          gaRender(); return;
+        }
+        if (a === 'ga-tune-reset-fam') {
+          const fam = b.dataset.fam;
+          const tv = (G.vehicles || []).find(v => v.key === selKey);
+          if (fam && GA_TUNE_SLIDERS[fam] && tv) {
+            const d0 = GA_TUNE_SLIDERS[fam].def;
+            gaTuneStageFamily(s.file, selKey, tv, fam, d0, d0);
+            gaTidy(s.file); gaRender();
+          }
+          return;
+        }
+        if (a === 'ga-tune-kit') {
+          const kit = GA_STANCE_KITS[b.dataset.kit];
+          const tv = (G.vehicles || []).find(v => v.key === selKey);
+          if (!kit || !tv) return;
+          const cur = g.merges?.[selKey] || {};
+          const eff = new Set(gaTuneEffectiveWords(tv, cur));
+          const isOn = kit.add.every(w => eff.has(w));
+          if (isOn) gaTuneStageWords(s.file, selKey, tv, [], new Set(kit.add));
+          else gaTuneStageWords(s.file, selKey, tv, kit.add, new Set(kit.drop || []));
+          gaTidy(s.file); gaRender();
+          toast(`${isOn ? 'Removed' : 'Stacked'} ${kit.label} — Save edits to apply!`, 'ok');
+          return;
+        }
+        if (a === 'ga-tune-combo') {
+          const cid = b.dataset.combo;
+          const tv = (G.vehicles || []).find(v => v.key === selKey);
+          if (!cid || !tv) return;
+          if (cid === 'lifted54') {
+            gaTuneStageWords(s.file, selKey, tv, [...GA_STANCE_KITS.liftkit.add, ...GA_STANCE_KITS.wide.add], new Set([...GA_OTHER_SIZES, ...GA_AIR_PARTS]));
+            gaTuneStageFamily(s.file, selKey, tv, 'height', 50, 50);
+            gaTuneStageFamily(s.file, selKey, tv, 'rim', 27, 27);
+            gaTuneStageFamily(s.file, selKey, tv, 'wheel', 15, 15);
+            gaTuneStageFamily(s.file, selKey, tv, 'spacing', 12, 12);
+            toast('Staged Sky-High Lifted 54s (+50 lift, Rim 27, Wheel +15, Wide Track)!', 'ok');
+          } else if (cid === 'redchrome') {
+            g.exp = true;
+            g.finishes ||= {};
+            g.finishes[selKey] = 'a6efcf0a'; // Chrome finish
+            const allPaints = new Set();
+            for (const p of (G.paintColors || [])) {
+              for (const k of ['primary', 'secondary', 'pearl', 'paint4', 'premix']) if (p[k]) allPaints.add(gaNormHex(p[k]));
+            }
+            gaTuneStageWords(s.file, selKey, tv, ['d03471e1', 'b729db02', '45b6809a', '514b0476', '5ca1528e', ...GA_UNDERGLOW_WORDS], allPaints);
+            (S.ga.mergeUnderglow ||= {})[selKey] = '#ff2a2a';
+            geSyncUnderglowForKey(s.file, selKey);
+            toast('Staged All Red Chrome (Chrome finish + Candy Red Primary/Secondary/Pearl/Trim + Hellfire Red Neon)!', 'ok');
+          } else if (cid === 'slampoke') {
+            gaTuneStageWords(s.file, selKey, tv, [...GA_STANCE_KITS.air.add, ...GA_STANCE_KITS.drop.add, ...GA_STANCE_KITS.wide.add, ...GA_STANCE_KITS.hugerim.add], new Set(GA_OTHER_SIZES));
+            gaTuneStageFamily(s.file, selKey, tv, 'height', -25, -25);
+            gaTuneStageFamily(s.file, selKey, tv, 'camber', -6, -6);
+            toast('Staged Slammed with Poke (Regular + Air Drop + Wide Track + Max Rim)!', 'ok');
+          } else if (cid === 'mudlift') {
+            gaTuneStageWords(s.file, selKey, tv, [...GA_STANCE_KITS.liftkit.add, ...GA_STANCE_KITS.hugemud.add], new Set([...GA_OTHER_SIZES, ...GA_AIR_PARTS]));
+            gaTuneStageFamily(s.file, selKey, tv, 'height', 30, 30);
+            gaTuneStageFamily(s.file, selKey, tv, 'wheel', 10, 10);
+            toast('Staged Lifted Mud Truck!', 'ok');
+          } else if (cid === 'squat') {
+            S.ga.tuneLinked = false;
+            gaTuneStageWords(s.file, selKey, tv, GA_STANCE_KITS.liftkit.add, new Set([...GA_OTHER_SIZES, ...GA_AIR_PARTS]));
+            gaTuneStageFamily(s.file, selKey, tv, 'height', 35, -15);
+            gaTuneStageFamily(s.file, selKey, tv, 'rim', 27, 27);
+            gaTuneStageFamily(s.file, selKey, tv, 'wheel', 10, 10);
+            toast('Staged Carolina Squat (Front +35 / Rear -15)!', 'ok');
+          } else if (cid === 'drag') {
+            S.ga.tuneLinked = false;
+            gaTuneStageFamily(s.file, selKey, tv, 'rim', 7, 7);
+            gaTuneStageFamily(s.file, selKey, tv, 'wheel', -3, 4);
+            gaTuneStageFamily(s.file, selKey, tv, 'width', -1, 6);
+            gaTuneStageFamily(s.file, selKey, tv, 'height', -10, 5);
+            toast('Staged Drag Stance (Skinny Fronts / Meaty Rears)!', 'ok');
+          } else if (cid === 'bp5') {
+            gaTuneStageWords(s.file, selKey, tv, ['b8f23806', '814a5969', '701436fd', 'f9951ee2', '06f8b9a9'], new Set());
+            toast('Staged 5-Part Stacked Bulletproof (Glass + Both Tire & Body Armor Grades)!', 'ok');
+          } else if (cid === 'stock') {
+            const allDrop = new Set(GA_AIR_PARTS);
+            for (const k of Object.values(GA_STANCE_KITS)) for (const w of k.add) allDrop.add(w);
+            for (const fam of Object.keys(GA_TUNE_SLIDERS)) for (const w of gaTuneFamWords(fam)) allDrop.add(w);
+            gaTuneStageWords(s.file, selKey, tv, [], allDrop);
+            toast('Reset Stance, Lift & Wheel tuning back to Stock!', 'ok');
+          }
+          gaTidy(s.file); gaRender(); return;
         }
         if (a === 'ga-merge-addraw') {
           const inp = $('#ga-merge-raw-in');
@@ -26275,6 +28261,7 @@
       const idx = parseInt(el.value, 10) || 0;
       const lbl = el.closest('.vc-sl-row')?.querySelector('[data-sl-val]');
       if (lbl && sl) lbl.textContent = idx > 0 ? window.VCNpcSwap.formatSliderAmt(sl.opts[idx - 1][0]) : 'Base';
+      bsSyncAmounts(el.dataset.who === 'jason' ? 'jason' : 'lucia');
       return;
     }
     if (el.hasAttribute?.('data-npc-look-search') && window.VCNpcSwap) {
@@ -26331,6 +28318,27 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.hasAttribute('data-wm-slot')) { S.arm.wmSlot = el.value || 'target'; S.mainKey = ''; renderMain(); return; }
+    if (el.hasAttribute('data-wg-cust-select')) {
+      const who = el.dataset.who === 'jason' ? 'jason' : 'lucia';
+      S.wgv2 ||= { bySlot: {}, custByKey: {}, custSpec: {} };
+      S.wgv2.custSpec ||= {};
+      S.wgv2.custSpec[who] = el.value || '';
+      S.mainKey = ''; renderMain();
+      return;
+    }
+    if (el.hasAttribute('data-gex-car')) {
+      S.gex ||= { bySlot: {} };
+      S.gex.guid = el.value || '';
+      S.mainKey = ''; renderMain();
+      return;
+    }
+    if (el.hasAttribute('data-tex-tp-cat')) {
+      S.tex ||= { bySlot: {} };
+      S.tex.tpCat = el.value || 'All';
+      S.tex.tpRes = null;
+      S.mainKey = ''; renderMain();
+      return;
+    }
     if (window.VCBackends?.onChange(el, () => { S.mainKey = ''; renderMain(); })) return;
     if (el.hasAttribute('data-npc-slider') && window.VCNpcSwap) {
       const s = slotOf(S.slot);
@@ -26442,6 +28450,73 @@
       }
       return;
     }
+    if (el.hasAttribute('data-ga-tune-link')) {
+      S.ga.tuneLinked = !!el.checked;
+      gaRender(); return;
+    }
+    if (el.hasAttribute('data-ga-plate-design')) {
+      const pick = gaNormHex(el.value || '');
+      const s = slotOf(S.slot);
+      const G = s && S.garage[s.file];
+      const vs = (G?.vehicles || []).filter(v => v.mergeEdit && v.key);
+      const selKey = el.getAttribute('data-ge-hmv-key') || (vs.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vs[0]?.key);
+      const tv = G && (G.vehicles || []).find(v => v.key === selKey);
+      if (s && selKey && tv) {
+        const allPd = new Set((G.plateDesigns || []).map(p => gaNormHex(p.word)));
+        gaTuneStageWords(s.file, selKey, tv, pick ? [pick] : [], allPd);
+        gaTidy(s.file); gaRender();
+        const pd = (G.plateDesigns || []).find(p => gaNormHex(p.word) === pick);
+        toast(pd ? `Staged plate design: ${pd.label}!` : 'Cleared custom plate design.', 'ok');
+      }
+      return;
+    }
+    if (el.hasAttribute('data-ga-liv-q')) {
+      S.ga.livQ = el.value || '';
+      gaRender(); return;
+    }
+    if (el.hasAttribute('data-ga-hmv')) {
+      const kind = el.getAttribute('data-ga-hmv');
+      const pick = gaNormHex(el.value || '');
+      const s = slotOf(S.slot);
+      const G = s && S.garage[s.file];
+      const vs = (G?.vehicles || []).filter(v => v.mergeEdit && v.key);
+      const selKey = el.getAttribute('data-ge-hmv-key') || (vs.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vs[0]?.key);
+      const tv = G && (G.vehicles || []).find(v => v.key === selKey);
+      const K = GA_HMV?.kinds?.[kind];
+      if (s && selKey && tv && K) {
+        const famSet = new Set([...(K.words || []), ...(K.also || [])].map(gaNormHex));
+        gaTuneStageWords(s.file, selKey, tv, pick ? [pick] : [], famSet);
+        gaTidy(s.file); gaRender();
+        const desc = pick && GA_HMV.words?.[pick] ? GA_HMV.words[pick][2] : 'Stock';
+        toast(`Staged handling (${kind}): ${desc} — Save edits to apply!`, 'ok');
+      }
+      return;
+    }
+    if (el.hasAttribute('data-ga-tune')) {
+      const fam = el.getAttribute('data-ga-tune');
+      const ax = el.getAttribute('data-axle') || 'both';
+      const val = Number(el.value);
+      const s = slotOf(S.slot);
+      const G = s && S.garage[s.file];
+      const vs = (G?.vehicles || []).filter(v => v.mergeEdit && v.key);
+      const selKey = el.getAttribute('data-ge-hmv-key') || (vs.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vs[0]?.key);
+      const tv = G && (G.vehicles || []).find(v => v.key === selKey);
+      if (s && selKey && tv && GA_TUNE_SLIDERS[fam]) {
+        const cur = draftOf(s.file).garage?.merges?.[selKey] || {};
+        const now = gaTuneRead(gaTuneEffectiveWords(tv, cur), fam);
+        const nextF = (ax === 'both' || ax === 'front') ? val : now.F;
+        const nextR = (ax === 'both' || ax === 'rear') ? val : now.R;
+        gaTuneStageFamily(s.file, selKey, tv, fam, nextF, nextR);
+        gaTidy(s.file);
+        const fmt = n => (fam === 'rim' ? String(n) : (n > 0 ? '+' + n : String(n)));
+        const readEl = main.querySelector(`[data-ga-tune-read="${fam}"]`);
+        if (readEl) readEl.textContent = ax === 'both' ? fmt(nextF) : `F ${fmt(nextF)} / R ${fmt(nextR)}`;
+        const axEl = main.querySelector(`[data-ga-tune-ax="${fam}:${ax}"]`);
+        if (axEl) axEl.textContent = fmt(val);
+        renderPending(); renderCounts();
+      }
+      return;
+    }
     if (el.hasAttribute('data-ga-merge-underglow-color')) {
       const s = slotOf(S.slot), G = s && S.garage[s.file], hex = gaNormColor(el.value);
       const selKey = S.ga.mergeKey;
@@ -26507,6 +28582,25 @@
 
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.hasAttribute('data-gex-search')) {
+      S.gex ||= { bySlot: {} };
+      S.gex.q = el.value || '';
+      S.mainKey = ''; renderMain();
+      return;
+    }
+    if (el.hasAttribute('data-tex-tp-q')) {
+      S.tex ||= { bySlot: {} };
+      S.tex.tpQ = el.value || '';
+      S.tex.tpRes = null;
+      S.mainKey = ''; renderMain();
+      return;
+    }
+    if (el.hasAttribute('data-tex-aw-q')) {
+      S.tex ||= { bySlot: {} };
+      S.tex.awQ = el.value || '';
+      S.mainKey = ''; renderMain();
+      return;
+    }
     if (el.hasAttribute('data-ge-underglow-color') || el.hasAttribute('data-ge-ug-picker')) {
       const hex = gaNormColor(el.value);
       const v = GE.viewer, car = geCar();
@@ -26524,6 +28618,35 @@
           const hudInp = main.querySelector('[data-ge-underglow-color]');
           if (hudInp && hudInp !== el) hudInp.value = hex;
         }
+      }
+      return;
+    }
+    if (el.hasAttribute('data-ga-liv-q')) {
+      S.ga.livQ = el.value || '';
+      gaRender(); return;
+    }
+    if (el.hasAttribute('data-ga-tune')) {
+      const fam = el.getAttribute('data-ga-tune');
+      const ax = el.getAttribute('data-axle') || 'both';
+      const val = Number(el.value);
+      const s = slotOf(S.slot);
+      const G = s && S.garage[s.file];
+      const vs = (G?.vehicles || []).filter(v => v.mergeEdit && v.key);
+      const selKey = el.getAttribute('data-ge-hmv-key') || (vs.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vs[0]?.key);
+      const tv = G && (G.vehicles || []).find(v => v.key === selKey);
+      if (s && selKey && tv && GA_TUNE_SLIDERS[fam]) {
+        const cur = draftOf(s.file).garage?.merges?.[selKey] || {};
+        const now = gaTuneRead(gaTuneEffectiveWords(tv, cur), fam);
+        const nextF = (ax === 'both' || ax === 'front') ? val : now.F;
+        const nextR = (ax === 'both' || ax === 'rear') ? val : now.R;
+        gaTuneStageFamily(s.file, selKey, tv, fam, nextF, nextR);
+        gaTidy(s.file);
+        const fmt = n => (fam === 'rim' ? String(n) : (n > 0 ? '+' + n : String(n)));
+        const readEl = main.querySelector(`[data-ga-tune-read="${fam}"]`);
+        if (readEl) readEl.textContent = ax === 'both' ? fmt(nextF) : `F ${fmt(nextF)} / R ${fmt(nextR)}`;
+        const axEl = main.querySelector(`[data-ga-tune-ax="${fam}:${ax}"]`);
+        if (axEl) axEl.textContent = fmt(val);
+        renderPending(); renderCounts();
       }
       return;
     }
@@ -27003,7 +29126,7 @@
       return;
     }
     if (el.dataset.gaSpot !== undefined || el.dataset.gaRecord !== undefined || el.dataset.gaPolice !== undefined || el.dataset.gaGive !== undefined || el.dataset.gaExp !== undefined
-        || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
+        || el.dataset.gaSeen !== undefined || el.dataset.gaSort !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
         || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined) onGarage(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);

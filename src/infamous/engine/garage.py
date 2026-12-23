@@ -874,6 +874,7 @@ import savedit
 import standout
 import vehiclenames as vn
 import vehstats as vst
+import vehtelemetry
 
 FEATURE = 'garage'
 J = money.joaat
@@ -970,6 +971,9 @@ PROTECTION_WORDS = {
     'body': (0xf9951ee2, 0x06f8b9a9),     # cmn_body_armour_statmod_bulletproof_03 / _04
 }
 PROTECTION_ALL_WORDS = frozenset(w for ws in PROTECTION_WORDS.values() for w in ws)
+# PS5 crash guard (Predatuh-confirmed): Nitrous or KERS on Firetruck or Wheelchair crashes the game when called in.
+NITRO_CRASH_MODELS = frozenset((0x65bca221, 0x73920f8e, 0xb9c8d333))
+NITRO_KERS_WORDS = frozenset((0x0e238755, 0x587b20f4, 0x1b6f6504))
 PROTECTION_LOWER_BODY = frozenset((0xcdfb47ab, 0xdb37e224))
 PROTECTION_SKIP_CLASSES = frozenset((
     'Motorcycles', 'Bikes', 'Cycles', 'Boats', 'Watercraft',
@@ -4719,6 +4723,8 @@ def _choice(choice):
             wh = _hexid(w, 'bad_request')
             if not wh or wh in TRACKER_WORDS:
                 raise fl.FeatureError('mod_tracker' if wh in TRACKER_WORDS else 'bad_request')
+            if wh in NITRO_KERS_WORDS and mh_new in NITRO_CRASH_MODELS:
+                continue
             if wh not in add_w:
                 add_w.append(wh)
         drop_w = []
@@ -8232,7 +8238,9 @@ def read(b):
                     # ARMED BUILDS: the configuration "armed": true writes on a call, with its weapon-mount parts
                     'armed': {'config': garm.ARMED[mh]['configNumber'],
                               'weapons': [fl.hexid(w) for w in garm.ARMED[mh]['weapons']]}
-                             if mh in garm.ARMED and mh in CALLABLE and d is not None else None})
+                             if mh in garm.ARMED and mh in CALLABLE and d is not None else None,
+                    # Real GTA VI engine road & off-road telemetry (vehtelemetry.py)
+                    'telemetry': vehtelemetry.for_model(mh)})
     out['catalogue'] = cat
     out['slotDefault'] = fl.hexid(SLOT_DEFAULT)
     # the mod editor's slots and options (MODS; EXPERIMENTAL): for the models of the save's cars, and which models Add a
@@ -8283,6 +8291,16 @@ def read(b):
         for fid in gpaint.OFFER
     ]
     out['paintColors'] = list(gpaint.COLORS_191)
+    try:
+        import garageplatedesigns as _gpd
+        out['plateDesigns'] = [{'word': d[0], 'group': d[1], 'label': d[2]} for d in _gpd.DESIGNS]
+    except Exception:
+        out['plateDesigns'] = []
+    import vehratings as _vr
+    out['ratings'] = {
+        '%08x' % h: {'overall': v[0], 'speed': v[1], 'accel': v[2], 'handling': v[3], 'brakes': v[4], 'topMph': v[5]}
+        for h, v in _vr.RATINGS_BY_HASH.items()
+    }
     out['tags'] = dict(Counter(m['tag'] for m in MODELS.values()))
     out['tracker'] = gt.read(b)                          # TRACKER REMOVAL: 'available', 'unlocked', 'done', 'too_early' or 'layout'
     return out

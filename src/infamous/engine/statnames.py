@@ -819,3 +819,20 @@ INFERRED_BASE = {
 INFERRED_QUALIFIER = {}
 # Owner table: 0 is the game-wide total (story000), 1 is Lucia (charlucia), 2 is Jason (charjason).
 OWNER_LABELS = {0: 'Total', 1: 'Lucia', 2: 'Jason'}
+
+# Merge expanded stat names (3,837 entries) from tab-extras.json.gz when present.
+try:
+    import gzip as _gz, json as _js
+    from pathlib import Path as _P
+    _te = _P(__file__).resolve().parent / 'data' / 'tab-extras.json.gz'
+    if _te.is_file():
+        _sn = (_js.loads(_gz.decompress(_te.read_bytes()).decode('utf-8')).get('statNames') or {})
+        _b_add = [v for v in (_sn.get('base') or {}).values() if isinstance(v, str) and v not in BASE_NAMES]
+        if _b_add:
+            BASE_NAMES = BASE_NAMES + tuple(sorted(set(_b_add)))
+        _o_add = [v for v in (_sn.get('owner') or {}).values() if isinstance(v, str) and v not in OWNER_NAMES]
+        if _o_add:
+            OWNER_NAMES = OWNER_NAMES + tuple(sorted(set(_o_add)))
+        QUAL_NAMES = tuple(sorted({v for v in (_sn.get('qual') or {}).values() if isinstance(v, str)}))
+except Exception:
+    pass

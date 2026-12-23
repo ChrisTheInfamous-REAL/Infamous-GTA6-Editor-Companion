@@ -92,12 +92,15 @@
   }
 
   const state = {
-    // Working Character Looks (charlooks.py)
+    // Working Character Looks (2,381-look local WASM engine + Body Sliders)
     lookWho: 'lucia',
     lookFilter: 'all',          // 'proven' | 'cast' | 'clothes' | 'all'
     lookEth: '',                // '' | 'cau' | 'lat' | 'afr' | 'asi' | 'mea'
     lookQ: '',
     lookLimit: PAGE_STEP,
+    mareaVerifiedOnly: true,    // Default ON: 1,377 verified looks; toggle OFF for all 2,381 looks
+    mareaCategory: 'all',       // 'all' | 'Story Characters' | 'Police & Service' | ...
+    mareaStaged: { lucia: null, jason: null }, // null | <number id> | 'restore'
     genPresets: null,           // GET /api/charlooks/presets -> {lucia: [...], jason: [...]}
     genLoading: false,
     genFailed: '',
@@ -909,6 +912,191 @@
     </div>`;
   }
 
+  function renderMareaSection({slot, charLooks, charLooksDraft, can3d, ic}) {
+    const M = window.MareaNpc;
+    if (!M) {
+      return `<div class="vc-cl-wrap"><div class="callout warn"><p>Local NPC engine module didn’t load. Reload the page and try again.</p></div></div>`;
+    }
+    const ms = M.state;
+    const who = state.lookWho === 'jason' ? 'jason' : 'lucia';
+    const otherWho = who === 'jason' ? 'lucia' : 'jason';
+    const whoName = who === 'jason' ? 'Jason' : 'Lucia';
+    const otherName = who === 'jason' ? 'Lucia' : 'Jason';
+    const targetNum = who === 'jason' ? 1 : 0;
+    const otherTargetNum = who === 'jason' ? 0 : 1;
+    const slotFile = slot?.file || '';
+    const insp = slotFile ? ms.inspectBySlot[slotFile] : null;
+    const staged = state.mareaStaged || { lucia: null, jason: null };
+
+    if (ms.error) {
+      return `<div class="vc-cl-wrap"><div class="callout danger"><p><strong>Could not load local 2,381-look NPC engine:</strong> ${esc(ms.error)}</p><button type="button" class="btn small" data-act="marea-retry">Retry</button></div></div>`;
+    }
+    if (!ms.ready) {
+      return `<div class="vc-cl-wrap"><p class="note">Loading 2,381-look offline WebAssembly NPC engine (~4 MB compressed)…</p></div>`;
+    }
+
+    const luciaAll = ms.byTarget[0] || [];
+    const jasonAll = ms.byTarget[1] || [];
+    const allForWho = ms.byTarget[targetNum] || [];
+    const allForOther = ms.byTarget[otherTargetNum] || [];
+    const verOnly = !!state.mareaVerifiedOnly;
+
+    const dualHtml = `<div class="vc-cl-dual" role="tablist" aria-label="Choose protagonist to swap">
+      ${['lucia', 'jason'].map(w => {
+        const isOn = who === w;
+        const wName = w === 'jason' ? 'Jason' : 'Lucia';
+        const wAll = w === 'jason' ? jasonAll : luciaAll;
+        const wVer = wAll.filter(x => x.verified).length;
+        const wInsp = insp && !insp.error ? insp[w] : null;
+        const curLbl = wInsp ? wInsp.label : (ms.inspectingSlot === slotFile ? 'Inspecting save…' : `${wName} (Default)`);
+        const isVanilla = wInsp ? wInsp.isVanilla : true;
+        const pick = staged[w];
+        const pickItem = typeof pick === 'number' ? ms.byId.get(pick) : null;
+        const pickLbl = pick === 'restore' ? `Restore ${wName}` : (pickItem ? pickItem.name : '');
+        const art = matchPedArt(w === 'jason' ? 'player_jason' : 'player_lucia');
+        return `<div class="vc-cl-protag${isOn ? ' is-on' : ''}${pick != null ? ' is-staged' : ''}" data-act="npc-look-who" data-who="${w}" role="tab" tabindex="0" aria-selected="${isOn}">
+          <div class="vc-cl-protag-top">
+            ${avatarHtml(art, w === 'jason' ? 'JA' : 'LU')}
+            <div class="vc-cl-protag-txt">
+              <div class="vc-cl-protag-head">
+                <strong>${wName}</strong>
+                <span class="vc-npc-tag is-soft">${wVer.toLocaleString()} verified · ${wAll.length.toLocaleString()} total</span>
+              </div>
+              <div class="vc-cl-protag-now">
+                <span>Now: <strong data-no-i18n>${esc(curLbl)}</strong></span>
+                ${pickLbl ? `<span class="vc-cl-arrow">→ <strong data-no-i18n>${esc(pickLbl)}</strong></span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="vc-cl-protag-acts">
+            ${!isVanilla && pick !== 'restore' ? `<button type="button" class="btn small quiet" data-act="marea-restore" data-who="${w}">Restore ${wName}</button>` : ''}
+            ${pick != null ? `<button type="button" class="btn small quiet" data-act="marea-clear" data-who="${w}">Clear</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+    const hasLuciaPick = staged.lucia != null;
+    const hasJasonPick = staged.jason != null;
+    const stagedParts = [];
+    if (hasLuciaPick) {
+      const lbl = staged.lucia === 'restore' ? 'Restore Lucia (Default)' : (ms.byId.get(staged.lucia)?.name || `#${staged.lucia}`);
+      stagedParts.push(`<strong>Lucia</strong> → <strong data-no-i18n>${esc(lbl)}</strong>`);
+    }
+    if (hasJasonPick) {
+      const lbl = staged.jason === 'restore' ? 'Restore Jason (Default)' : (ms.byId.get(staged.jason)?.name || `#${staged.jason}`);
+      stagedParts.push(`<strong>Jason</strong> → <strong data-no-i18n>${esc(lbl)}</strong>`);
+    }
+
+    const stagedBar = stagedParts.length
+      ? `<div class="vc-cl-staged">
+          <div class="vc-cl-staged-h">
+            <span>Ready to apply locally: ${stagedParts.join(' &nbsp;·&nbsp; ')}</span>
+            <span class="row">
+              <button type="button" class="btn small primary" data-act="marea-apply"${ms.applying ? ' disabled' : ''}>${ms.applying ? 'Applying via WASM…' : 'Apply to Save Now'}</button>
+              <button type="button" class="btn small quiet" data-act="marea-clear" data-who="both"${ms.applying ? ' disabled' : ''}>Clear</button>
+            </span>
+          </div>
+          <div class="vc-cl-subnote">Runs the offline WebAssembly ped engine directly on your open save slot, then marks it ready for <strong>Save &amp; Download</strong> or <strong>Save &amp; Send to PS5</strong>.</div>
+        </div>`
+      : '';
+
+    const statusBanner = ms.statusMsg
+      ? `<div class="callout ${ms.statusTone === 'err' ? 'danger' : 'ok'}" style="margin-bottom:10px"><p>${esc(ms.statusMsg)}</p></div>`
+      : '';
+
+    const pool = verOnly ? allForWho.filter(x => x.verified) : allForWho;
+    const otherPool = verOnly ? allForOther.filter(x => x.verified) : allForOther;
+
+    const catCounts = {};
+    for (const item of pool) {
+      const c = item.category || 'Other';
+      catCounts[c] = (catCounts[c] || 0) + 1;
+    }
+    const orderedCats = M.CATEGORY_ORDER.filter(c => catCounts[c] > 0);
+    for (const c of Object.keys(catCounts)) {
+      if (!orderedCats.includes(c)) orderedCats.push(c);
+    }
+    const activeCat = state.mareaCategory && (state.mareaCategory === 'all' || catCounts[state.mareaCategory]) ? state.mareaCategory : 'all';
+
+    const q = state.lookQ.trim().toLowerCase();
+    const qTerms = queryTerms(q);
+    const matchItem = item => {
+      if (!q) return true;
+      const aliases = Array.isArray(item.aliases) ? item.aliases.join(' ') : '';
+      return matchesTerms(qTerms, item.name, item.category, aliases, String(item.id));
+    };
+
+    const filtered = pool.filter(item => {
+      if (activeCat !== 'all' && item.category !== activeCat) return false;
+      return matchItem(item);
+    });
+    const shown = filtered.slice(0, state.lookLimit);
+    const otherHits = q ? otherPool.filter(matchItem) : [];
+
+    const otherSwitchHtml = otherHits.length
+      ? `<div class="vc-cl-other-hit"><span>Found <strong>${otherHits.length}</strong> ${otherName} look${otherHits.length === 1 ? '' : 's'} matching “${esc(state.lookQ)}”.</span><button type="button" class="btn small quiet" data-act="npc-look-who" data-who="${otherWho}">Switch to ${otherName}</button></div>`
+      : '';
+
+    const curMatchedId = insp && !insp.error ? insp[who]?.matchedId : null;
+    const activePickId = staged[who];
+
+    const cardsHtml = shown.length
+      ? `<div class="vc-npc-grid">${shown.map(item => {
+          const isStaged = activePickId === item.id;
+          const isNow = activePickId == null && curMatchedId === item.id;
+          const art = matchPedArt(item.name);
+          const outfitTxt = item.outfit_count ? `${item.outfit_count} kits` : '';
+          return `<div class="vc-npc-card${isStaged ? ' is-staged' : isNow ? ' is-cur' : ''}">
+            <div class="vc-npc-card-top">
+              ${avatarHtml(art, item.name)}
+              <div class="vc-npc-card-txt">
+                <div class="vc-npc-card-name" data-no-i18n>${esc(item.name)}</div>
+                <div class="vc-npc-card-code" data-no-i18n><code>#${item.id}</code>${outfitTxt ? ` · ${esc(outfitTxt)}` : ''}</div>
+                <div class="vc-npc-card-tags">
+                  ${item.verified ? '<span class="vc-npc-tag is-proven">Verified</span>' : '<span class="vc-npc-tag">Extra</span>'}
+                  <span class="vc-npc-tag is-soft">${esc(item.category || 'NPC')}</span>
+                </div>
+              </div>
+            </div>
+            <div class="vc-npc-card-acts">
+              <button type="button" class="btn small${isStaged ? ' primary' : ''}" data-act="marea-pick" data-who="${who}" data-id="${item.id}">${isStaged ? 'Selected' : isNow ? 'Active in save' : `Swap ${whoName}`}</button>
+            </div>
+          </div>`;
+        }).join('')}</div>`
+      : `<p class="note">No ${whoName} looks match “${esc(state.lookQ)}”${verOnly ? ' in Verified looks. Try turning off Verified only to search all ' + allForWho.length.toLocaleString() + ' looks.' : '.'}</p>`;
+
+    const moreHtml = filtered.length > shown.length
+      ? `<div class="vc-npc-more"><button type="button" class="btn small" data-act="npc-look-more">Show more (${filtered.length - shown.length} remaining)</button></div>`
+      : '';
+
+    const slidersHtml = charLooks && !charLooks.problem ? renderSlidersSection({charLooks, charLooksDraft, who, whoName}) : '';
+
+    return `<div class="vc-cl-wrap">
+      ${dualHtml}
+      ${statusBanner}
+      ${stagedBar}
+      <p class="note"><strong>2,381-Look Offline NPC Engine:</strong> Runs locally via WebAssembly with exact raw kit definitions and zero duplicates per character. You can swap <strong>Lucia</strong>, <strong>Jason</strong>, or <strong>both at once</strong>, or restore either back to their default look anytime. <strong>In-game tip:</strong> if you swapped Lucia, load the save as Jason and switch to Lucia (or vice versa).</p>
+      ${slidersHtml}
+      <div class="vc-npc-catalog">
+        <div class="vc-npc-toolbar">
+          <div class="vc-npc-cats" role="tablist" aria-label="${whoName} look categories">
+            <button type="button" class="chip-btn${verOnly ? ' is-on' : ''}" data-act="marea-verified" aria-pressed="${verOnly}">${verOnly ? 'Verified only' : 'Showing all'} <span class="vc-npc-cnt">${verOnly ? ms.verifiedCount.toLocaleString() : ms.totalCount.toLocaleString()}</span></button>
+            <button type="button" class="chip-btn${activeCat === 'all' ? ' is-on' : ''}" data-act="marea-cat" data-cat="all" aria-pressed="${activeCat === 'all'}">All ${whoName} <span class="vc-npc-cnt">${pool.length.toLocaleString()}</span></button>
+            ${orderedCats.map(c => `<button type="button" class="chip-btn${activeCat === c ? ' is-on' : ''}" data-act="marea-cat" data-cat="${esc(c)}" aria-pressed="${activeCat === c}">${esc(c)} <span class="vc-npc-cnt">${catCounts[c].toLocaleString()}</span></button>`).join('')}
+          </div>
+          <div class="vc-npc-search-wrap">
+            <input type="search" class="vc-npc-search" data-npc-look-search placeholder="Search ${pool.length.toLocaleString()} ${whoName} looks by name, category, or ID (e.g. ${who === 'jason' ? 'Alvan, Niko, Police, Gang' : 'Mandy, Vicki, Police, Nudist'})…" value="${esc(state.lookQ)}" autocomplete="off">
+            <span class="vc-npc-showing">${shown.length} of ${filtered.length.toLocaleString()}</span>
+          </div>
+        </div>
+        ${otherSwitchHtml}
+        ${cardsHtml}
+        ${moreHtml}
+      </div>
+    </div>`;
+  }
+
   function render({slot, world, charLooks, charLooksDraft, npcDressDraft, charStateDraft, draftEdit, can3d, ic}) {
     const ns = world?.npcswap;
     const recoveryBanner = ns && !ns.problem && !ns.isVanilla && !draftEdit?.restore
@@ -918,7 +1106,7 @@
         : '';
     return `<div class="group vc-npc-wrap">
       ${recoveryBanner}
-      ${renderLooksSection({charLooks, charLooksDraft, npcDressDraft, charStateDraft, world, draftEdit, can3d, ic})}
+      ${renderMareaSection({slot, charLooks, charLooksDraft, can3d, ic})}
     </div>`;
   }
 

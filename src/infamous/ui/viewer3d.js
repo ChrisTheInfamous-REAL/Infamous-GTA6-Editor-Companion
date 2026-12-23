@@ -145,7 +145,7 @@ async function download(src, {onProgress, signal} = {}) {
   return out.buffer;
 }
 
-const disposeTree = root => root?.traverse(o => {
+export const disposeTree = root => root?.traverse(o => {
   if (o.geometry) o.geometry.dispose();
   for (const m of [].concat(o.material || [])) {
     for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
@@ -475,6 +475,19 @@ export class Viewer {
     this.base = {root: obj, bones, rest, pose: null};
     if (!defer) this.frame();
     this.startIdle();
+    return obj;
+  }
+  useBase(obj) {
+    this.clear();
+    const bones = new Map(), rest = new Map();
+    obj.traverse(o => {
+      if (!o.isBone || bones.has(o.name)) return;
+      bones.set(o.name, o);
+      rest.set(o.name, [o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+    });
+    this.root.add(obj);
+    this.base = {root: obj, bones, rest, pose: null};
+    this.frame();
     return obj;
   }
   // Subtle natural breathing & idle sway for Lucia/Jason in the 3D Wardrobe
@@ -2317,19 +2330,82 @@ export class Showroom extends Viewer {
     this.stageMode = mode;
     if (mode === 'night') {
       this.renderer.toneMappingExposure = 0.85;
+      this.key.color.set('#dce8ff'); this.rim.color.set('#8db6ff');
       this.key.intensity = 0.65; this.fill.intensity = 0.18; this.rim.intensity = 1.65;
       this.scene.environmentIntensity = 0.55;
       this.setHeadlights(true, false);
+    } else if (mode === 'hellfire') {
+      this.renderer.toneMappingExposure = 1.02;
+      this.key.color.set('#ffd2b8'); this.rim.color.set('#ff3b1f');
+      this.key.intensity = 1.15; this.fill.intensity = 0.25; this.rim.intensity = 2.4;
+      this.scene.environmentIntensity = 0.72;
+      this.setHeadlights(true, false);
+    } else if (mode === 'sunset') {
+      this.renderer.toneMappingExposure = 1.14;
+      this.key.color.set('#ffae6b'); this.rim.color.set('#ff4fd8');
+      this.key.intensity = 1.75; this.fill.intensity = 0.42; this.rim.intensity = 1.55;
+      this.scene.environmentIntensity = 1.05;
     } else if (mode === 'day') {
       this.renderer.toneMappingExposure = 1.32;
+      this.key.color.set('#ffffff'); this.rim.color.set('#ffffff');
       this.key.intensity = 2.05; this.fill.intensity = 0.85; this.rim.intensity = 0.8;
       this.scene.environmentIntensity = 1.45;
     } else {
       this.renderer.toneMappingExposure = 1.18;
+      this.key.color.set('#ffffff'); this.rim.color.set('#ffffff');
       this.key.intensity = 1.55; this.fill.intensity = 0.45; this.rim.intensity = 1.1;
       this.scene.environmentIntensity = 1.15;
     }
     this.render();
+  }
+  // Swing doors, hood/bonnet, and trunk/boot open or closed for showroom inspection
+  setDoorsOpen(on, draw = true) {
+    this.doorsOpen = !!on;
+    const root = this.vehicle?.root || this.root;
+    if (!root) return;
+    let moved = 0;
+    root.traverse(o => {
+      const nm = (o.name || '').toLowerCase();
+      if (!nm || o === root) return;
+      const isLeftDoor = /door_dside|door_lf|door_lr|door_l\b/.test(nm);
+      const isRightDoor = /door_pside|door_rf|door_rr|door_r\b/.test(nm);
+      const isHood = /\b(?:bonnet|hood)\b/.test(nm);
+      const isTrunk = /\b(?:boot|trunk|tailgate)\b/.test(nm);
+      if (!isLeftDoor && !isRightDoor && !isHood && !isTrunk) return;
+      if (!o.userData._origRot) o.userData._origRot = [o.rotation.x, o.rotation.y, o.rotation.z];
+      const [rx, ry, rz] = o.userData._origRot;
+      if (this.doorsOpen) {
+        if (isLeftDoor) o.rotation.set(rx, ry, rz - 0.72);
+        else if (isRightDoor) o.rotation.set(rx, ry, rz + 0.72);
+        else if (isHood) o.rotation.set(rx + 0.52, ry, rz);
+        else if (isTrunk) o.rotation.set(rx - 0.58, ry, rz);
+      } else {
+        o.rotation.set(rx, ry, rz);
+      }
+      moved++;
+    });
+    this.doorsMovedCount = moved;
+    if (draw) this.render();
+    return moved;
+  }
+  // Toggle wireframe X-ray inspection on vehicle meshes
+  setWireframe(on, draw = true) {
+    this.wireframeOn = !!on;
+    const root = this.vehicle?.root || this.root;
+    if (!root) return;
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) {
+        if (m && 'wireframe' in m) m.wireframe = this.wireframeOn;
+      }
+    });
+    if (draw) this.render();
+  }
+  // Render a fresh frame and return a PNG data URL snapshot of the 3D showroom
+  snapshot() {
+    if (!this.renderer) return null;
+    this.render();
+    try { return this.renderer.domElement.toDataURL('image/png'); } catch { return null; }
   }
   // Toggle emissive headlight & taillight glow on the 3D vehicle
   setHeadlights(on, draw = true) {

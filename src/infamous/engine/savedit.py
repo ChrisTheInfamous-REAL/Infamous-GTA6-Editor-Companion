@@ -264,13 +264,23 @@ AMMO_TYPES = ('pistol', 'revolver', 'smg', 'rifle', 'shotgun', 'sniper', 'marksm
               'thrown_grenade', 'thrown_bomb', 'launched_rpg',
               # 1.55.0: the grenade launcher, flare gun and Coil Shocker, and the Molotov and Flash Grenade (their ids are
               # ammo_<type>, the item database's names; game-written saves hold each at slotid_ammo under the character)
-              'launched_grenade', 'special_flare', 'special_stun', 'molotov', 'thrown_flashbang')
+              'launched_grenade', 'special_flare', 'special_stun', 'molotov', 'thrown_flashbang',
+              # Full 28-type save-seen ammo set (homing launcher, fuel, non-lethal/rubber/beanbag, smoke, sports balls)
+              'launched_homing', 'fuel', 'sports_tennis_ball', 'rifle_rubber', 'shotgun_bag',
+              'launched_grenade_smoke', 'sniper_non_lethal', 'pistol_rubber')
 AMMO_ITEMS = {joaat('ammo_' + t): t for t in AMMO_TYPES}
 AMMO_ITEMS[0x785b097b] = 'speargun'          # ammo_launched_spear (the item database's name); 'speargun' since 1.4x
+AMMO_ITEMS[0x6d3194f3] = 'golf_ball'         # Golf Ball ammo hash from save corpus
+AMMO_ITEMS[0xb4db3c6e] = 'save_extra_ammo'   # 29th save-seen ammo hash from 153-save survey
 AMMO_HASH = {t: h for h, t in AMMO_ITEMS.items()}
 # the game's text for the ammo types itemnames.py has no label for (the item database's name labels)
 _AMMO_TEXT = {'launched_grenade': 'Grenade launcher ammo', 'special_flare': 'Flare gun ammo', 'special_stun': 'Coil Shocker charge',
-              'molotov': 'Molotov', 'thrown_flashbang': 'Flash grenade'}
+              'molotov': 'Molotov', 'thrown_flashbang': 'Flash grenade',
+              'launched_homing': 'Homing launcher ammo', 'fuel': 'Jerry can / fuel', 'sports_tennis_ball': 'Tennis ball',
+              'rifle_rubber': 'Rubber assault rifle ammo', 'shotgun_bag': 'Beanbag shotgun ammo',
+              'launched_grenade_smoke': 'Smoke grenade launcher ammo', 'golf_ball': 'Golf ball',
+              'sniper_non_lethal': 'Non-lethal sniper ammo', 'pistol_rubber': 'Rubber pistol ammo',
+              'save_extra_ammo': 'Special reserve ammo'}
 
 
 def _sentence(text):
@@ -485,6 +495,10 @@ def apply(b, edits):
         who = val if val in ('lucia', 'jason') else (val.get('who') if isinstance(val, dict) else None)
         b, tlog = _step('outfits', outfits.clear_trunk_assignments, b, who)
         log += tlog
+    if edits.get('trunkOutfits'):                    # Per-slot ScriptOutfits (0xe20d2759) trunk outfit slot edits
+        import outfits
+        b, tolog = _step('outfits', outfits.edit_trunk_assignments, b, edits['trunkOutfits'])
+        log += tolog
     if edits.get('equip'):                           # equip/unequip an item by hash (equip.py, experimental); after the items and
         import equip                                 # outfits, so an item added above is there to be worn
         b, elog = _step('equip', equip.apply, b, edits['equip'], evidence=looks0)
@@ -557,7 +571,7 @@ def apply(b, edits):
             b, clog = checklist.apply(b, {'overall': 'recompute'})     # the 100% figure, as the game works it out
             log += [dict(x, what='completion', step=x.get('what'), label='100% completion') for x in clog]
     if edits.get('world'):
-        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap
+        import world, player, levels, growth, fog, teleport, radio, phonecontacts, charstate, worldstate, phonecustom, npcswap, safehouse, rangerewards, newsapp, shopintros, nails
         w = edits['world']
         if w.get('teleport') is not None and not TELEPORT:     # see TELEPORT
             raise named(SaveError(BAD), 'world.teleport')
@@ -587,6 +601,11 @@ def apply(b, edits):
             ('world.charstate', charstate, w.get('charstate')),
             ('world.worldstate', worldstate, w.get('worldstate')),
             ('world.phone', phonecustom, w.get('phone')),
+            ('world.safehouses', safehouse, w.get('safehouses')),
+            ('world.rangeRewards', rangerewards, w.get('rangeRewards')),
+            ('world.news', newsapp, w.get('news')),
+            ('world.shopIntros', shopintros, w.get('shopIntros')),
+            ('world.nails', nails, w.get('nails')),
         ]
         if ns_before:
             steps.append(('world.npcswap', npcswap, ns))
@@ -626,7 +645,34 @@ def _apply_core(b, edits):
             raise _bad('money', e) from e
         mlog = [dict(x, what='money' if x.get('what') == 'inventory' else x.get('what')) for x in mlog]
     if edits.get('stats'):
+        before_stats = b
         b, slog = _apply_section(b, money.SEC_STAT, _apply_stats, edits['stats'], 'stats')
+        try:
+            import stats_sync
+            b, sync_log = stats_sync.sync(before_stats, b)
+            if sync_log:
+                slog = list(slog) + list(sync_log)
+        except Exception:
+            pass
+        try:
+            import physique
+            ents, secs, gaps, head, tail = money._load(b)
+            st_now = fl.Stats(secs[money._sec(ents, money.SEC_STAT)])
+            st_old = fl.Stats(section(before_stats, money.SEC_STAT))
+            targets = {}
+            for who, owner in physique.OWNERS.items():
+                for qual, (_lbl, _fld, limit) in physique.LEVELS.items():
+                    r1 = st_now.row('currentlevel', qual, owner)
+                    r0 = st_old.row('currentlevel', qual, owner)
+                    if r1 and r0 and int(r1['value']) != int(r0['value']):
+                        targets[(who, qual)] = max(0, min(limit, int(r1['value'])))
+            if targets:
+                plog = physique.sync(ents, secs, targets)
+                b = money._rebuild(head, ents, secs, gaps, tail, len(b))
+                if plog:
+                    slog = list(slog) + list(plog)
+        except Exception:
+            pass
     return b, mlog + alog + slog
 
 

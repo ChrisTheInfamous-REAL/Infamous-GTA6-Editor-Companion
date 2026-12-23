@@ -133,6 +133,7 @@ contextBridge.exposeInMainWorld('saveEditor', {
   prepareExternalEncrypt: path => ipcRenderer.invoke('save-editor:prepare-external-encrypt', path),
   encryptExternal: options => remoteJob('save-editor:encrypt-external', options),
   openLocalFolder: root => ipcRenderer.invoke('save-editor:localfolder-open', root),
+  clearUserSaves: options => ipcRenderer.invoke('save-editor:clear-user-saves', options),
   publishLocalFolder: options => ipcRenderer.invoke('save-editor:publish-localfolder', options),
   prepareResign: options => remoteJob('save-editor:prepare-resign', options),
   decryptSelection: options => remoteJob('save-editor:decrypt-selection', options),

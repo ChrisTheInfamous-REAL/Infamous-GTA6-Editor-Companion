@@ -89,6 +89,7 @@ KIT_SLOT = {
     0x5875b5dc: 0xbe0ca251,   # weaponspec_pistol_polymer_default
     0x58a6daa2: 0x7e3a4ebe,   # weaponspec_pistol_polymer_auto
     0x5dd5e66d: 0x055baf0c,   # weaponspec_autorifle_assault_default
+    0x5ddf8e20: 0x482dbf8a,   # weaponspec_launched_rpg_homing
     0x5ea6e528: 0x7fd4b26a,   # weaponspec_smg_heavy_default
     0x62315124: 0x55c29e75,   # weaponspec_shotgun_auto_default
     0x63701876: 0x5ea59a44,   # weaponspec_pistol_service_default
@@ -186,7 +187,7 @@ NAMED_VARIANTS = {
     0x3db03763: (0x1d0118bb, 0x73196453,),   # weaponspec_sniper_hunter_default
     0x5694b416: (0xdbcadd80,),   # weaponspec_tacrifle_sporting_default
     0x5875b5dc: (0x520e3438,),   # weaponspec_pistol_polymer_default
-    0x58a6daa2: (0x0eb9aede, 0x9e7557a0,),   # weaponspec_pistol_polymer_auto
+    0x58a6daa2: (0x0eb9aede, 0x9e7557a0, 0xc8a93ddc,),   # weaponspec_pistol_polymer_auto
     0x5dd5e66d: (0x619a96e0, 0xec0bdc6a,),   # weaponspec_autorifle_assault_default
     0x5ea6e528: (0xc40f3ec4,),   # weaponspec_smg_heavy_default
     0x63701876: (0x0094be96, 0x017f9fed, 0x70c4d65d, 0x95587c52, 0x95ce7b6c, 0xa8151ff9, 0xda248785,),   # weaponspec_pistol_service_default

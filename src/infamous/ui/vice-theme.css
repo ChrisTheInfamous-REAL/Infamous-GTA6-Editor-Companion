@@ -9938,6 +9938,312 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   color: #90a6c9;
 }
 
+/* Body Sliders 2-column 3D preview + region filter layout (Demonic obsidian/crimson theme) */
+.bs-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 370px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 880px) {
+  .bs-layout { grid-template-columns: 1fr; }
+}
+.bs-preview {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(16, 8, 11, 0.94), rgba(9, 5, 7, 0.96));
+  border: 1px solid rgba(220, 56, 46, 0.34);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.bs-preview > p {
+  margin: 0;
+  font-size: 0.73rem;
+  line-height: 1.4;
+  color: #b4938d;
+}
+.bs-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bs-choices label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #d6b6ae;
+}
+.bs-choices select,
+.bs-toolbar select {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #170b0e;
+  border: 1px solid rgba(255, 86, 56, 0.32);
+  color: #f7ece8;
+  font-size: 0.78rem;
+}
+.bs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.bs-toolbar select { width: auto; min-width: 86px; }
+.bs-status {
+  flex: 1;
+  min-width: 80px;
+  font-size: 0.76rem;
+  color: #ffb199;
+  font-weight: 600;
+  text-align: center;
+}
+.bs-toolbar button,
+.bs-angles button,
+.bs-regions button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #1d0d11;
+  border: 1px solid rgba(255, 92, 62, 0.28);
+  color: #ead6d0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.bs-toolbar button:hover,
+.bs-angles button:hover,
+.bs-regions button:hover {
+  background: #2c1319;
+  border-color: rgba(255, 108, 68, 0.65);
+}
+.bs-toolbar button[aria-pressed="true"],
+.bs-regions button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #b8241d, #7c1312);
+  border-color: #ff6a3d;
+  color: #fff6f2;
+}
+.bs-canvas {
+  position: relative;
+  width: 100%;
+  height: 410px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, rgba(88, 22, 24, 0.42), rgba(7, 4, 6, 0.98) 78%);
+  border: 1px solid rgba(255, 80, 52, 0.24);
+}
+.bs-canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.bs-canvas [data-dot] {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 98, 56, 0.88);
+  border: 2px solid #fff3ee;
+  box-shadow: 0 0 10px rgba(255, 68, 36, 0.85);
+  cursor: pointer;
+  z-index: 3;
+}
+.bs-canvas [data-dot][aria-pressed="true"] {
+  width: 16px;
+  height: 16px;
+  background: #ffd166;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.95);
+}
+.bs-angles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.bs-controls {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.bs-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(20, 9, 12, 0.88);
+  border: 1px solid rgba(220, 56, 46, 0.28);
+}
+.bs-id img {
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 102, 64, 0.4);
+}
+.bs-id small {
+  display: block;
+  font-size: 0.72rem;
+  color: #b4938d;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.bs-id strong {
+  font-size: 0.98rem;
+  color: #fff2ed;
+}
+.bs-id > span {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 92, 48, 0.2);
+  border: 1px solid rgba(255, 110, 64, 0.55);
+  color: #ffb997;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.bs-regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cl-sl-list {
+  display: grid;
+  gap: 8px;
+  max-height: 560px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.cl-sl-g {
+  margin: 8px 0 2px;
+  padding-bottom: 4px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #ff8c66;
+  border-bottom: 1px solid rgba(255, 86, 56, 0.24);
+}
+.cl-sl.vc-sl-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 6px 10px;
+  background: rgba(16, 8, 11, 0.86);
+  border-color: rgba(220, 62, 48, 0.22);
+}
+.cl-sl.vc-sl-row .vc-sl-name { grid-column: 1; grid-row: 1; }
+.cl-sl.vc-sl-row .cl-sl-n {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 0.7rem;
+  color: #b4938d;
+}
+.cl-sl.vc-sl-row .cl-sl-v {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 48px;
+  text-align: right;
+  color: #ffb88c;
+}
+.cl-sl.vc-sl-row .vc-sl-range {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  accent-color: #ff5733;
+}
+.cl-sl.vc-sl-row.is-staged {
+  border-color: rgba(255, 112, 64, 0.72);
+  background: rgba(38, 14, 16, 0.92);
+}
+
+/* Weapons artwork thumbnails, Owned Weapon Workbench & Ammo SVG icons */
+.vc-wthumb {
+  width: 100%;
+  height: 92px;
+  object-fit: contain;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: radial-gradient(circle at 50% 50%, rgba(88, 22, 24, 0.35), rgba(9, 5, 7, 0.9));
+  border: 1px solid rgba(255, 86, 56, 0.2);
+  padding: 6px;
+}
+.vc-wb-panel {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(14, 7, 10, 0.92);
+  border: 1px solid rgba(220, 56, 46, 0.32);
+}
+.vc-wb-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.vc-wb-art {
+  width: 170px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 10px;
+  padding: 6px;
+  background: radial-gradient(circle at 50% 50%, rgba(92, 24, 26, 0.4), rgba(8, 4, 6, 0.95));
+  border: 1px solid rgba(255, 92, 62, 0.3);
+}
+.vc-wb-pick { flex: 1; min-width: 220px; }
+.vc-wb-pick label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #e6c6be;
+}
+.vc-wb-pick select,
+.vc-wb-slot select {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #170b0e;
+  border: 1px solid rgba(255, 86, 56, 0.35);
+  color: #f7ece8;
+  font-size: 0.82rem;
+}
+.vc-wb-sec h4 {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #ff8c66;
+}
+.vc-wb-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.vc-wb-slot {
+  display: grid;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #e6cdc6;
+}
+.vc-wb-fins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vc-ammo-ico {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 6px;
+  filter: drop-shadow(0 0 4px rgba(255, 92, 56, 0.45));
+}
+
 /* Dress active NPC look banner in Outfit Editor (npcdress.py) */
 .vc-nd-card {
   margin-bottom: 10px;

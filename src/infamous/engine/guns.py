@@ -1934,6 +1934,7 @@ def _apply_loadout(b, loadout):
     log = []
     checks = []
     for item in loadout:
+        _, invs = _inventories(t2)
         who = item['who']
         nth = NTH[who]
         inv = invs[nth]
@@ -1956,14 +1957,24 @@ def _apply_loadout(b, loadout):
         # Preserve signed vs unsigned integer representation used in this save's LOCATIONS / ATTACH columns
         loc_unsigned = any(v > 0x7fffffff for v in locs_col)
         att_unsigned = any(v > 0x7fffffff for v in atts_col)
+        unatt = 0xffffffff if att_unsigned else -1
         if item['location'] == 'wheel':
             raw_loc = INVENTORY_ID[who]
             new_loc = raw_loc if loc_unsigned else (raw_loc - 0x100000000 if raw_loc >= 0x80000000 else raw_loc)
             raw_att = item['attach']
             new_att = (raw_att & M32) if att_unsigned else raw_att
+            # Displace any other weapon currently occupying this exact physical holster/back slot back to armory/trunk
+            if item['attach'] != -1:
+                for j in range(len(items_col)):
+                    if j == idx or parents_col[j] in guid_set or (slots_col[j] & M32) == TOOL_SLOT:
+                        continue
+                    if locs_col[j] == new_loc and atts_col[j] == new_att:
+                        t2 = money._set(t2, _wcol_span(t2, nth, LOCATIONS), j, str(locs_col[j]), '0')
+                        t2 = money._set(t2, _wcol_span(t2, nth, ATTACH), j, str(atts_col[j]), str(unatt))
+                        checks.append((nth, j, 0, unatt))
         else:
             new_loc = 0
-            new_att = 0xffffffff if att_unsigned else -1
+            new_att = unatt
         if old_loc == new_loc and old_att == new_att:
             continue
         if old_loc != new_loc:

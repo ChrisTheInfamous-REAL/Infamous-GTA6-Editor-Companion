@@ -260,7 +260,7 @@ LABELS = {
     0xfb1f3128: 'Shovel',
     0x57df654f: 'Shovel (Type B)',
     0x027df103: 'Sledgehammer',
-    0x5ddf8e20: 'Homing Launcher',
+    0x5ddf8e20: 'Homing Launcher (RPG)',
     0xccca787d: 'Fishing Rod',
     0xeba4bbde: 'Flashlight',
     0xa120af7b: 'High-Tech Binoculars',
@@ -301,14 +301,14 @@ EXTRA_RECIPES = {
     'weaponspec_melee_shovel_01a': (None, None, ()),                        # Shovel (0xfb1f3128)
     'weaponspec_melee_shovel_02a': (None, None, ()),                        # Shovel (Type B) (0x57df654f)
     'weaponspec_melee_sledgehammer_01a': (None, None, ()),                  # Sledgehammer (0x027df103)
-    'weaponspec_launched_rpg_homing': (None, None, ()),                     # Homing Launcher (0x5ddf8e20)
+    'weaponspec_launched_rpg_homing': (0x9021a6c9, 0x482dbf8a, ()),         # Homing Launcher (RPG) (0x5ddf8e20)
+    'weaponspec_melee_knife_switchblade': (0xb56e40f5, 0xe0fb0026, ()),     # Switchblade (0x3def9f33)
+    'weaponspec_melee_knife_combat': (0xb083398b, 0xc486ce2b, ()),          # Combat Knife (0x4969611c)
+    'weaponspec_melee_knife_survival': (0x555a36dd, 0xc1faf21e, ()),        # Survival Knife (0xa17b7528)
 }
 
 # 1.1.21: additional catalog/save weapons whose weaponspec_* string isn't cracked yet (keyed by uint32 hash)
 EXTRA_HASH_RECIPES = {
-    0x3def9f33: (0xb56e40f5, 0xe0fb0026, ()),                               # Switchblade
-    0x4969611c: (0xb083398b, 0xc486ce2b, ()),                               # Combat Knife (enables Soldier's Combat Knife)
-    0xa17b7528: (0x555a36dd, 0xc1faf21e, ()),                               # Survival Knife
     0x1f1a340c: (None, None, ()),                                           # Fillet Knife
     0x8a545ec9: (None, None, ()),                                           # Vegetable Knife
     0x98e79c22: (None, None, ()),                                           # Chef's Knife

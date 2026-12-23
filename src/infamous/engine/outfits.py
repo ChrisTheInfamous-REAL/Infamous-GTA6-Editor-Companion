@@ -199,7 +199,7 @@ KEY_LEN = len(b'{"$key":"0x00000000"')                          # a record's tex
 # references their GUIDs, no other section holds outfit kits and no list of up to five appears anywhere. So Save
 # Garage can't put an outfit in a trunk: it says which pieces need one, and the player adds it in the game.
 TRUNK_SLOT = 0x31ef8d0c                                         # slotid_wardrobe_headwear_03: masks and face covers
-TRUNK_KINDS = re.compile(r'masks[a-z]*|wrapbalaclava|wrapneckgaiter|wrapbandana|backpacktank')   # internal name kinds
+TRUNK_KINDS = re.compile(r'masks[a-z]*|helmet[a-z]*|wrapbalaclava|wrapneckgaiter|wrapbandana|backpacktank')   # internal name kinds
 # costume pieces with no internal name known: the black surgical mask (PS5: taken off) and the two Cartel Heist neck
 # gaiters (Lucia's is the "skull bandana" a trunk kept on, 3 Dec 2026). Never by the readable names table, which is
 # for display only; a mascot costume's head (b6f2da7a, which a trunk didn't keep) has no name and stays out. 1.54.0: the
@@ -984,3 +984,85 @@ def clear_trunk_assignments(b, who=None):
     return out, [{'what': 'trunkOutfits', 'label': label, 'from': len(targets), 'to': 0,
                   **({'character': who} if who else {}),
                   'clearedIndices': [r['index'] for r in targets], 'bytes': len(t2) - len(t)}]
+
+
+def _trunk_format_val(raw, new_val):
+    """Format integer new_val in the exact JSON token style of raw ({'$data':'0x...'}, '0x...', or decimal)."""
+    s = raw.strip()
+    if s.startswith(b'{'):
+        m = re.fullmatch(rb'\{"\$data":"0x([0-9a-fA-F]+)"\}', s)
+        if not m:
+            return None
+        width = max(len(m.group(1)), 8)
+        return ('{"$data":"0x%0*x"}' % (width, new_val)).encode('ascii')
+    if re.fullmatch(rb'-?\d+', s):
+        return str(int(new_val)).encode('ascii')
+    if re.fullmatch(rb'"0x[0-9a-fA-F]+"', s):
+        width = max(len(s) - 4, 8)
+        return ('"0x%0*x"' % (width, new_val)).encode('ascii')
+    return None
+
+
+def edit_trunk_assignments(b, ops):
+    """Edit individual ScriptOutfits (0xe20d2759) vehicle trunk outfit slot references ($0x063fa3f2).
+    ops: list of {'index': int, 'ref': int or '0x...' hex string (0 clears the slot)}.
+    Saved wardrobe outfits in PlayerAppearance are never modified. Returns (new_bytes, log)."""
+    if not isinstance(ops, (list, tuple)) or not ops:
+        return b, []
+    s = fl.Save(b)
+    if TRUNK_SEC not in s.sections:
+        raise fl.FeatureError('outfits_layout', 'ScriptOutfits ($0xe20d2759) not present in this save')
+    t = s.text(TRUNK_SEC)
+    recs = _trunk_records(t)
+    if recs is None:
+        raise fl.FeatureError('outfits_layout', 'ScriptOutfits ($0xe20d2759) layout not recognized')
+    by_idx = {r['index']: r for r in recs}
+    desired = {}
+    for op in ops:
+        if not isinstance(op, dict):
+            raise fl.FeatureError('bad_request', 'trunkOutfits op must be an object')
+        idx = op.get('index')
+        if not isinstance(idx, int) or idx not in by_idx:
+            raise fl.FeatureError('bad_request', 'invalid trunk slot index')
+        rv = op.get('ref', 0)
+        if isinstance(rv, int) and not isinstance(rv, bool):
+            val = rv
+        elif isinstance(rv, str):
+            rs = rv.strip()
+            if rs == '' or rs == '0':
+                val = 0
+            elif re.fullmatch(r'(?:0x)?[0-9a-fA-F]{1,16}', rs):
+                val = int(rs, 16)
+            else:
+                raise fl.FeatureError('bad_request', 'invalid trunk ref hex')
+        else:
+            raise fl.FeatureError('bad_request', 'invalid trunk ref')
+        if val < 0 or val > 0xffffffffffffffff:
+            raise fl.FeatureError('bad_request', 'trunk ref out of range')
+        if val != by_idx[idx]['ref']:
+            desired[idx] = val
+    if not desired:
+        return b, []
+    t2 = t
+    for idx in sorted(desired, key=lambda i: -by_idx[i]['span'][0]):
+        r = by_idx[idx]
+        a, z = r['span']
+        rep = _trunk_format_val(t[a:z], desired[idx])
+        if rep is None:
+            raise fl.FeatureError('outfits_layout', 'unsupported trunk ref token format')
+        t2 = t2[:a] + rep + t2[z:]
+    recs2 = _trunk_records(t2)
+    if recs2 is None or len(recs2) != len(recs):
+        raise fl.FeatureError('verify_failed')
+    for old, new in zip(recs, recs2):
+        exp = desired.get(old['index'], old['ref'])
+        if new['ref'] != exp:
+            raise fl.FeatureError('verify_failed')
+    s.set_text(TRUNK_SEC, t2)
+    out = s.build()
+    cleared = [i for i, v in desired.items() if v == 0]
+    assigned = [i for i, v in desired.items() if v != 0]
+    return out, [{'what': 'trunkOutfits', 'label': 'Trunk outfit slots updated',
+                  'from': len(desired), 'to': len(assigned),
+                  'clearedIndices': sorted(cleared), 'assignedIndices': sorted(assigned),
+                  'bytes': len(t2) - len(t)}]

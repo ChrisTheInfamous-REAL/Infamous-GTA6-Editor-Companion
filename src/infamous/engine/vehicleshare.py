@@ -539,6 +539,7 @@ def _resolve_xml_model(raw_model, words, model_override=None):
                 # Known 64-bit Leonida community XML model hashes mapped to their retail 32-bit chassis
                 known64 = {
                     '6c0088be0b1440a1': '50a8bee2',  # Hope again (Jet Bus) -> Bison 3800 (matches 60/92 record words; Nimbus jet crashes)
+                    '3e44c05a19e2ebbd': '2189d250',  # Infamous APC by TheThunderkid -> APC (armed chassis + Davis Wires Tri-Wing rims)
                 }
                 if hx in known64 and int(known64[hx], 16) in g.MODELS:
                     return known64[hx]

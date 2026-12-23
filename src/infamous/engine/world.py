@@ -15,6 +15,7 @@ import calendar
 import featurelib as fl
 import jsonedit as je
 import money
+import worldcatalog, safehouse, rangerewards, newsapp, shopintros, nails
 
 CODE, SCRIPT = '$0x7a47cb05', '$0x24d043f2'
 SIMPLE, PERSIST, SPAWN, PED, LOOKS = 0x765fb4e3, 0x5399d3f4, 0xec2a7ce9, 0xe528fe31, 0x9653b39d
@@ -102,6 +103,7 @@ def read(b):
             sn = SEASON_NAMES.get(ws & 0xffffffff, 'Custom')
             weather['label'] = '%s (0x%08x / 0x%08x)' % (sn, ws & 0xffffffff, wc & 0xffffffff)
         weather['presets'] = [{'id': pid, 'label': lbl, 'season': sn, 'cycle': cy} for pid, lbl, sn, cy in WEATHER_PRESETS]
+        weather['states'] = list(worldcatalog.WEATHER_STATES)
     ped = sec(PED)
     health = _num(je.get(ped, _code(PED) + [HEALTH]))
     looks = sec(LOOKS)
@@ -113,7 +115,8 @@ def read(b):
                           'max': _num(je.get(looks, base + [MAX_ARMOUR]))})
     return {'clock': clock, 'weather': weather or None, 'health': health, 'healthMax': HEALTH_MAX,
             'armour': sum(x['armour'] for x in parts), 'armourMax': sum(x['max'] for x in parts),
-            'tutorials': _read_tutorials(ents, secs)}
+            'tutorials': _read_tutorials(ents, secs), 'catalog': worldcatalog.summary(),
+            'safehouses': safehouse.read(b), 'rangeRewards': rangerewards.read(b), 'news': newsapp.read(b), 'shopIntros': shopintros.read(b), 'nails': nails.read(b)}
 
 
 def _read_tutorials(ents, secs):

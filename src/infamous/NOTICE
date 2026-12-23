@@ -75,3 +75,4 @@ the README). Builds from anywhere else are not made or checked by NotHGM.
 MODIFIED VERSION
 
 Modified by NexusRisen as Vice Custom, from 8 December 2026.
+Modified by InfamousGTA6 Editor, 23 December 2026: integrated the local GPL-3.0 WebAssembly ped appearance engine (ui/mareanpc/ped-engine.wasm, ui/mareanpc/peds.mjs, and compressed appearance tables; see ui/mareanpc/THIRD-PARTY-NOTICES.txt).

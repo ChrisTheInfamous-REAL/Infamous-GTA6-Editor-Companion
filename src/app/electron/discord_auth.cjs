@@ -4,6 +4,7 @@
 //   http://127.0.0.1:48765/callback
 'use strict';
 
+const crypto = require('node:crypto');
 const http = require('node:http');
 const { shell } = require('electron');
 
@@ -154,9 +155,10 @@ function callbackHtml() {
   const hash=new URLSearchParams(location.hash.slice(1));
   const qs=new URLSearchParams(location.search);
   const token=hash.get('access_token')||'';
+  const state=hash.get('state')||qs.get('state')||'';
   const err=hash.get('error_description')||hash.get('error')||qs.get('error_description')||qs.get('error')||'';
   try{
-    const r=await fetch('/finish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,error:err})});
+    const r=await fetch('/finish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,state,error:err})});
     const j=await r.json().catch(()=>({}));
     if(r.ok&&j.ok){
       document.getElementById('h').textContent='Signed in as '+(j.displayName||'Discord user');
@@ -179,6 +181,7 @@ function signIn({ clientId, allowlistUrl } = {}) {
     return Promise.reject(new Error('Discord Client ID is not configured yet.'));
   }
   return new Promise((resolve, reject) => {
+    const expectedState = crypto.randomBytes(32).toString('hex');
     let settled = false;
     let timer = null;
     const srv = http.createServer((req, res) => {
@@ -197,6 +200,12 @@ function signIn({ clientId, allowlistUrl } = {}) {
             const parsed = JSON.parse(body || '{}');
             if (parsed.error || !parsed.token) {
               throw new Error(parsed.error || 'Discord sign-in was cancelled.');
+            }
+            const gotState = String(parsed.state || '');
+            const aBuf = Buffer.from(gotState, 'utf8');
+            const bBuf = Buffer.from(expectedState, 'utf8');
+            if (aBuf.length !== bBuf.length || !crypto.timingSafeEqual(aBuf, bBuf)) {
+              throw new Error('Discord sign-in state verification failed. Please try again from InfamousGTA6 Editor.');
             }
             const user = await verifyDiscordToken(parsed.token);
             const features = await fetchAllowlistFeatures(allowlistUrl, user.id);
@@ -236,6 +245,7 @@ function signIn({ clientId, allowlistUrl } = {}) {
         response_type: 'token',
         redirect_uri: REDIRECT_URI,
         scope: 'identify',
+        state: expectedState,
       });
       shell.openExternal(`https://discord.com/oauth2/authorize?${params.toString()}`);
       timer = setTimeout(() => done(new Error('Discord sign-in timed out after 3 minutes.')), 180000);

@@ -10,8 +10,12 @@ sys.path.insert(0, str(ENGINE))
 
 import backends
 import garlic
-import npcbuilder
+import secretstore
 import velocityworker
+try:
+    import npcbuilder
+except ImportError:
+    npcbuilder = None
 
 
 def _data_dir():
@@ -37,7 +41,12 @@ def _load_cfg():
         return {}
     try:
         data = json.loads(p.read_text('utf-8'))
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}
+        data, needs_mig = secretstore.decrypt_config_secrets(data)
+        if needs_mig:
+            _save_cfg(data)
+        return data
     except Exception:
         return {}
 
@@ -46,7 +55,8 @@ def _save_cfg(cfg):
     p = _cfg_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix('.tmp')
-    tmp.write_text(json.dumps(cfg, indent=2) + '\n', encoding='utf-8')
+    enc = secretstore.encrypt_config_secrets(cfg)
+    tmp.write_text(json.dumps(enc, indent=2) + '\n', encoding='utf-8')
     try:
         os.chmod(tmp, 0o600)
     except OSError:
@@ -86,6 +96,8 @@ def handle(req):
         patch = {'primary': to}
         if to == 'velocity':
             patch['velocity'] = {'enabled': True, 'url': str(req.get('url') or cur['velocity']['url'] or velocityworker.DEFAULT_URL).strip()}
+        else:
+            patch['velocity'] = {'enabled': False}
         nxt = backends.merge_settings(cur, patch)
         cfg[backends.SETTING] = nxt
         _save_cfg(cfg)
@@ -101,36 +113,35 @@ def handle(req):
         g = garlic.Garlic('https://garlicsaves.com', None)
         return backends.test_backend('velocity', {'url': req.get('url') or cur['velocity']['url']}, cfg, g)
 
-    if action == 'npc_state':
-        return npcbuilder.public_state(cfg)
-
-    if action == 'npc_unlock':
-        fcur = npcbuilder.read_config(cfg)
-        nxt = npcbuilder.merge_settings(fcur, {'passcode': str(req.get('passcode') or '').strip()})
-        cfg[npcbuilder.SETTING] = nxt
-        _save_cfg(cfg)
-        return npcbuilder.public_state(cfg)
-
-    if action == 'npc_set_path':
-        fcur = npcbuilder.read_config(cfg)
-        nxt = npcbuilder.merge_settings(fcur, {'npcBuilderPath': str(req.get('path') or '').strip()})
-        cfg[npcbuilder.SETTING] = nxt
-        _save_cfg(cfg)
-        return npcbuilder.public_state(cfg)
-
-    if action == 'npc_lock':
-        fcur = npcbuilder.read_config(cfg)
-        nxt = npcbuilder.merge_settings(fcur, {'lock': True})
-        cfg[npcbuilder.SETTING] = nxt
-        _save_cfg(cfg)
-        return npcbuilder.public_state(cfg)
-
-    if action == 'npc_set_unlocked':
-        fcur = npcbuilder.read_config(cfg)
-        fcur['npcBuilderUnlocked'] = bool(req.get('unlocked'))
-        cfg[npcbuilder.SETTING] = fcur
-        _save_cfg(cfg)
-        return npcbuilder.public_state(cfg)
+    if action in ('npc_state', 'npc_unlock', 'npc_set_path', 'npc_lock', 'npc_set_unlocked'):
+        if npcbuilder is None:
+            return {'unlocked': False, 'available': False}
+        if action == 'npc_state':
+            return npcbuilder.public_state(cfg)
+        if action == 'npc_unlock':
+            fcur = npcbuilder.read_config(cfg)
+            nxt = npcbuilder.merge_settings(fcur, {'passcode': str(req.get('passcode') or '').strip()})
+            cfg[npcbuilder.SETTING] = nxt
+            _save_cfg(cfg)
+            return npcbuilder.public_state(cfg)
+        if action == 'npc_set_path':
+            fcur = npcbuilder.read_config(cfg)
+            nxt = npcbuilder.merge_settings(fcur, {'npcBuilderPath': str(req.get('path') or '').strip()})
+            cfg[npcbuilder.SETTING] = nxt
+            _save_cfg(cfg)
+            return npcbuilder.public_state(cfg)
+        if action == 'npc_lock':
+            fcur = npcbuilder.read_config(cfg)
+            nxt = npcbuilder.merge_settings(fcur, {'lock': True})
+            cfg[npcbuilder.SETTING] = nxt
+            _save_cfg(cfg)
+            return npcbuilder.public_state(cfg)
+        if action == 'npc_set_unlocked':
+            fcur = npcbuilder.read_config(cfg)
+            fcur['npcBuilderUnlocked'] = bool(req.get('unlocked'))
+            cfg[npcbuilder.SETTING] = fcur
+            _save_cfg(cfg)
+            return npcbuilder.public_state(cfg)
 
     raise ValueError('Unknown action: ' + action)
 

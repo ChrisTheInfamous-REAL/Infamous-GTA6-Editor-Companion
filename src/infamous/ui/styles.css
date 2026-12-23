@@ -4757,10 +4757,10 @@ button.gg3-sw.gg3-hit, li.gg3-sw.gg3-hit .gg3-chip { outline: 2px dotted var(--s
 .gg3-wsws .gg3-sw { position: relative; }
 .gg3-wsws label { display: block; cursor: pointer; }
 .gg3-box { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.gg3-chip { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--sw);
+.gg3-chip { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; cursor: pointer; border-radius: 50%; background: var(--sw);
   border: 2px solid var(--sg-surface-1); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25), 0 0 0 1px var(--sg-surface-3, rgb(255 255 255 / .12)); }
-.gg3-wsws label:hover .gg3-chip { box-shadow: 0 0 0 2px var(--sg-text-2), inset 0 0 0 1px rgb(0 0 0 / .25); }
-.gg3-box:focus-visible + .gg3-chip { outline: 3px solid var(--sg-focus, var(--sg-text-accent)); outline-offset: 2px; }
+.gg3-wsws label:hover .gg3-chip, .gg3-wsws button.gg3-chip:hover { box-shadow: 0 0 0 2px var(--sg-text-2), inset 0 0 0 1px rgb(0 0 0 / .25); }
+.gg3-box:focus-visible + .gg3-chip, .gg3-wsws button.gg3-chip:focus-visible { outline: 3px solid var(--sg-focus, var(--sg-text-accent)); outline-offset: 2px; }
 .gg3-sw.on .gg3-chip { box-shadow: 0 0 0 3px var(--sg-text-accent), inset 0 0 0 1px rgb(0 0 0 / .25); }
 .gg3-sw.is-cur:not(.on) .gg3-chip { box-shadow: 0 0 0 2px var(--sg-text-3), inset 0 0 0 1px rgb(0 0 0 / .25); }
 /* a tick on a colour picked or owned, in a disc that reads on light and dark chips */

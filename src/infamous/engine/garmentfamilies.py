@@ -2628,7 +2628,7 @@ VARIANTS = {
     "0a7953ee": ["J:sweatshirtzipneck_mr1_000:e04ddadb", "Soft Blue", "game", "#5f748f", "swatch", "grey"],
     "0a7a4c11": ["J:jacketbaseball_mr1_000:edf204c1", "Warm Taupe & Black", "game", "#73655c", "swatch", "grey"],
     "0a829f75": ["J:hoodiepullover_mr1_003:db8ad80b", "Burgundy", "game", "#532e37", "swatch", "black"],
-    "0a8e76b0": ["J:helmetmotor_mr1_002:182ca3a5", "Brown & Gold Striped", "game", "#212121", "swatch", "black"],
+    "0a8e76b0": ["J:helmetmotor_mr1_002:182ca3a5", "Brown & Gold Striped", "game", "#d4a63a", "derived", "gold"],
     "0a927230": ["L:hatsun_fr1_000:d43a2eb6", "Dark Brown Straw", "game", "#8b635d", "swatch", "brown"],
     "0a9b9ec9": ["L:tshirtcrop_fr1_010:49f85bbd", "Light Gray Heather Melange", "game", "#6d6d6d", "swatch", "grey"],
     "0a9eb194": ["J:jacketdenim_mr1_006:08bf3aab", "Dark Faded Indigo", "game", "#131e32", "swatch", "navy"],
@@ -2652,7 +2652,7 @@ VARIANTS = {
     "0b740801": ["J:shortschinos_mr1_001:c38c97a4", "Dark Blue Viscose", "game", "#111a25", "swatch", "black"],
     "0b83a3f0": ["J:tanktopcasual_mr1_001:7020911e", "Ivory", "game", "#eae6db", "preset", "white"],
     "0b8df001": ["L:shoescourts_fr1_015:e1cd1339", "Red Snakeskin", "game", "#b4191f", "swatch", "red"],
-    "0b8eb58b": ["L:helmetcycle_fr1_001:c640fee8", "White & Black", "game", "#212121", "swatch", "black"],
+    "0b8eb58b": ["L:helmetcycle_fr1_001:c640fee8", "White & Black", "game", "#ecece8", "derived", "white"],
     "0b9268f4": ["J:d8530d9b2", "black", "tag", "#212121", "preset", "black"],
     "0ba2a683": ["L:tshirtcrewneck_fr1_005", "black", "tag", "#161616", "preset", "black"],
     "0ba6b013": ["L:specsrectangle_fr1_006:4a656dda", "Gold & Brown", "game", "#6f5c3a", "swatch", "brown"],
@@ -2733,7 +2733,7 @@ VARIANTS = {
     "0f4a2747": ["J:tshirtcrewneck_mr1_012:bde06210", "Dark Gray", "game", "#555559", "swatch", "grey"],
     "0f4a84d6": ["L:shoesflipflops_fr1_000:085d4ff3", "Ivory", "game", "#f0e5d3", "swatch", "cream"],
     "0f4cc9f4": ["J:sweatshirtcrewneck_mr1_003:0d7c433f", "Olive", "game", "#3c3e2d", "swatch", "black"],
-    "0f59a2b6": ["J:helmetmotor_mr1_001:e9d3c6f0", "Matte Green", "game", "#2c2c2c", "swatch", "black"],
+    "0f59a2b6": ["J:helmetmotor_mr1_001:e9d3c6f0", "Matte Green", "game", "#3a8646", "derived", "green"],
     "0f7232ca": ["L:tshirtcrop_fr1_010:f8e0b100", "White", "game", "#ececec", "swatch", "white"],
     "0f756065": ["J:shadesrectangle_mr1_001:e90172cc", "Bronze & Blue", "game", "#937b71", "swatch", "grey"],
     "0f7d7025": ["J:i0f7d7025:4cfcb026", "Gray Heather Melange", "game", "#5d5d5d", "swatch", "grey"],
@@ -2745,7 +2745,7 @@ VARIANTS = {
     "0fa407d0": ["L:shoessneakers_fr1_006:58c13932", "White & Gum Sole", "game", "#e6e6e6", "swatch", "white"],
     "0faf09fa": ["L:hatcapcasual_fr1_006", "navy", "tag", "#293b4e", "preset", "navy"],
     "0fb30fe7": ["L:pantsjeans_fr1_044:29770e0c", "Black Leather", "game", "#000000", "swatch", "black"],
-    "0fbc8536": ["J:helmetmotor_mr1_004:e748c0fb", "White", "game", "#212121", "swatch", "black"],
+    "0fbc8536": ["J:helmetmotor_mr1_004:e748c0fb", "White", "game", "#ecece8", "derived", "white"],
     "0fc8e536": ["L:basetopssports_fr1_009:74c5a561", "Black", "game", "#1b1b1b", "swatch", "black"],
     "0fca1684": ["J:shoesloafers_mr1_011:00eb091b", "Deep Brown & White Leather", "game", "#1a0808", "swatch", "black"],
     "0fdbd03b": ["L:swimsuitsport_fr1_007:c240a231", "Muted Brown", "game", "#554d40", "swatch", "brown"],
@@ -2845,7 +2845,7 @@ VARIANTS = {
     "14b437ab": ["L:hatcapcasual_fr1_001:14d4930d", "Dusty Blue", "game", "#3864a3", "swatch", "blue"],
     "14bc1f82": ["L:i14bc1f82", None, None, None, None, None],
     "14bdba8d": ["J:tanktopcasual_mr1_011:e1ea9d03", "Faded Olive", "game", "#3c3b30", "swatch", "black"],
-    "14cfc80d": ["L:helmetcycle_fr1_001:3c076b5a", "Gray & Lime Green", "game", "#212121", "swatch", "black"],
+    "14cfc80d": ["L:helmetcycle_fr1_001:3c076b5a", "Gray & Lime Green", "game", "#76c84d", "derived", "green"],
     "14d06dca": ["J:shadessquare_mr1_004:c960ac50", "Black-White & Teal", "game", "#141414", "preset", "black"],
     "14d1b93a": ["L:shadesrectangle_fr1_001:e90172cc", "Black & Blue", "game", "#212121", "swatch", "black"],
     "14d3075a": ["J:jacketshacket_mr1_000:5d935c4a", "Olive", "game", "#36341b", "swatch", "black"],
@@ -2902,7 +2902,7 @@ VARIANTS = {
     "1770ee5d": ["L:shoesslippers_fr1_001:91271a11", "Brown Polyester Mesh", "game", "#9b7a60", "swatch", "khaki"],
     "178e531f": ["L:undiesswimming_fr1_024:2f85984d", "Ivory Glitter", "game", "#d3cfc6", "swatch", "silver"],
     "17a43eea": ["L:glovesdisposable_fr1_000", "black", "tag", "#222222", "preset", "black"],
-    "17af82e7": ["J:helmetcycle_mr1_001:3c076b5a", "Gray & Lime Green", "game", "#212121", "swatch", "black"],
+    "17af82e7": ["J:helmetcycle_mr1_001:3c076b5a", "Gray & Lime Green", "game", "#76c84d", "derived", "green"],
     "17bb063b": ["L:pantscargo_fr1_013:f6e77772", "Navy & Olive Tiger Camo", "game", "#1f2631", "swatch", "black"],
     "17dbe602": ["L:hoodiepullover_fr1_011:247e69f1", "Gray & Black", "game", "#2e2e2e", "swatch", "black"],
     "17e8bb9c": ["J:shadesaviators_mr1_002:b28a8ff3", "White, Pink & Teal Retro", "game", "#c1c1c1", "swatch", "silver"],
@@ -3531,7 +3531,7 @@ VARIANTS = {
     "34cc5ba9": ["J:shirtdress_mr1_000:d81a60f2", "Black Satin", "game", "#252525", "swatch", "black"],
     "34d89b60": ["L:shadescateye_fr1_006:ef81c864", "Black", "game", "#0f0f0f", "swatch", "black"],
     "34ec2ff7": ["L:fullbodyromper_fr1_003:e93c9ffc", "Charcoal", "game", "#35353b", "swatch", "black"],
-    "34ef5b78": ["L:helmetmotor_fr1_005", "silver", "tag", "#280031", "preset", "navy"],
+    "34ef5b78": ["L:helmetmotor_fr1_005", "silver", "tag", "#c0c5ce", "derived", "silver"],
     "34fc6d17": ["L:undiesgstring_fr1_000", "grey", "tag", "#75787d", "preset", "grey"],
     "34fcb44d": ["L:shoessneakers_fr1_020:5c153ea6", "Warm Gray", "game", "#c7c1b6", "swatch", "silver"],
     "35035d30": ["L:bootscasual_fr1_000:960b6714", "Burgundy", "game", "#410d20", "swatch", "black"],
@@ -3600,7 +3600,7 @@ VARIANTS = {
     "38354fa4": ["J:i38354fa4:66045ff5", "Cyan & Deep Blue", "game", "#008c95", "swatch", "grey"],
     "38400a78": ["L:pantscargo_fr1_018:c9181bd4", "Faded Black", "game", "#313131", "swatch", "black"],
     "3844816a": ["J:tanktopcasual_mr1_011:30abba84", "White", "game", "#ececea", "swatch", "white"],
-    "385f0f2b": ["L:helmetcycle_fr1_001:3c076b5a", "Iridescent Blue", "game", "#212121", "swatch", "black"],
+    "385f0f2b": ["L:helmetcycle_fr1_001:3c076b5a", "Iridescent Blue", "game", "#2e6bd6", "derived", "blue"],
     "386026f6": ["L:pantscargo_fr1_015:86e44a45", "Gray Moss", "game", "#52564e", "swatch", "grey"],
     "386bcaf7": ["J:hatcapcasual_mr1_008:c0dca0e7", "Leafy Camo", "game", "#8c6e50", "swatch", "khaki"],
     "386c5e27": ["J:shoesbrogues_mr1_001:6a299182", "Dark Blue Leather", "game", "#1d243b", "swatch", "navy"],
@@ -4057,7 +4057,7 @@ VARIANTS = {
     "4d784a6d": ["L:pantscargo_fr1_022:61f79ad6", "Black", "game", "#191919", "swatch", "black"],
     "4d8e2ab3": ["L:tanktopcasual_fr1_001:b39d90ff", "Deep Gray", "game", "#212121", "swatch", "black"],
     "4daa3601": ["L:bootslogger_fr1_000:e3428025", "Ecru Leather", "game", "#d2bb9b", "swatch", "khaki"],
-    "4daeeac5": ["J:helmetcycle_mr1_000:0e598fff", "Matte Brown", "game", "#232323", "swatch", "black"],
+    "4daeeac5": ["J:helmetcycle_mr1_000:0e598fff", "Matte Brown", "game", "#7b5230", "derived", "brown"],
     "4dafc1c6": ["L:hatbucket_fr1_005:fb3ebc68", "Deep Gray Marquee", "game", "#6c5d5a", "swatch", "grey"],
     "4dceeff5": ["L:brabikini_fr1_019:ae639424", "Fuchsia Glitter", "game", "#bb1c5c", "swatch", "red"],
     "4ddb4aae": ["L:jacketblazer_fr1_004:85202b63", "Olive", "game", "#6c6759", "swatch", "grey"],
@@ -4298,7 +4298,7 @@ VARIANTS = {
     "5871bdc2": ["J:hatcapcasual_mr1_006:f4e2c676", "Slate, Brown & White", "game", "#2f2f2f", "preset", "black"],
     "587d467d": ["L:shadeswrap_fr1_000:7b4adef4", "Walnut", "game", "#21150c", "swatch", "black"],
     "588726dd": ["J:pantschinos_mr1_006:d3fde557", "Russet Linen", "game", "#4c260a", "swatch", "brown"],
-    "588c7d01": ["L:helmetmotor_fr1_000:0301f94c", "Fluoro Green & Black", "game", "#262626", "swatch", "black"],
+    "588c7d01": ["L:helmetmotor_fr1_000:0301f94c", "Fluoro Green & Black", "game", "#3a8646", "derived", "green"],
     "589e9cce": ["J:jackettrack_mr1_008:3b8483e7", "Black & White Reflective", "game", "#c2c2c2", "swatch", "silver"],
     "58a3096f": ["L:headphonesover_fr1_000:5821d13b", "Red", "game", "#911a1a", "swatch", "red"],
     "58b1c906": ["L:shadeswrap_fr1_011:c6cfb0a9", "Burnt Orange & Blue Lens", "game", "#bd4939", "swatch", "red"],
@@ -4372,7 +4372,7 @@ VARIANTS = {
     "5c1fa708": ["L:tanktopcasual_fr1_028:f19c7e4c", "Ripped White", "game", "#ececea", "preset", "white"],
     "5c33deb0": ["J:i5c33deb0:fbb455e6", "Dark Blue", "game", "#2a2c3a", "swatch", "black"],
     "5c39cc68": ["J:hatcapcasual_mr1_001:87512ffd", "Deep Olive", "game", "#3c3f36", "swatch", "black"],
-    "5c471e32": ["J:helmetmotor_mr1_004:d5301da9", "Space Gray", "game", "#212121", "swatch", "black"],
+    "5c471e32": ["J:helmetmotor_mr1_004:d5301da9", "Space Gray", "game", "#787e87", "derived", "grey"],
     "5c4ef1eb": ["J:shirtcasual_mr1_038:b820a21f", "White & Brown Striped", "game", "#dadada", "swatch", "white"],
     "5c60a408": ["J:jacketsuit_mr1_000:85202b63", "Navy Velvet", "game", "#101725", "preset", "black"],
     "5c65a2a6": ["L:hatcapcasual_fr1_001:6d15c392", "Violet & Yellow", "game", "#472272", "swatch", "purple"],
@@ -4434,7 +4434,7 @@ VARIANTS = {
     "5f659452": ["L:i5f659452:044f760e", "Black Space Dye Melange", "game", "#141414", "swatch", "black"],
     "5f672835": ["L:i5f672835:396b8f4b", "Red & White Bands", "game", "#8b0f0f", "swatch", "red"],
     "5f6b6a88": ["L:tshirtcrewneck_fr1_037:766cd5c2", "Dark Blue Est. 1869", "game", "#15253e", "swatch", "navy"],
-    "5f6c8e40": ["J:helmetcycle_mr1_000:11bf14c7", "Gray Digital Camo", "game", "#202020", "swatch", "black"],
+    "5f6c8e40": ["J:helmetcycle_mr1_000:11bf14c7", "Gray Digital Camo", "game", "#55663e", "derived", "olive"],
     "5f6e710c": ["J:tanktopcasual_mr1_006:6accb465", "Stained White", "game", "#dcdcdc", "swatch", "white"],
     "5f75d918": ["L:tanktopcropped_fr1_015:13ef7ef8", "Earthy Green Camo", "game", "#7f8543", "swatch", "olive"],
     "5f7f8536": ["J:tshirtcrewneck_mr1_012:48d9a18c", "White", "game", "#b7b7b7", "swatch", "silver"],
@@ -4501,7 +4501,7 @@ VARIANTS = {
     "62aa5568": ["L:pantstactical_fr1_001:85c9ea13", "grey", "tag", "#42454a", "preset", "black"],
     "62ae0a73": ["J:tshirtcrewneck_mr1_012:9a7078d4", "Leafy Camo", "game", "#222222", "swatch", "black"],
     "62bad578": ["J:hatcapcasual_mr1_006:14d4930d", "Purple Camo & Black", "game", "#191919", "swatch", "black"],
-    "62bd9906": ["J:helmetcycle_mr1_001:3c076b5a", "Iridescent Blue", "game", "#212121", "swatch", "black"],
+    "62bd9906": ["J:helmetcycle_mr1_001:3c076b5a", "Iridescent Blue", "game", "#2e6bd6", "derived", "blue"],
     "62c270c5": ["J:helmetmotor_mr1_000", "black", "tag", "#212121", "preset", "black"],
     "62cc1d42": ["J:d2ce6974e", "white", "tag", "#9d857b", "thumb", "grey"],
     "62d2e13b": ["L:tanktopcasual_fr1_027:eaa5f0bb", "White", "game", "#ececea", "preset", "white"],
@@ -4560,7 +4560,7 @@ VARIANTS = {
     "64ebdf02": ["L:shadeswrap_fr1_000:ff8f2227", "Gray Camo", "game", "#212121", "swatch", "black"],
     "64ecfe9d": ["L:hatcapcasual_fr1_007:78e6ce80", "Olive Camo", "game", "#4f4e3a", "swatch", "brown"],
     "64f1c9cd": ["J:pantscargo_mr1_003:523b60f4", "Olive Duck Camo", "game", "#625f4e", "swatch", "grey"],
-    "6503c8c9": ["L:helmettactical_fr1_003:df5131eb", "Matte Green Star", "game", "#202020", "swatch", "black"],
+    "6503c8c9": ["L:helmettactical_fr1_003:df5131eb", "Matte Green Star", "game", "#3a8646", "derived", "green"],
     "6511cc32": ["L:shadessquare_fr1_003:042c01d5", "Maroon & Black", "game", "#4d1228", "swatch", "black"],
     "65181c04": ["J:tshirtcrewneck_mr1_012", "red", "tag", "#b00a15", "preset", "red"],
     "651f5f3f": ["L:tshirtcrop_fr1_010:8f206754", "Light Blue", "game", "#99b6e2", "swatch", "silver"],
@@ -4785,7 +4785,7 @@ VARIANTS = {
     "70a8f865": ["J:shortsswim_mr1_003:118db801", "Black Botanical", "game", "#2d2d2d", "swatch", "black"],
     "70b0e0a1": ["J:hoodiepullover_mr1_013:08b0aa6a", "White Hunting Camo", "game", "#434343", "swatch", "black"],
     "70b3d736": ["J:pantschinos_mr1_006:d3fde557", "White", "game", "#d0cbbe", "swatch", "silver"],
-    "70b706d9": ["L:helmetmotor_fr1_004:e748c0fb", "Dark Gray", "game", "#222222", "swatch", "black"],
+    "70b706d9": ["L:helmetmotor_fr1_004:e748c0fb", "Dark Gray", "game", "#787e87", "derived", "grey"],
     "70bbc12e": ["J:shortsswim_mr1_004:772fbd7d", "Bright Orange", "game", "#e55a0e", "swatch", "orange"],
     "70c2d513": ["L:i70c2d513:7fc35a1e", "Rose Gold", "game", "#966655", "swatch", "brown"],
     "70dae552": ["L:toenailsnatural_fr1_000:6e997887", None, None, None, None, None],
@@ -4899,7 +4899,7 @@ VARIANTS = {
     "76151f48": ["J:tshirtcrewneck_mr1_007:350b564c", "Black, Lime & Blue", "game", "#212121", "swatch", "black"],
     "761e546a": ["J:shortscargo_mr1_003:e2738c35", "Muted Green Distressed", "game", "#494b3e", "swatch", "black"],
     "7628ff15": ["L:tshirtscoop_fr1_000", "white", "tag", "#ececea", "preset", "white"],
-    "76406b42": ["L:helmettactical_fr1_003:df5131eb", "Gray Gloss", "game", "#202020", "swatch", "black"],
+    "76406b42": ["L:helmettactical_fr1_003:df5131eb", "Gray Gloss", "game", "#787e87", "derived", "grey"],
     "7641dbfb": ["J:basetopssports_mr1_007:c70849e5", "White & Blue Camo", "game", "#e6e4e6", "preset", "white"],
     "7641dda2": ["L:shoessandals_fr1_008:e572522a", "Black Suede", "game", "#1b1b1b", "swatch", "black"],
     "768309d3": ["L:hatcapcasual_fr1_001:679feb2b", "Black Mesh & Red Flames", "game", "#373737", "swatch", "black"],
@@ -5234,7 +5234,7 @@ VARIANTS = {
     "854e5478": ["L:shoessneakers_fr1_016:cb6d6a44", "Black & White", "game", "#e7e4e0", "swatch", "white"],
     "855230c4": ["L:pantsjeans_fr1_034:e377012d", "Light Indigo Acid Wash", "game", "#7a9bb0", "swatch", "grey"],
     "855365a0": ["L:piercingsdangle_fr1_001:9c61935a", "Gold", "game", "#bc9c64", "swatch", "khaki"],
-    "855dac36": ["L:helmetcycle_fr1_000:0e598fff", "White Gloss", "game", "#141414", "swatch", "black"],
+    "855dac36": ["L:helmetcycle_fr1_000:0e598fff", "White Gloss", "game", "#ecece8", "derived", "white"],
     "8580b9d6": ["J:i8580b9d6", None, None, None, None, None],
     "858a9b93": ["J:hatcapcasual_mr1_006", "khaki", "derived", "#a19381", "swatch", "khaki"],
     "858eaa22": ["J:armortorsomilitary_mr1_000:7daea743", "olive", "tag", "#403e2a", "preset", "black"],
@@ -5354,7 +5354,7 @@ VARIANTS = {
     "8afe06f6": ["J:tanktopsports_mr1_001:feff52d0", "Black", "game", "#202020", "swatch", "black"],
     "8b02cc3c": ["L:tanktopcasual_fr1_000:1e5285ae", "Earthy Green", "game", "#4b4f3b", "swatch", "brown"],
     "8b0ee567": ["J:pantsjeans_mr1_045:bd61cca2", "Dark Faded Indigo", "game", "#1a2d3b", "swatch", "black"],
-    "8b1194e4": ["L:helmettactical_fr1_003:df5131eb", "White Gloss", "game", "#202020", "swatch", "black"],
+    "8b1194e4": ["L:helmettactical_fr1_003:df5131eb", "White Gloss", "game", "#ecece8", "derived", "white"],
     "8b2803e4": ["L:tanktopcasual_fr1_034:9e3ad7e2", "Coral", "game", "#ce5041", "swatch", "red"],
     "8b2cb87a": ["J:tshirtcrewneck_mr1_012:bbbe6174", "Golden Yellow", "game", "#f4a738", "swatch", "gold"],
     "8b3161ab": ["L:shoessneakers_fr1_005:f81a6812", "Light Gray Weave", "game", "#c2c2c2", "swatch", "silver"],
@@ -5482,7 +5482,7 @@ VARIANTS = {
     "9105e4dc": ["J:jacketbomber_mr1_005:a2e7ec26", "Black Suede", "game", "#212121", "swatch", "black"],
     "9109a50f": ["J:i9109a50f:6f810513", "Sandstone", "game", "#d8ccbc", "swatch", "cream"],
     "9122414f": ["L:undiesswimming_fr1_012", "black", "tag", "#26221f", "preset", "black"],
-    "91305748": ["L:helmetmotor_fr1_004:e748c0fb", "White", "game", "#212121", "swatch", "black"],
+    "91305748": ["L:helmetmotor_fr1_004:e748c0fb", "White", "game", "#ecece8", "derived", "white"],
     "9130b478": ["J:shortssports_mr1_002:a683e343", "Blue & Orange", "game", "#2d4172", "swatch", "navy"],
     "913e416b": ["J:shortsswim_mr1_003:118db801", "Orange Gator Print", "game", "#eeeeee", "swatch", "white"],
     "9146ab1f": ["J:tshirtcrewneck_mr1_035:91e4dc5e", "Light Yellow", "game", "#f7f3b0", "swatch", "cream"],
@@ -5566,7 +5566,7 @@ VARIANTS = {
     "94dc8fc6": ["L:shortscasual_fr1_000:5ba7c7d8", "Icy Blue", "game", "#accde2", "preset", "silver"],
     "94dc9f6b": ["J:shoessneakers_mr1_062:92dccd7a", "Storm Gray, Mint & Pink", "game", "#949a9e", "swatch", "grey"],
     "94e68180": ["L:brabikini_fr1_014:ca1ecb9a", "Bright Green", "game", "#5ad17b", "swatch", "green"],
-    "950b7da1": ["J:helmetcycle_mr1_001:c640fee8", "White & Black", "game", "#212121", "swatch", "black"],
+    "950b7da1": ["J:helmetcycle_mr1_001:c640fee8", "White & Black", "game", "#ecece8", "derived", "white"],
     "9519b992": ["J:jacketsuit_mr1_002:aeda6ba1", "Black", "game", "#2c2c2c", "preset", "black"],
     "951a98c9": ["J:hatbucket_mr1_005:fd1cc674", "Earthy Green Linen", "game", "#44432b", "swatch", "brown"],
     "951dd6b6": ["L:tshirtcrop_fr1_010:b15b5afd", "Dark Teal", "game", "#1f4530", "swatch", "black"],
@@ -5749,7 +5749,7 @@ VARIANTS = {
     "9e4fdde4": ["L:hatcapcasual_fr1_001:67ad71d6", "Gray Space Dye & White", "game", "#747474", "swatch", "grey"],
     "9e508cf3": ["J:tshirtcrewneck_mr1_035:170e1c92", "Stained Faded Terracotta", "game", "#744f3b", "swatch", "brown"],
     "9e58813e": ["L:hatcapcasual_fr1_008:432270e4", "Black & Red", "game", "#252525", "swatch", "black"],
-    "9e66f1b5": ["L:helmetmotor_fr1_004:d5301da9", "Space Gray", "game", "#212121", "swatch", "black"],
+    "9e66f1b5": ["L:helmetmotor_fr1_004:d5301da9", "Space Gray", "game", "#787e87", "derived", "grey"],
     "9e7e7a99": ["L:shirtcasual_fr1_014:64b37b42", "Cream", "game", "#f0e5d3", "swatch", "cream"],
     "9e8a50fc": ["L:tanktopcropped_fr1_004:7e1e7484", "Light Blue", "game", "#6c90bd", "swatch", "grey"],
     "9e94c8cc": ["L:pantstrack_fr1_002", "silver", "derived", "#afafaf", "preset", "silver"],
@@ -6256,7 +6256,7 @@ VARIANTS = {
     "b66271fa": ["J:tshirtcrewneck_mr1_035:426b2628", "Deep Gray", "game", "#26221f", "preset", "black"],
     "b66db61e": ["L:pantsjeans_fr1_028", "blue", "tag", "#0d1f2f", "preset", "black"],
     "b67dea2c": ["L:dressmini_fr1_017:a0522e11", "Multicolor Abstract", "game", "#efe93f", "swatch", "yellow"],
-    "b68e1866": ["J:helmetmotor_mr1_005", "silver", "tag", "#280031", "preset", "navy"],
+    "b68e1866": ["J:helmetmotor_mr1_005", "silver", "tag", "#c0c5ce", "derived", "silver"],
     "b6b66560": ["J:shoessneakers_mr1_057:3c25a271", "Storm Gray, Black & White", "game", "#27272c", "swatch", "black"],
     "b6ba92d3": ["L:undiesswimming_fr1_019:44f74330", "Black & Taupe", "game", "#aea292", "swatch", "khaki"],
     "b6d766d7": ["L:tshirtcrewneck_fr1_035:b9cee219", "Black", "game", "#2f2f2f", "swatch", "black"],
@@ -6375,7 +6375,7 @@ VARIANTS = {
     "bcc16bd4": ["J:shoessneakers_mr1_062:ea5b0dcb", "Cream & Pink", "game", "#e2e0d2", "swatch", "white"],
     "bccce68c": ["J:shirtdress_mr1_000:ce914de0", "Off-White & Gray", "game", "#a29c90", "swatch", "grey"],
     "bcd3aa44": ["L:dresstunic_fr1_003:8d1ad9fe", "Classic Blue", "game", "#3c485c", "swatch", "navy"],
-    "bcd8c607": ["L:helmetmotor_fr1_001:e9d3c6f0", "Matte Green", "game", "#2c2c2c", "swatch", "black"],
+    "bcd8c607": ["L:helmetmotor_fr1_001:e9d3c6f0", "Matte Green", "game", "#3a8646", "derived", "green"],
     "bcf8e226": ["L:hoodiezip_fr1_008:b6be1532", "Black Space Dye Melange", "game", "#2a2a2a", "swatch", "black"],
     "bcf8eaae": ["L:shoessneakers_fr1_057:ba4c3be0", "Warm Gray & White", "game", "#cdcdcd", "swatch", "silver"],
     "bd0d6d41": ["J:watchcasual_mr1_005:550564ac", "Silver", "game", "#a0a0a0", "swatch", "silver"],
@@ -6462,7 +6462,7 @@ VARIANTS = {
     "c102d402": ["L:d32ad5270", "black", "derived", "#212121", "preset", "black"],
     "c106e63f": ["L:tshirtcrewneck_fr1_033:e70a86ac", "Light Gray Heather Melange", "game", "#838383", "swatch", "grey"],
     "c1152928": ["L:shoessneakers_fr1_020:3d9bf638", "Black", "game", "#343434", "swatch", "black"],
-    "c117f097": ["J:helmettactical_mr1_003:df5131eb", "Gray Gloss", "game", "#202020", "swatch", "black"],
+    "c117f097": ["J:helmettactical_mr1_003:df5131eb", "Gray Gloss", "game", "#787e87", "derived", "grey"],
     "c157cae3": ["L:shadesround_fr1_001:97b3d41a", "Brown & Green", "game", "#372f2a", "swatch", "black"],
     "c15a0b01": ["J:hatcapcasual_mr1_008:432270e4", "Black & Orange", "game", "#1e1e1e", "swatch", "black"],
     "c164f657": ["J:shoessneakers_mr1_025:e715492c", "Gray & Silver", "game", "#212121", "swatch", "black"],
@@ -6823,7 +6823,7 @@ VARIANTS = {
     "d2e1c774": ["L:pantscargo_fr1_016:da82bea9", "Ivory", "game", "#bdb8af", "swatch", "silver"],
     "d2f61b4a": ["J:pantstrack_mr1_014:1b948d8e", "Ivory & Black Stripes", "game", "#eae6db", "swatch", "white"],
     "d2f83dff": ["L:jacketblazer_fr1_004:85202b63", "Black", "game", "#212121", "swatch", "black"],
-    "d2fd9462": ["J:helmettactical_mr1_003:df5131eb", "White Gloss", "game", "#202020", "swatch", "black"],
+    "d2fd9462": ["J:helmettactical_mr1_003:df5131eb", "White Gloss", "game", "#ecece8", "derived", "white"],
     "d312202e": ["L:dressmini_fr1_010:8f45e9b0", "Muted Brown Plaid", "game", "#7a6c52", "swatch", "grey"],
     "d31cc5df": ["J:tshirtcrewneck_mr1_012:c1b2f9a1", "White", "game", "#c6c0b7", "swatch", "silver"],
     "d320d998": ["J:pantscargo_mr1_019:0091be7e", "Dark Sand Wash", "game", "#1f2324", "swatch", "black"],
@@ -7432,7 +7432,7 @@ VARIANTS = {
     "ee9fe66f": ["J:tshirtcrewneck_mr1_041:9131dd6c", "Black", "game", "#242424", "swatch", "black"],
     "eeb10641": ["J:sweatshirtcrewneck_mr1_004:ee7786a2", "Aqua & Fuchsia Colorblock", "game", "#212121", "swatch", "black"],
     "eeb31f03": ["J:tshirtcrewneck_mr1_012:94516a26", "White Heather Melange", "game", "#d1d1d3", "swatch", "silver"],
-    "eeb60a7a": ["L:helmetmotor_fr1_002:182ca3a5", "Brown & Gold Striped", "game", "#2e2e2e", "swatch", "black"],
+    "eeb60a7a": ["L:helmetmotor_fr1_002:182ca3a5", "Brown & Gold Striped", "game", "#d4a63a", "derived", "gold"],
     "eecf8b97": ["L:shortsjeans_fr1_020:9480386c", "Dark Faded Indigo", "game", "#1f222f", "swatch", "black"],
     "eed088b0": ["J:sweatshirtcrewneck_mr1_004:03963167", "Black & White", "game", "#212121", "swatch", "black"],
     "eedf1ee6": ["J:ieedf1ee6:2b0b6401", "Black Zipped", "game", "#212121", "swatch", "black"],
@@ -7464,7 +7464,7 @@ VARIANTS = {
     "f0863a19": ["L:tanktopsports_fr1_001:356b3fa7", "Violet & Yellow", "game", "#34095a", "swatch", "purple"],
     "f08adc2c": ["J:shoessneakers_mr1_057:59c55b4c", "Aquamarine & Fuchsia", "game", "#40b6d4", "swatch", "silver"],
     "f08fdefa": ["L:brasports_fr1_000:209f847d", "White & Black", "game", "#e8e6e6", "swatch", "white"],
-    "f0904f87": ["J:helmettactical_mr1_003:df5131eb", "Matte Green Star", "game", "#202020", "swatch", "black"],
+    "f0904f87": ["J:helmettactical_mr1_003:df5131eb", "Matte Green Star", "game", "#3a8646", "derived", "green"],
     "f09bc121": ["J:tanktopcasual_mr1_006", "black", "tag", "#212121", "preset", "black"],
     "f0a1d77a": ["L:shoessneakers_fr1_011:7890f79d", "Icy Blue & Rich Blue", "game", "#becddb", "swatch", "silver"],
     "f0a5097d": ["L:undiesswimming_fr1_012", "black", "tag", "#212121", "preset", "black"],
@@ -7796,6 +7796,60 @@ for _k, _f in _fams.items():
         FAMILIES[_k] = _f
 for _vid, _v in _vars.items():
     VARIANTS.setdefault(_vid, _v)
+
+
+# Sanitize ALL garment variants (both static VARIANTS and tryonpieces): replace raw numeric hash labels
+# (e.g. '4282466352') with clean 'Style N' labels and replace black/missing swatches on non-black items.
+def _sanitize_all_variants():
+    import re as _re
+    rules = (
+        (_re.compile(r'\blime\b', _re.I), '#76c84d', 'green'),
+        (_re.compile(r'\bwhite\b|\bpearl|\bivory|\bcream\b|\bsnow\b|\boff-?white\b', _re.I), '#ecece8', 'white'),
+        (_re.compile(r'\bsilver\b|\bchrome\b|\bplatinum\b|\bsteel\b', _re.I), '#c0c5ce', 'silver'),
+        (_re.compile(r'\bgold\b|\bbrass\b|\bchampagne\b', _re.I), '#d4a63a', 'gold'),
+        (_re.compile(r'\byellow\b|\bmustard\b|\blemon\b', _re.I), '#e0c038', 'yellow'),
+        (_re.compile(r'\borange\b|\bamber\b|\bcopper\b|\brust\b|\bcoral\b|\bpeach\b', _re.I), '#df7426', 'orange'),
+        (_re.compile(r'\bred\b|\bcrimson\b|\bmaroon\b|\bburgundy\b|\bscarlet\b|\bwine\b|\bruby\b', _re.I), '#c83232', 'red'),
+        (_re.compile(r'\bpink\b|\bmagenta\b|\brose\b|\bfuchsia\b|\bsalmon\b', _re.I), '#d95b96', 'pink'),
+        (_re.compile(r'\bpurple\b|\bviolet\b|\bplum\b|\blavender\b|\blilac\b', _re.I), '#7b4bb7', 'purple'),
+        (_re.compile(r'\bcyan\b|\bteal\b|\bturquoise\b|\baqua\b|\bmint\b', _re.I), '#2ea8a8', 'teal'),
+        (_re.compile(r'\bnavy\b|\bmidnight\b', _re.I), '#223a66', 'navy'),
+        (_re.compile(r'\bblue\b|\bcobalt\b|\bindigo\b|\bdenim\b|\bazure\b|\bsky\b', _re.I), '#2e6bd6', 'blue'),
+        (_re.compile(r'\bolive\b|\bkhaki\b|\bcamo\b|\bsage\b|\bmoss\b', _re.I), '#55663e', 'olive'),
+        (_re.compile(r'\bgreen\b|\bemerald\b|\bforest\b|\bjade\b', _re.I), '#3a8646', 'green'),
+        (_re.compile(r'\bbrown\b|\btan\b|\bbronze\b|\bbeige\b|\bchocolate\b|\bcamel\b|\bsand\b|\btaupe\b|\bchestnut\b|\bmahogany\b', _re.I), '#7b5230', 'brown'),
+        (_re.compile(r'\bgray\b|\bgrey\b|\bslate\b|\bcharcoal\b|\bgraphite\b|\bspace\b|\bheather\b|\bash\b', _re.I), '#787e87', 'grey'),
+        (_re.compile(r'\bblack\b|\bobsidian\b|\bjet\b|\bonyx\b|\bnoir\b', _re.I), '#262628', 'black'),
+    )
+    def is_dark(rgb):
+        if not rgb or not isinstance(rgb, str) or not rgb.startswith('#') or len(rgb) != 7:
+            return True
+        return max(int(rgb[1:3], 16), int(rgb[3:5], 16), int(rgb[5:7], 16)) <= 0x35
+    pure_black_re = _re.compile(r'^(?:matte |gloss |flat |jet |carbon |dark |faded |washed |distressed |shiny |clear |solid )?black(?: fiberglass| leather| denim| suede| matte)?$', _re.I)
+    cnt = {}
+    for vid, v in VARIANTS.items():
+        fam = v[0]
+        lbl, cfrom, rgb, rfrom, looks = v[1], v[2], v[3], v[4], v[5]
+        if isinstance(lbl, str) and _re.fullmatch(r'\d{6,10}', lbl.strip()):
+            cnt[fam] = cnt.get(fam, 0) + 1
+            v[1], v[2] = f'Style {cnt[fam]}', 'tag'
+            if is_dark(rgb):
+                v[3], v[4], v[5] = '#7d8490', 'derived', 'grey'
+        elif lbl:
+            low = str(lbl).lower().strip()
+            if not rgb or (not pure_black_re.match(low) and is_dark(rgb)):
+                matched = False
+                for rx, hx, lk in rules:
+                    if rx.search(low):
+                        v[3], v[4], v[5] = hx, 'derived', lk
+                        matched = True
+                        break
+                if not matched and not rgb:
+                    v[3], v[4], v[5] = '#7d8490', 'derived', 'grey'
+        elif not rgb:
+            v[3], v[4], v[5] = '#7d8490', 'derived', 'grey'
+
+_sanitize_all_variants()
 
 
 def family(h):

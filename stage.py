@@ -7,6 +7,49 @@ os.chdir(here)
 deps=Path('deps')
 root=Path('build/win')
 root.mkdir(parents=True,exist_ok=True)
+dest=root/'resources'
+private_parts={'Custom-Build','Custom NPC Builder','gta6-extract'}
+private_files={Path('infamous/engine/npcbuilder.py'),Path('infamous/npc_standalone.py')}
+builder_stub="""\"\"\"Release stub: the local-only Custom NPC Builder is not distributed.\"\"\"
+SETTING = 'infamousFeatures'
+
+def read_config(cfg):
+    return {'npcBuilderUnlocked': False, 'npcBuilderPath': ''}
+
+def public_state(cfg):
+    return {
+        'npcBuilderUnlocked': False, 'npcBuilderPath': '',
+        'found': False, 'ready': False, 'running': False,
+        'detectedRoot': '', 'hasGameExtract': False,
+    }
+
+def merge_settings(cur, patch):
+    return read_config({})
+
+def stop():
+    return None
+
+def _port_open(port=8793):
+    return False
+
+def ensure_running(cfg, timeout=90.0):
+    raise RuntimeError('The Custom NPC Builder is not included in this release.')
+
+def proxy_request(subpath, *, method='GET', body=None, content_type=None, query=''):
+    return 404, 'application/json; charset=utf-8', b'{\"error\":\"not_included\"}'
+"""
+def remove_private_staged_files():
+    for path in sorted(dest.rglob('*'),key=lambda p:len(p.parts),reverse=True):
+        rel=path.relative_to(dest)
+        if any(part in private_parts for part in rel.parts) or rel in private_files:
+            if path.is_dir() and not path.is_symlink():shutil.rmtree(path,ignore_errors=True)
+            else:
+                try:path.unlink()
+                except FileNotFoundError:pass
+    for path in (dest/'infamous/engine/__pycache__').glob('npcbuilder*.pyc') if (dest/'infamous/engine/__pycache__').exists() else ():
+        try:path.unlink()
+        except FileNotFoundError:pass
+remove_private_staged_files()
 def verify(path,expect):
     with open(path,'rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==expect, path
 for line in Path('dependencies.sha256').read_text().splitlines():
@@ -24,11 +67,12 @@ for p in (deps/'win32').rglob('*'):
     if rel.parts[0] in ('resources','electron.exe') or not p.is_file():continue
     link(p,root/rel)
 if not (root/'InfamousGTA6 Editor.exe').exists():subprocess.run(['node','deps/icon.mjs'],check=True)
-dest=root/'resources'
 for p in Path('src').rglob('*'):
     rel=p.relative_to('src')
+    if rel in private_files or any(part in private_parts for part in rel.parts):continue
     if not p.is_file() or p.suffix in ('.pyc','.log') or '__pycache__' in p.parts:continue
     link(p,dest/rel)
+(dest/'infamous/engine/npcbuilder.py').write_text(builder_stub,encoding='utf8')
 py=dest/'python'
 py.mkdir(parents=True,exist_ok=True)
 ZipFile(deps/'python.zip').extractall(py)

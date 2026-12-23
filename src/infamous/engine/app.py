@@ -14,7 +14,28 @@ import models3d
 import assetcache
 import packs3d
 import studio
-import npcbuilder
+import secretstore
+try:
+    import npcbuilder
+except ImportError:
+    class _NpcBuilderDisabled:
+        SETTING = 'infamousFeatures'
+        @staticmethod
+        def read_config(_cfg=None):
+            return {'npcBuilderUnlocked': False, 'available': False}
+        @staticmethod
+        def public_state(_cfg=None):
+            return {'npcBuilderUnlocked': False, 'available': False}
+        @staticmethod
+        def _port_open():
+            return False
+        @staticmethod
+        def ensure_running(_cfg=None):
+            raise RuntimeError('Custom NPC Builder is not included in public builds.')
+        @staticmethod
+        def proxy_request(*_a, **_kw):
+            return 404, 'application/json', b'{"error":"not_available"}'
+    npcbuilder = _NpcBuilderDisabled()
 
 MAX_RECOVERY = 32 * 1024 * 1024
 
@@ -97,7 +118,7 @@ CLOSED_PAGE = ('<!doctype html><meta charset="utf-8"><meta name="color-scheme" c
 # a module script with nosniff refuses)
 STATIC_TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
                 '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2',
-                '.gz': 'application/octet-stream'}
+                '.gz': 'application/octet-stream', '.wasm': 'application/wasm'}
 
 
 GTA_TITLES = list(gtatitles.KNOWN)      # GTA VI title IDs (regions); PPSA29660: GarlicSaves treats it as GTA VI too
@@ -107,7 +128,8 @@ GTA_TITLES = list(gtatitles.KNOWN)      # GTA VI title IDs (regions); PPSA29660:
 # radio tracks turned on) and phonecontacts.py (phone contacts put back or added), both experimental
 WORLD_KEYS = ('time', 'weather', 'skipTutorials', 'health', 'armour', 'lucia', 'jason', 'relationship', 'relationshipForce',
               'relationshipLevel', 'relationshipRaiseCap', 'levels', 'growth',
-              'fog', 'radio', 'contacts', 'charstate', 'worldstate', 'phone', 'npcswap', 'gameMode') + (('teleport',) if savedit.TELEPORT else ())
+              'fog', 'radio', 'contacts', 'charstate', 'worldstate', 'phone', 'npcswap', 'gameMode',
+              'safehouses', 'rangeRewards', 'news', 'shopIntros', 'nails') + (('teleport',) if savedit.TELEPORT else ())
 NOWIN = 0x08000000 if os.name == 'nt' else 0
 PY = sys.executable
 LAST_SEEN = {'t': time.time()}
@@ -126,6 +148,7 @@ except Exception:
     pass
 if not isinstance(CFG, dict):
     CFG = {}
+CFG, _CFG_NEEDS_ENC_MIG = secretstore.decrypt_config_secrets(CFG)
 
 # The GarlicSaves sign-in. GarlicSaves authorises each installation with the user's own account (garlic.Garlic.sign_in,
 # docs/API.md). The worker key it gives is kept with the installation ID and the username in config.json in the data
@@ -375,6 +398,183 @@ def _npc_apply_save(slot_file, b64_data):
     return {'ok': True, 'file': slot['file'], 'bytes': len(raw)}
 
 
+def _mareanpc_apply_save(slot_file, raw, summary=''):
+    """Write validated JSAV v3 bytes produced by the local 2,381-look WASM NPC engine into Studio's active slot."""
+    slot = slot_by_file(slot_file) if STATE.get('session') else None
+    if not slot:
+        raise Fail('no_slot', 'No active save slot is open in Studio.')
+    if not isinstance(raw, (bytes, bytearray)) or len(raw) < 16 or len(raw) > 8 * 1024 * 1024 or bytes(raw[:4]) != b'JSAV':
+        raise Fail('bad_request', 'Edited save from local NPC Swapper is not a valid JSAV v3 file.')
+    raw = bytes(raw)
+    sess = Path(STATE['session'])
+    if STATE.get('localEdit'):
+        ed_dir = sess / 'edited'
+        ed_dir.mkdir(parents=True, exist_ok=True)
+        (ed_dir / slot['inner']).write_bytes(raw)
+    else:
+        mod_dir = sess / 'mod' / Path(slot['dir']).name
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        (mod_dir / slot['inner']).write_bytes(raw)
+    (Path(slot['dir']) / slot['inner']).write_bytes(raw)
+    label = (str(summary or '').strip()[:120]) or 'NPC Swap (2,381-look engine)'
+    with LOCK:
+        CACHE.clear()
+        slot['edited'] = True
+        chg = list(slot.get('changes') or [])
+        if label not in chg:
+            chg.append(label)
+        slot['changes'] = chg
+    record_recent_slot(slot, action='npc_swap_wasm', mirror_downloads=False)
+    return {'ok': True, 'file': slot['file'], 'bytes': len(raw), 'label': label}
+
+
+def _weapongiver_apply_save(slot_file, who, spec_ids):
+    """Apply Weapons Library v2 Extended (225 weapons + 130 named finishes + roster unlocks) into Studio's active slot."""
+    import weapongiver
+    slot = slot_by_file(slot_file) if STATE.get('session') else None
+    if not slot:
+        raise Fail('no_slot', 'No active save slot is open in Studio.')
+    raw = slot_latest_bytes(slot)
+    try:
+        out, info = weapongiver.apply(raw, who, spec_ids)
+    except weapongiver.GiverError as e:
+        raise Fail('bad_request', str(e)) from e
+    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
+        raise Fail('bad_request', 'Weapon Giver v2 returned invalid JSAV bytes.')
+    out = bytes(out)
+    sess = Path(STATE['session'])
+    if STATE.get('localEdit'):
+        ed_dir = sess / 'edited'
+        ed_dir.mkdir(parents=True, exist_ok=True)
+        (ed_dir / slot['inner']).write_bytes(out)
+    else:
+        mod_dir = sess / 'mod' / Path(slot['dir']).name
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        (mod_dir / slot['inner']).write_bytes(out)
+    (Path(slot['dir']) / slot['inner']).write_bytes(out)
+    who_nm = 'Jason' if who == 'jason' else 'Lucia'
+    label = f"Full Armory v2 ({who_nm}: +{info['added']} weapon{'s' if info['added'] != 1 else ''})"
+    with LOCK:
+        CACHE.clear()
+        slot['edited'] = True
+        chg = list(slot.get('changes') or [])
+        if label not in chg:
+            chg.append(label)
+        slot['changes'] = chg
+    record_recent_slot(slot, action='weapongiver_v2', mirror_downloads=False)
+    return {'ok': True, 'file': slot['file'], 'bytes': len(out), 'label': label, 'added': info['added'], 'who': who, 'data': weapongiver.read(out)}
+
+
+def _tabextras_mut_save(slot_file, op_label, fn):
+    """Apply a Tab Extras mutation (100% completion, world-map teleport, full fog reveal) into Studio's active slot."""
+    import tabextras
+    slot = slot_by_file(slot_file) if STATE.get('session') else None
+    if not slot:
+        raise Fail('no_slot', 'No active save slot is open in Studio.')
+    raw = slot_latest_bytes(slot)
+    try:
+        out, info = fn(raw)
+    except tabextras.TabExtrasError as e:
+        raise Fail('bad_request', str(e)) from e
+    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
+        raise Fail('bad_request', 'Edit returned invalid JSAV bytes.')
+    out = bytes(out)
+    sess = Path(STATE['session'])
+    if STATE.get('localEdit'):
+        ed_dir = sess / 'edited'
+        ed_dir.mkdir(parents=True, exist_ok=True)
+        (ed_dir / slot['inner']).write_bytes(out)
+    else:
+        mod_dir = sess / 'mod' / Path(slot['dir']).name
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        (mod_dir / slot['inner']).write_bytes(out)
+    slot['edited'] = True
+    slot['editedAt'] = time.time()
+    slot['editedWhat'] = op_label
+    if isinstance(slot.get('log'), list):
+        slot['log'].append(op_label)
+    if STATE.get('localEdit'):
+        slot['localBytes'] = out
+    return {'ok': True, 'label': op_label, 'info': info, 'data': tabextras.read(out)}
+
+
+def _garageextras_mut_save(slot_file, op_label, fn):
+    """Apply a Garage Extras mutation (rim, curated build, tracker cleanup, modshop teleport) into Studio's active slot."""
+    import garageextras
+    slot = slot_by_file(slot_file) if STATE.get('session') else None
+    if not slot:
+        raise Fail('no_slot', 'No active save slot is open in Studio.')
+    raw = slot_latest_bytes(slot)
+    try:
+        out, info = fn(raw)
+    except garageextras.GarageExtrasError as e:
+        raise Fail('bad_request', str(e)) from e
+    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
+        raise Fail('bad_request', 'Garage edit returned invalid JSAV bytes.')
+    out = bytes(out)
+    sess = Path(STATE['session'])
+    if STATE.get('localEdit'):
+        ed_dir = sess / 'edited'
+        ed_dir.mkdir(parents=True, exist_ok=True)
+        (ed_dir / slot['inner']).write_bytes(out)
+    else:
+        mod_dir = sess / 'mod' / Path(slot['dir']).name
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        (mod_dir / slot['inner']).write_bytes(out)
+    slot['edited'] = True
+    slot['editedAt'] = time.time()
+    slot['editedWhat'] = op_label
+    if isinstance(slot.get('log'), list):
+        slot['log'].append(op_label)
+    if STATE.get('localEdit'):
+        slot['localBytes'] = out
+    return {'ok': True, 'label': op_label, 'info': info, 'data': garageextras.read(out)}
+
+
+def _weapongiver_mut_save(slot_file, who, op_label, fn):
+    """Apply a weapon mod / direct finish / stock reset mutation into Studio's active slot and return refreshed customize + read data."""
+    import weapongiver
+    slot = slot_by_file(slot_file) if STATE.get('session') else None
+    if not slot:
+        raise Fail('no_slot', 'No active save slot is open in Studio.')
+    raw = slot_latest_bytes(slot)
+    try:
+        out, info = fn(raw)
+    except weapongiver.GiverError as e:
+        raise Fail('bad_request', str(e)) from e
+    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
+        raise Fail('bad_request', 'Weapon edit returned invalid JSAV bytes.')
+    out = bytes(out)
+    sess = Path(STATE['session'])
+    if STATE.get('localEdit'):
+        ed_dir = sess / 'edited'
+        ed_dir.mkdir(parents=True, exist_ok=True)
+        (ed_dir / slot['inner']).write_bytes(out)
+    else:
+        mod_dir = sess / 'mod' / Path(slot['dir']).name
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        (mod_dir / slot['inner']).write_bytes(out)
+    (Path(slot['dir']) / slot['inner']).write_bytes(out)
+    with LOCK:
+        CACHE.clear()
+        slot['edited'] = True
+        chg = list(slot.get('changes') or [])
+        if op_label not in chg:
+            chg.append(op_label)
+        slot['changes'] = chg
+    record_recent_slot(slot, action='weapongiver_v2', mirror_downloads=False)
+    return {
+        'ok': True,
+        'file': slot['file'],
+        'bytes': len(out),
+        'label': op_label,
+        'info': info,
+        'who': who,
+        'data': weapongiver.read(out),
+        'customize': weapongiver.read_customize(out, who),
+    }
+
+
 def backend_state():
     """Sanitized multi-backend failover status for /api/state and /api/backend/settings (zero secrets)."""
     ak = (ACCOUNT.get('signin') or {}).get('authKind')
@@ -526,13 +726,14 @@ def save_config(remove=(), **changes):
             raise Fail('internal', 'data/config.json is not valid JSON, so it was left as it is')
         if not isinstance(cur, dict):
             raise Fail('internal', 'data/config.json is not a JSON object, so it was left as it is')
-        if not changes and not any(k in cur for k in remove):
+        cur, needs_mig = secretstore.decrypt_config_secrets(cur)
+        if not changes and not any(k in cur for k in remove) and not needs_mig:
             return                              # nothing to change: the file is left as it is
         cur.update(changes)
         for k in remove:
             cur.pop(k, None)
         DATA.mkdir(parents=True, exist_ok=True)
-        write_private(path, json.dumps(cur, indent=2))
+        write_private(path, json.dumps(secretstore.encrypt_config_secrets(cur), indent=2))
         CFG.update(changes)
         for k in remove:
             CFG.pop(k, None)
@@ -634,6 +835,12 @@ def load_signin():
         cfg = json.loads(path.read_text('utf-8'))
     except (OSError, ValueError):
         cfg = {}
+    cfg, needs_mig = secretstore.decrypt_config_secrets(cfg if isinstance(cfg, dict) else {})
+    if needs_mig:
+        try:
+            write_private(path, json.dumps(secretstore.encrypt_config_secrets(cfg), indent=2))
+        except Exception:
+            pass
     desktop_cred = _sync_desktop_garlic_env()
     a = desktop_cred or stored_signin(cfg)
     creds = stored_credentials(cfg)
@@ -3054,6 +3261,8 @@ def patch_edits(body):
         edits['outfitEditor'] = body['outfitEditor']
     if body.get('clearTrunkOutfits'):
         edits['clearTrunkOutfits'] = body['clearTrunkOutfits']
+    if isinstance(body.get('trunkOutfits'), list) and body['trunkOutfits']:
+        edits['trunkOutfits'] = body['trunkOutfits']
     if body.get('equip'):                       # equip/unequip an item by hash (equip.py, experimental)
         if not isinstance(body['equip'], dict):
             raise ValueError('equip must be an object')
@@ -5760,10 +5969,13 @@ class H(BaseHTTPRequestHandler):
             raise Fail('xbox_bad_upload', 'the upload ended early')
         return data
 
-    def _json_body(self, n):
-        if not 0 < n <= 65536:
+    def _json_body(self, n, limit=65536):
+        if not 0 < n <= limit:
             raise Fail('bad_request')
-        body = json.loads(self.rfile.read(n) or b'{}')
+        try:
+            body = json.loads(self.rfile.read(n) or b'{}')
+        except ValueError:
+            raise Fail('bad_request')
         if not isinstance(body, dict):
             raise Fail('bad_request')
         return body
@@ -6030,6 +6242,65 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, {'ok': False, 'error': 'no_slot'})
             raw = slot_latest_bytes(slot)
             return self._send(200, {'ok': True, 'file': slot['file'], 'name': slot['inner'], 'data': base64.b64encode(raw).decode('ascii')})
+        if path == '/api/mareanpc/slot':
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
+            if not slot:
+                return self._send(404, {'ok': False, 'error': 'no_slot'})
+            raw = slot_latest_bytes(slot)
+            return self._send(200, raw=raw, ctype='application/octet-stream', headers={'Cache-Control': 'no-store'})
+        if path == '/api/tabextras/read':
+            import tabextras
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
+            if not slot:
+                return self._send(404, {'ok': False, 'error': 'no_slot'})
+            try:
+                return self._send(200, tabextras.read(slot_latest_bytes(slot)))
+            except Exception as e:
+                return self._send(500, {'ok': False, 'error': 'internal', 'detail': str(e)[:300]})
+        if path == '/api/tabextras/teleports':
+            import tabextras
+            q = parse_qs(url.query)
+            try:
+                return self._send(200, tabextras.search_teleports(
+                    q=(q.get('q') or [''])[0],
+                    cat=(q.get('cat') or [''])[0],
+                    limit=int((q.get('limit') or ['60'])[0] or 60),
+                ))
+            except Exception as e:
+                return self._send(400, {'ok': False, 'error': 'bad_request', 'detail': str(e)[:200]})
+        if path == '/api/garage/extras':
+            import garageextras
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
+            if not slot:
+                return self._send(404, {'ok': False, 'error': 'no_slot'})
+            try:
+                return self._send(200, garageextras.read(slot_latest_bytes(slot)))
+            except Exception as e:
+                return self._send(500, {'ok': False, 'error': 'internal', 'detail': str(e)[:300]})
+        if path == '/api/weapongiver/read':
+            import weapongiver
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
+            if not slot:
+                return self._send(404, {'ok': False, 'error': 'no_slot'})
+            try:
+                return self._send(200, weapongiver.read(slot_latest_bytes(slot)))
+            except Exception as e:
+                return self._send(500, {'ok': False, 'error': 'internal', 'detail': str(e)[:300]})
+        if path == '/api/weapongiver/customize':
+            import weapongiver
+            q = parse_qs(url.query)
+            slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
+            if not slot:
+                return self._send(404, {'ok': False, 'error': 'no_slot'})
+            who = (q.get('who') or ['lucia'])[0]
+            try:
+                return self._send(200, weapongiver.read_customize(slot_latest_bytes(slot), who))
+            except Exception as e:
+                return self._send(500, {'ok': False, 'error': 'internal', 'detail': str(e)[:300]})
         if path == '/npcbuilder' or path.startswith('/npcbuilder/'):
             cfg_now = _fresh_infamous_cfg()
             if not npcbuilder.read_config(cfg_now)['npcBuilderUnlocked']:
@@ -6202,6 +6473,14 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, raw=raw_im, ctype=ctype_im, headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=604800'})
         if path == '/api/models3d':                    # 3D: Vice Custom static assets + allowlisted GTA VI Explorer catalog
             return self._send(200, models3d.index(CFG))
+        if path.startswith('/api/models3d/asset/'):    # same-origin proxy + cache for savegarage.dev/assets3d/ (avoids browser 403)
+            try:
+                data, ctype = models3d.asset_file(CFG, path[len('/api/models3d/asset/'):], proxy=G.proxy or '')
+            except models3d.Refused as e:
+                code = {'models3d_off': 403, 'models3d_unknown': 404, 'models3d_too_large': 413, 'models3d_bad': 422}.get(e.code, 502)
+                return self._send(code, {'error': e.code})
+            return self._send(200, raw=data, ctype=ctype,
+                              headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=86400'})
         if path == '/api/models3d/file':               # one allowlisted GTA VI Explorer .glb fetched on demand and verified
             try:
                 data = models3d.six_file(CFG, (parse_qs(url.query).get('f') or [''])[0], proxy=G.proxy or '')
@@ -6425,6 +6704,148 @@ class H(BaseHTTPRequestHandler):
             if urlsplit(self.path).path == '/api/npcbuilder/apply-save':
                 body = self._json_body(n, limit=16 * 1024 * 1024)
                 return self._send(200, _npc_apply_save(body.get('file') or '', body.get('data') or ''))
+            if urlsplit(self.path).path == '/api/mareanpc/apply':
+                q = parse_qs(urlsplit(self.path).query)
+                slot_file = (q.get('file') or [''])[0]
+                summary = (q.get('summary') or [''])[0]
+                raw = self._octets(n, limit=8 * 1024 * 1024)
+                return self._send(200, _mareanpc_apply_save(slot_file, raw, summary=summary))
+            if urlsplit(self.path).path == '/api/tabextras/complete100':
+                import tabextras
+                body = self._json_body(n, limit=64 * 1024)
+                mode = body.get('mode') or 'display'
+                lbl = '100% Completion (Full Counters)' if mode == 'full_counters' else '100% Completion (35 Lines Display)'
+                return self._send(200, _tabextras_mut_save(
+                    body.get('file') or '', lbl,
+                    lambda raw: tabextras.apply_complete100(raw, mode=mode),
+                ))
+            if urlsplit(self.path).path == '/api/tabextras/teleport':
+                import tabextras
+                body = self._json_body(n, limit=64 * 1024)
+                lbl = f"Teleport: {body.get('label') or 'Destination'}"
+                return self._send(200, _tabextras_mut_save(
+                    body.get('file') or '', lbl,
+                    lambda raw: tabextras.apply_teleport(raw, body.get('x'), body.get('y'), body.get('z'), body.get('label') or ''),
+                ))
+            if urlsplit(self.path).path == '/api/tabextras/fog-full':
+                import tabextras
+                body = self._json_body(n, limit=64 * 1024)
+                return self._send(200, _tabextras_mut_save(
+                    body.get('file') or '', 'Full Map Fog Reveal',
+                    lambda raw: tabextras.apply_fog_full(raw),
+                ))
+            if urlsplit(self.path).path == '/api/tabextras/sync-physique':
+                import tabextras
+                body = self._json_body(n, limit=64 * 1024)
+                return self._send(200, _tabextras_mut_save(
+                    body.get('file') or '', 'Sync Physique & Capacity Bars',
+                    lambda raw: tabextras.apply_sync_physique(raw),
+                ))
+            if urlsplit(self.path).path == '/api/garage/extras/rim':
+                import garageextras
+                body = self._json_body(n, limit=64 * 1024)
+                return self._send(200, _garageextras_mut_save(
+                    body.get('file') or '', 'Astraxo Custom Rim',
+                    lambda raw: garageextras.apply_rim(raw, body.get('guid') or '', body.get('rim') or ''),
+                ))
+            if urlsplit(self.path).path == '/api/garage/extras/build':
+                import garageextras
+                body = self._json_body(n, limit=64 * 1024)
+                return self._send(200, _garageextras_mut_save(
+                    body.get('file') or '', 'Curated Vehicle Build',
+                    lambda raw: garageextras.apply_build(raw, body.get('guid') or '', body.get('build') or ''),
+                ))
+            if urlsplit(self.path).path == '/api/garage/extras/clean-stolen':
+                import garageextras
+                body = self._json_body(n, limit=64 * 1024)
+                return self._send(200, _garageextras_mut_save(
+                    body.get('file') or '', 'Clean Trackers & Stolen Flags',
+                    lambda raw: garageextras.clean_stolen(raw),
+                ))
+            if urlsplit(self.path).path == '/api/garage/extras/teleport-modshop':
+                import garageextras
+                body = self._json_body(n, limit=64 * 1024)
+                return self._send(200, _garageextras_mut_save(
+                    body.get('file') or '', 'Teleport to Modshop',
+                    lambda raw: garageextras.teleport_modshop(raw, body.get('spot')),
+                ))
+            if urlsplit(self.path).path == '/api/weapongiver/apply':
+                body = self._json_body(n, limit=256 * 1024)
+                return self._send(200, _weapongiver_apply_save(body.get('file') or '', body.get('who') or '', body.get('ids')))
+            if urlsplit(self.path).path == '/api/weapongiver/mods':
+                import weapongiver
+                body = self._json_body(n, limit=256 * 1024)
+                who = body.get('who') or 'lucia'
+                spec = body.get('spec') or ''
+                choices = body.get('choices') or {}
+                who_nm = 'Jason' if who == 'jason' else 'Lucia'
+                return self._send(200, _weapongiver_mut_save(
+                    body.get('file') or '', who, f'Weapon Mods ({who_nm})',
+                    lambda raw: weapongiver.change_weapon_mods(raw, who, spec, choices),
+                ))
+            if urlsplit(self.path).path == '/api/weapongiver/finish':
+                import weapongiver
+                body = self._json_body(n, limit=256 * 1024)
+                who = body.get('who') or 'lucia'
+                spec = body.get('spec') or ''
+                finish = body.get('finish') or ''
+                use = bool(body.get('use', True))
+                who_nm = 'Jason' if who == 'jason' else 'Lucia'
+                return self._send(200, _weapongiver_mut_save(
+                    body.get('file') or '', who, f'Weapon Finish ({who_nm})',
+                    lambda raw: weapongiver.apply_weapon_finish(raw, who, spec, finish, use=use),
+                ))
+            if urlsplit(self.path).path == '/api/weapongiver/stock':
+                import weapongiver
+                body = self._json_body(n, limit=256 * 1024)
+                who = body.get('who') or 'lucia'
+                spec = body.get('spec') or ''
+                who_nm = 'Jason' if who == 'jason' else 'Lucia'
+                return self._send(200, _weapongiver_mut_save(
+                    body.get('file') or '', who, f'Weapon Stock Reset ({who_nm})',
+                    lambda raw: weapongiver.reset_weapon_stock(raw, who, spec),
+                ))
+            if urlsplit(self.path).path == '/api/weapongiver/apply-both':
+                import weapongiver
+                body = self._json_body(n, limit=64 * 1024)
+                mode = body.get('mode') or 'all'
+                lbl = 'Full Armory v2 (Both: 66 Stock Weapons)' if mode == 'stock' else 'Full Armory v2 (Both: All Missing)'
+                return self._send(200, _weapongiver_mut_save(
+                    body.get('file') or '', 'lucia', lbl,
+                    lambda raw: weapongiver.apply_both(raw, mode=mode),
+                ))
+            if urlsplit(self.path).path == '/api/weapongiver/remove':
+                import weapongiver
+                body = self._json_body(n, limit=64 * 1024)
+                who = body.get('who') or 'lucia'
+                spec = body.get('spec') or ''
+                who_nm = 'Jason' if who == 'jason' else 'Lucia'
+                return self._send(200, _weapongiver_mut_save(
+                    body.get('file') or '', who, f'Remove Weapon ({who_nm})',
+                    lambda raw: weapongiver.remove_weapon(raw, who, spec),
+                ))
+            if urlsplit(self.path).path == '/api/weapongiver/healing':
+                import weapongiver
+                body = self._json_body(n, limit=64 * 1024)
+                who = body.get('who') or 'lucia'
+                item = body.get('item') or ''
+                qty = body.get('qty')
+                who_nm = 'Jason' if who == 'jason' else 'Lucia'
+                return self._send(200, _weapongiver_mut_save(
+                    body.get('file') or '', who, f'Pocket Healing ({who_nm})',
+                    lambda raw: weapongiver.set_healing(raw, who, item, qty),
+                ))
+            if urlsplit(self.path).path == '/api/weapongiver/add-with-mods':
+                import weapongiver
+                body = self._json_body(n, limit=256 * 1024)
+                who = body.get('who') or 'lucia'
+                spec = body.get('spec') or ''
+                choices = body.get('choices') or {}
+                who_nm = 'Jason' if who == 'jason' else 'Lucia'
+                return self._send(200, _weapongiver_mut_save(
+                    body.get('file') or '', who, f'Add Weapon + Mods ({who_nm})',
+                    lambda raw: weapongiver.add_with_mods(raw, who, spec, choices),
+                ))
             if urlsplit(self.path).path.startswith('/npcbuilder/'):
                 cfg_now = _fresh_infamous_cfg()
                 if not npcbuilder.read_config(cfg_now)['npcBuilderUnlocked']:
