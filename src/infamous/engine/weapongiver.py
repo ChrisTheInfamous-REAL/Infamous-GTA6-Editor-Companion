@@ -12,9 +12,11 @@ import json
 import re
 import struct
 
+import money
+
 TABLES = ['$0xfc8f2620', '$0x6ebbccb1', '$0xc500ddf4', '$0x9098d12e', '$0x1085013f']
 GUID, PARENT, SPEC, ROLE, SELECTED = '$0xb4bfeab1', '$0xc5730137', '$0xbe8e255c', '$0x12ae4287', '$0x63b44f39'
-WEAPON_ITEM_HEADROOM = 3995
+WEAPON_ITEM_HEADROOM = money.ITEM_MAX       # the one inventory limit (money.py)
 M32 = 0xffffffff
 
 
@@ -231,7 +233,7 @@ def rows(inv):
     indexed = set(items)
     if len(items) != len(expected) or len(indexed) != len(items) or any(x not in indexed for x in expected):
         raise GiverError('Inventory item index does not match its tables.')
-    if len(items) > 4095:
+    if len(items) > WEAPON_ITEM_HEADROOM:
         raise GiverError('Inventory exceeds the item limit.')
     return result
 
@@ -395,8 +397,8 @@ def add_weapons(data, character, spec_ids, library, unlocks):
             if not found:
                 pending.append((row, idn, parent))
             desired.add(spec & M32)
-        if len(array(items)) + len(pending) >= WEAPON_ITEM_HEADROOM:
-            raise GiverError('Weapon batch would exceed the safe 3,995-item headroom. Select fewer weapons.')
+        if len(array(items)) + len(pending) > WEAPON_ITEM_HEADROOM:
+            raise GiverError('Weapon batch would exceed the 8,000-slot limit. Select fewer weapons.')
         for row, idn, parent in pending:
             table = field(inv, TABLES[row['table'] - 1])
             position = len(column(table, GUID))
@@ -498,7 +500,7 @@ from pathlib import Path as _Path
 _DATA_DIR = _Path(__file__).resolve().parent / 'data'
 _CACHE = {}
 WHO_INDEX = {'lucia': 0, 'jason': 1}
-SAFE_HEADROOM = 3995
+SAFE_HEADROOM = WEAPON_ITEM_HEADROOM
 
 
 def load_data():
@@ -683,14 +685,14 @@ def read(data):
 
 
 def apply(data, who, spec_ids):
-    """Apply selected v2 weapon specs (or 'all' within safe 3,995-item headroom) + named finishes + roster unlocks."""
+    """Apply selected v2 weapon specs (or 'all' within 8,000-slot limit) + named finishes + roster unlocks."""
     if who not in WHO_INDEX:
         raise GiverError('Invalid character (expected lucia or jason).')
     ch_idx = WHO_INDEX[who]
     lib, unl = load_data()
     info = read(data)['characters'][who]
     if spec_ids == 'all':
-        # Pick as many missing weapons as safely fit inside 3,995-item headroom
+        # Pick as many missing weapons as safely fit inside the 8,000-slot limit
         budget = info['headroom']
         chosen = []
         used = 0
@@ -703,7 +705,7 @@ def apply(data, who, spec_ids):
             chosen.append(f"{w['id']}:{ch_idx}")
             used += cost
         if not chosen:
-            raise GiverError('All weapons are already owned or inventory is near the 3,995-item safe limit.')
+            raise GiverError('All weapons are already owned or inventory is near the 8,000-slot limit.')
     else:
         if not isinstance(spec_ids, list) or not spec_ids:
             raise GiverError('Select at least one weapon to add.')
@@ -943,7 +945,7 @@ def change_weapon_mods(data, who, spec_hex, choices):
                     sel_col[r['position']] = parse_save_json('true' if r['position'] == target['position'] else 'false')
                 swapped += 1
             continue
-        if len(array(items)) + 1 >= WEAPON_ITEM_HEADROOM:
+        if len(array(items)) + 1 > WEAPON_ITEM_HEADROOM:
             raise GiverError('Not enough item space for another attachment.')
         sibling = next((r for r in cur_rows if r['table'] == 1 and r['parent'] == kit['id']), None)
         if not sibling:
@@ -1036,7 +1038,7 @@ def apply_weapon_finish(data, who, spec_hex, finish_hex, use=True):
 
     added = False
     if not have:
-        if len(array(items)) + 1 >= WEAPON_ITEM_HEADROOM:
+        if len(array(items)) + 1 > WEAPON_ITEM_HEADROOM:
             raise GiverError('Not enough item space for a finish.')
         used = set()
         for t in state['texts']:
@@ -1125,7 +1127,7 @@ def apply_both(data, mode='all'):
             added_by[who] = res['added']
     total = added_by['lucia'] + added_by['jason']
     if total == 0:
-        raise GiverError('Both Lucia and Jason already own all eligible weapons (or inventory is at the safe 3,995-item limit).')
+        raise GiverError('Both Lucia and Jason already own all eligible weapons (or inventory is at the 8,000-slot limit).')
     return cur, {'mode': mode, 'added': total, 'lucia': added_by['lucia'], 'jason': added_by['jason']}
 
 

@@ -68,6 +68,18 @@ class CoreEditTests(unittest.TestCase):
                 self.assertNotEqual(out,self.save)
                 self.assertEqual(savedit.apply(out,{'completion':{part:choice}})[1],[])
 
+    def test_pack_picks_survive_the_save_request(self):
+        import app                       # the page compares what it sent with what the server kept as saved
+        sent={'exploreUnlock':True,'standoutDiscovery':{'flag':3},'stuntsPack':{'groups':'all'},
+              'wainkScans':{'ids':'all'},'activitiesComplete':{'fillTimes':False},'fishingLog':True}
+        self.assertEqual(app.patch_edits({'completion':sent})['completion'],sent)
+
+    def test_weapon_workshop_reads_a_save_over_the_old_4095_limit(self):
+        import items,weapongiver
+        big,_=items.apply(self.save,items.clothing_choice())
+        self.assertGreater(max(len(items._column(i[items.money.K_ITEMS])) for i in items.guns._inventories(fl.Save(big).text(items.SEC))[1]),4095)
+        self.assertTrue(weapongiver.read(big)['ok'])
+
     def test_teleport_rejects_off_map_coordinates(self):
         with self.assertRaises(tabextras.TabExtrasError):
             tabextras.apply_teleport(self.save,999999,0,0)

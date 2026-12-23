@@ -6,7 +6,7 @@ Upgrades:
   - World: 4 Seasons, 77 World Presets, and Full Natural Fog Reveal
   - Teleport: 7,192 World Map Destinations across 168 categories + 33 Vehicle Modshops
   - Trophies: 54 In-Game Awards catalog alongside 55 PlayStation Trophies
-  - Fix: Live Save Health & Capacity Bars (file size limits, 3,995-item headroom, garage capacity, 24 pocket caps)
+  - Fix: Live Save Health & Capacity Bars (file size limits, 8,000-slot limit, garage capacity, 24 pocket caps)
 """
 from decimal import Decimal, ROUND_HALF_UP
 import gzip

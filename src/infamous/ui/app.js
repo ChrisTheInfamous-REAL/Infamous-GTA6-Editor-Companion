@@ -3421,6 +3421,7 @@
     };
 
     const on = !turningOff;
+    const before = JSON.stringify(draftList(d));
     if (kind === 'money') applyMoney(on);
     else if (kind === 'heroes') applyHeroes(on);
     else if (kind === 'gear') applyGear(on);
@@ -3431,7 +3432,8 @@
 
     S.mainKey = ''; renderMain(); renderPending(); renderCounts();
     const names = {starter: 'Starter God Save', money: 'Max All Money', heroes: 'Max Lucia & Jason', gear: 'Full Ammo & Consumables', world: 'Full Map & Radio'};
-    toast(on ? `Queued ${names[kind]} - click Save edits below to write to save` : `Removed ${names[kind]} from draft`, 'ok');
+    if (on && JSON.stringify(draftList(d)) === before) toast(`Nothing more to add: everything in ${names[kind]} is already on this save or queued.`);
+    else toast(on ? `Queued ${names[kind]} - click Save edits below to write to save` : `Removed ${names[kind]} from draft`, 'ok');
   }
 
   // the home of the Edit step: what people come to do, each a card with what it covers and its edits so far; the other
@@ -9325,8 +9327,8 @@
     for (const [c] of WD_CATS) if (!WD_ADD_ALL_SKIP.has(c)) add(c);
   }
   // every garment the catalogue has for each character (the wardrobe list: clothing, accessories and the game's piercings; engine items.clothing_ids)
-  // A garment is one inventory row, so the picks stop where the character's inventory would pass the slots most saves
-  // stay under (WDX.limit, 4,095): on a nearly full save, for example a 100% save, everything that fits goes in, in
+  // A garment is one inventory row, so the picks stop where the character's inventory would pass the most it can be
+  // filled to (WDX.max, 8,000): on a nearly full save, for example a 100% save, everything that fits goes in, in
   // catalogue order (the long-known garments first, the ones confirmed later on a PS5 after them), and the toast says
   // how many were left out, instead of the whole edit being refused for going over the limit.
   function wdClothingSlots(file, who) {
@@ -9339,7 +9341,7 @@
     let left = 0;
     for (const who of ['lucia', 'jason']) {
       const used = wdClothingSlots(file, who);   // null: the inventory's size isn't known, so no cap (as before)
-      let room = used == null ? Infinity : Math.max(0, (WDX.limit ?? 4095) - used);
+      let room = used == null ? Infinity : Math.max(0, (WDX.max ?? 8000) - used);
       const keys = new Set(wdPicks(file, who).map(p => p.item));
       for (const [c, , clothing] of WD_CATS)
         if (clothing || c === 'piercings') for (const e of wdOffered(file, who, c)) {
@@ -9348,7 +9350,7 @@
           wdSet(file, who, e, '', true); keys.add(e.id); room--;
         }
     }
-    if (left) toast(`${nf.format(left)} garments didn’t fit: the inventory is nearly full, so InfamousGTA6 Editor added as many as fit within ${nf.format(WDX.limit ?? 4095)} slots.`);
+    if (left) toast(`${nf.format(left)} garments didn’t fit: the inventory is nearly full, so InfamousGTA6 Editor added as many as fit within ${nf.format(WDX.max ?? 8000)} slots.`);
   }
   // re-render the section after a change of picks; a click on a single box only touches its row and the counts
   function wdRender(full) {
@@ -20097,10 +20099,10 @@
             <button type="button" class="btn small" data-act="tex-sync-physique"${st.busy ? ' disabled' : ''}>${st.busy ? 'Syncing…' : 'Sync Physique Bars'}</button>
           </div>
         </div>
-        <p class="note" style="margin:0 0 10px;font-size:0.75rem">PS5 hard engine ceilings: <b>8 MB</b> manual save (2.08 MB autosave) and <b>4,000</b> inventory items per character (3,995 safe cap). Always edit Manual Saves for large additions.</p>
+        <p class="note" style="margin:0 0 10px;font-size:0.75rem">Save size: up to <b>8 MB</b> manual (2.08 MB autosave). Inventory: up to <b>8,000</b> slots per character, the most tried on a PS5 (one test).</p>
         ${bar('Save File Size (vs 8 MB Manual Cap)', Math.round((H.sizeBytes || 0) / 1024), Math.round((H.manualLimit || 8388608) / 1024), 'KB')}
-        ${bar('Lucia Inventory Items (Safe Cap 3,995)', H.luciaItems || 0, H.itemSafeCap || 3995, 'items')}
-        ${bar('Jason Inventory Items (Safe Cap 3,995)', H.jasonItems || 0, H.itemSafeCap || 3995, 'items')}
+        ${bar('Lucia Inventory Items (Limit ${nf.format(H.itemSafeCap || 8000)})', H.luciaItems || 0, H.itemSafeCap || 8000, 'items')}
+        ${bar('Jason Inventory Items (Limit ${nf.format(H.itemSafeCap || 8000)})', H.jasonItems || 0, H.itemSafeCap || 8000, 'items')}
         ${bar('Parked Garage Vehicles', H.parkedCars || 0, H.maxVehicles || 30, 'vehicles')}
         ${caps ? `<div class="row" style="flex-wrap:wrap;gap:5px;margin-top:8px"><strong style="font-size:0.76rem;color:#ffb4a2">Pocket Caps:</strong>${caps}</div>` : ''}
       </section>`;

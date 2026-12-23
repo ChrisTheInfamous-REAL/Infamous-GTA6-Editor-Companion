@@ -1,6 +1,6 @@
 {
   "name":"infamous-gta6-editor","productName":"InfamousGTA6 Editor",
-  "version":"1.0.14","main":"electron/main.cjs","private":true,
+  "version":"1.0.15","main":"electron/main.cjs","private":true,
   "description":"InfamousGTA6 Editor for Windows. Modified versions of GarlicTransfer and Vice Custom / Save Garage.",
   "license":"GPL-3.0-only"
 }

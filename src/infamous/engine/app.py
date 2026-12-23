@@ -91,7 +91,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 GT_DIR = DATA / 'authorizations'
-VERSION = '1.0.14'            # the app's one version (app/package.json)
+VERSION = '1.0.15'            # the app's one version (app/package.json)
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -3217,7 +3217,8 @@ def patch_edits(body):
         c = body['completion']
         if not isinstance(c, dict):
             raise ValueError('completion must be an object')
-        edits['completion'] = {k: c[k] for k in savedit.COMPLETION_KEYS if c.get(k)}
+        keys = savedit.COMPLETION_KEYS + tuple(savedit.EXPLORE_PACK_PARTS)   # and the two packs' parts
+        edits['completion'] = {k: c[k] for k in keys if c.get(k)}
     if body.get('guns'):
         if not isinstance(body['guns'], dict):
             raise ValueError('guns must be an object')
