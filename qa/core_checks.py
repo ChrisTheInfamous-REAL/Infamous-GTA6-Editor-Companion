@@ -89,6 +89,14 @@ class CoreEditTests(unittest.TestCase):
         log=savedit.apply(self.save,{'stats':[edit]})[1]
         self.assertGreater(len(log),1,'only the stat row changed: the physique was not synced')
 
+    def test_leonida_64_bit_model_codes_name_the_car(self):
+        import vehicleshare,garage
+        self.assertTrue(all(int(m,16) in garage.MODELS for m in vehicleshare.KNOWN64.values()))
+        hit=vehicleshare.resolve_xml_model_info('0x10B562DEC1E138AA',[])
+        self.assertEqual((hit['model'],hit['method']),('fe6d9e0b','code'))
+        learned={'10b562dec1e138aa':'2189d250'}                 # the player's own pick comes first
+        self.assertEqual(vehicleshare.resolve_xml_model_info('0x10B562DEC1E138AA',[],learned)['model'],'2189d250')
+
     def test_teleport_rejects_off_map_coordinates(self):
         with self.assertRaises(tabextras.TabExtrasError):
             tabextras.apply_teleport(self.save,999999,0,0)

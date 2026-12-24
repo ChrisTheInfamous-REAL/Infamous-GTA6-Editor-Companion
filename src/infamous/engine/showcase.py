@@ -181,7 +181,16 @@ def browse(cfg, params=None):
         if v is not None and str(v).strip() != '':
             qs[k] = str(v).strip()
     url = api_url(cfg) + '?' + urllib.parse.urlencode(qs)
-    return _http_json(url, 'GET', proxy=cfg.get('proxy') if isinstance(cfg, dict) else None)
+    return _shown(_http_json(url, 'GET', proxy=cfg.get('proxy') if isinstance(cfg, dict) else None))
+
+
+def _shown(res):
+    """The codes in a Showcase answer with the tag the editor shows."""
+    if isinstance(res, list):
+        return [_shown(x) for x in res]
+    if isinstance(res, dict):
+        return {k: outfitshare.new_tag(v) if k == 'payload' else _shown(v) for k, v in res.items()}
+    return res
 
 
 def lookup(cfg, raw_code, count_download=False):
@@ -192,7 +201,7 @@ def lookup(cfg, raw_code, count_download=False):
     if count_download:
         qs['count'] = '1'
     url = api_url(cfg) + '?' + urllib.parse.urlencode(qs)
-    return _http_json(url, 'GET', proxy=cfg.get('proxy') if isinstance(cfg, dict) else None)
+    return _shown(_http_json(url, 'GET', proxy=cfg.get('proxy') if isinstance(cfg, dict) else None))
 
 
 def update_profile(cfg, save_cfg, display_name, bio=''):
@@ -217,7 +226,7 @@ def publish(cfg, save_cfg, body):
     if not isinstance(body, dict):
         return {'ok': False, 'error': 'Invalid publish request.'}
     kind = str(body.get('kind') or '').strip().lower()
-    raw_payload = str(body.get('payload') or '').strip()
+    raw_payload = outfitshare.old_tag(str(body.get('payload') or '').strip())     # the Showcase knows the SG tag
     if kind == 'outfit':
         import outfitshare
         try:

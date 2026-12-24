@@ -210,7 +210,7 @@
         ST.error = r?.error || 'Could not load Community Showcase right now.';
       }
     } catch (e) {
-      ST.error = e?.message || 'Could not reach vicecustom.net Showcase.';
+      ST.error = e?.message || 'Could not reach the online Showcase.';
     } finally {
       ST.loading = false;
       renderDialog();
@@ -237,7 +237,7 @@
         ST.lookupError = r?.error || `No creation or creator found for ${norm}.`;
       }
     } catch {
-      ST.lookupError = 'Could not reach vicecustom.net Showcase.';
+      ST.lookupError = 'Could not reach the online Showcase.';
     } finally {
       ST.lookupLoading = false;
       renderDialog();
@@ -387,7 +387,7 @@
     } else if (ST.tab === 'lookup') {
       let resHtml = '';
       if (ST.lookupLoading) {
-        resHtml = '<p class="note">Looking up code on vicecustom.net...</p>';
+        resHtml = '<p class="note">Looking up code in the online Showcase...</p>';
       } else if (ST.lookupError) {
         resHtml = `<div class="callout danger">${esc(ST.lookupError)}</div>`;
       } else if (ST.lookupResult?.type === 'share' && ST.lookupResult.item) {
@@ -430,7 +430,7 @@
               <div>
                 <div class="vc-sc-me-lbl">Your Creator Code</div>
                 <div class="vc-sc-me-code">${esc(me.creatorCode)}</div>
-                <p class="note">Share this code so friends can browse all your outfits and modded vehicles in Vice Custom or on <a href="${esc(me.url)}" target="_blank" rel="noopener">vicecustom.net</a>.</p>
+                <p class="note">Share this code so friends can browse all your outfits and modded vehicles in InfamousGTA6 Editor or <a href="${esc(me.url)}" target="_blank" rel="noopener">online</a>.</p>
               </div>
               <div class="row">
                 <button type="button" class="btn small primary" data-sc-act="copy-code" data-code="${esc(me.creatorCode)}">Copy Creator Code</button>
@@ -669,11 +669,11 @@
       const it = PUB.result.item;
       const cr = it.creator || {};
       const labelTxt = isCar ? 'GTA 6 Modded Car' : isAvatar ? `${it.character === 'jason' ? 'Jason' : 'Lucia'} GTA 6 Character / Avatar` : `${it.character === 'jason' ? 'Jason' : 'Lucia'} GTA 6 Outfit`;
-      const discordPost = `**${it.title}** (${labelTxt})\nShare Code: \`${it.share_code}\`\nCreator Code: \`${cr.creator_code || ''}\`\nImport in Vice Custom or preview: ${it.url}`;
+      const discordPost = `**${it.title}** (${labelTxt})\nShare Code: \`${it.share_code}\`\nCreator Code: \`${cr.creator_code || ''}\`\nImport in InfamousGTA6 Editor or preview: ${it.url}`;
       body.innerHTML = `<div class="vc-sc-dlg-top">
           <div>
             <h3>${PUB.result.duplicate ? 'Already Published on Showcase!' : 'Published to Community Showcase!'}</h3>
-            <p class="note">Anyone can now import this ${kindTitle.toLowerCase()} in Vice Custom using your short code.</p>
+            <p class="note">Anyone can now import this ${kindTitle.toLowerCase()} in InfamousGTA6 Editor using your short code.</p>
           </div>
           <button type="button" class="btn small quiet" data-pub-act="close">Close</button>
         </div>
@@ -686,7 +686,7 @@
           <div class="row">
             <button type="button" class="btn primary" data-pub-act="copy-code" data-val="${esc(it.share_code)}">Copy Share Code</button>
             <button type="button" class="btn" data-pub-act="copy-discord" data-val="${esc(discordPost)}">Copy Discord Post</button>
-            <a class="btn quiet" href="${esc(it.url)}" target="_blank" rel="noopener">View on vicecustom.net</a>
+            <a class="btn quiet" href="${esc(it.url)}" target="_blank" rel="noopener">View online</a>
           </div>
         </div>`;
       return;
@@ -695,7 +695,7 @@
     body.innerHTML = `<div class="vc-sc-dlg-top">
         <div>
           <h3>Publish ${esc(kindTitle)} to Showcase</h3>
-          <p class="note">Get a short <code>${kindPrefix}XXXX-XXXX</code> share code and your permanent <code>VC-XXXX-XXXX</code> Creator Code on vicecustom.net.</p>
+          <p class="note">Get a short <code>${kindPrefix}XXXX-XXXX</code> share code and your permanent <code>VC-XXXX-XXXX</code> Creator Code in the online Showcase.</p>
         </div>
         <button type="button" class="btn small quiet" data-pub-act="close">Cancel</button>
       </div>
@@ -834,7 +834,7 @@
           PUB.error = r?.error || 'Could not publish right now.';
         }
       } catch {
-        PUB.error = 'Could not reach vicecustom.net Showcase.';
+        PUB.error = 'Could not reach the online Showcase.';
       } finally {
         PUB.busy = false;
         renderPublishDialog();

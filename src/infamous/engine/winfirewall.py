@@ -32,8 +32,8 @@ from pathlib import Path
 
 # the two rules, by name: the TCP one has the name the Help's PowerShell command used since 1.37.2, so a player who ran
 # that already has it
-RULE_TCP = 'Vice Custom PS5 TCP 1004-1005'
-RULE_UDP = 'Vice Custom PS5 UDP 1006'
+RULE_TCP = 'InfamousGTA6 PS5 TCP 1004-1005'
+RULE_UDP = 'InfamousGTA6 PS5 UDP 1006'
 RULE_TCP_PUBLIC = RULE_TCP + ' Public'            # the same two for Public networks, only when the player asks for them
 RULE_UDP_PUBLIC = RULE_UDP + ' Public'
 MAX_DISABLE = 24                                  # rule Names per elevated run (they go on its command line)

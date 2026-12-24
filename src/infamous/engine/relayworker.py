@@ -65,7 +65,7 @@ class RelayWorker:
     """Derives transfer keys through the official relay. Its interface is the subset of Garlic that OracleRelay uses for
     failover: derive(client_hex, server_hex, ...) -> 40 bytes, plus check(). Needs a token (official build), else every
     call raises garlic.NotSignedIn and nothing is sent."""
-    SERVICE = 'the Vice Custom relay'
+    SERVICE = 'the priority relay'
     CONNECT_TIMEOUT = 8
     KEY_TIMEOUT = 20
 
@@ -233,7 +233,7 @@ class BackupUnavailable(BackupError, garlic.Unavailable):
     """The backup service is busy (its queue is full, or this computer has asked too often) or its worker is down."""
 
     def __init__(self, status, why='unavailable'):
-        garlic.GarlicError.__init__(self, "Vice Custom's priority relay is %s (HTTP %d)" % (why, status))
+        garlic.GarlicError.__init__(self, "The priority relay is %s (HTTP %d)" % (why, status))
         self.status = status
 
 
@@ -246,7 +246,7 @@ class RelayCrypto:
     localworker.LocalWorker and garlic.Garlic, so garlic.FailoverGarlic can use it as its fallback. Needs the official
     build's relay token; without it every call raises garlic.NotSignedIn and nothing is sent. Uses curl, as garlic.py
     does; the headers (the account ID among them) go to curl on its standard input, never on its command line."""
-    SERVICE = "Vice Custom's priority relay"
+    SERVICE = 'the priority relay'
     STOPPABLE = True                # its jobs take stop= (a threading.Event): set, the request is cut at once
     STATUS_TIMEOUT = 5
     CONNECT_TIMEOUT = 10
@@ -379,13 +379,13 @@ class RelayCrypto:
         digest = h.hexdigest()
         for attempt in range(1, tries + 1):
             if on_status:
-                on_status("sent to Vice Custom's priority relay")
+                on_status("sent to the priority relay")
             if stop is not None and stop.is_set():
                 raise garlic.Cancelled()
             status, headers, body = self._post(op, src, ctype, name, account, digest, dest, stop)
             if status == 200:
                 if on_status:
-                    on_status("done by Vice Custom's priority relay")
+                    on_status("done by the priority relay")
                 return
             try:
                 os.remove(dest)
@@ -396,7 +396,7 @@ class RelayCrypto:
             if status in (429, 503) and code in (b'busy', b'rate_limited') and wait is not None \
                     and wait <= self.BUSY_WAIT and attempt < tries:
                 if on_status:
-                    on_status("Vice Custom's priority relay is busy, trying again in %d s" % wait)
+                    on_status("the priority relay is busy, trying again in %d s" % wait)
                 if stop is None or self.sleep is not time.sleep:
                     self.sleep(wait)
                 elif stop.wait(wait):
@@ -419,7 +419,7 @@ class RelayCrypto:
         if status == 401:                       # the request's time was outside the relay's window: this computer's clock
             return clock_error(date)
         if status == 403:                       # the token: a build from source, or a release older than the previous one
-            return BackupRefused("backup service: it doesn't take requests from this copy of Vice Custom, which isn't an "
+            return BackupRefused("backup service: it doesn't take requests from this copy of InfamousGTA6 Editor, which isn't an "
                                  'official release or is too old (HTTP 403)')
         return BackupError('backup service: refused the request (HTTP %d%s)' % (status, ', ' + code if code else ''))
 

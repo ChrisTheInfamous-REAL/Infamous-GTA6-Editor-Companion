@@ -175,7 +175,7 @@ BASE = equip.BASE
 # (Jason) garments the game wrote in its own slot 3db5f65a of a game-written 100% save, copied into an empty outfit slot
 # each, were listed and could be worn. The game listed them under its own name for them (Nudist), not "Outfit".
 MAX_KITS = 60
-EXPORT_FORMAT, EXPORT_VERSION = 'save-garage-outfit', 1
+EXPORT_FORMAT, EXPORT_VERSION = 'infamous-outfit', 1
 ENTRY = dict(O.ENTRIES)
 BUNDLED_LABELS = {}
 for _o in D.OUTFITS:
@@ -584,7 +584,7 @@ def export(b, who, slot):
 def from_export(obj):
     """An export -> (character, slot hex, target), bad_export when it isn't one. The target still goes through every
     check of apply (the garments, states, label and flag against the save it is imported into)."""
-    if not isinstance(obj, dict) or obj.get('format') != EXPORT_FORMAT or obj.get('version') != EXPORT_VERSION:
+    if not isinstance(obj, dict) or obj.get('format') not in (EXPORT_FORMAT, 'save-garage-outfit') or obj.get('version') != EXPORT_VERSION:
         raise fl.FeatureError('bad_export')
     who, slot, kits = obj.get('character'), obj.get('slot'), obj.get('kits')
     if who not in WHO or not isinstance(slot, str) or not isinstance(kits, list):

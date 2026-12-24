@@ -18,10 +18,10 @@
     version: 2,
     source: 'builtin',
     garages: [
-      {id: 'garage_vice_neon', name: 'Vice Neon Mod Shop', tagline: 'Midnight Miami custom bay', url: '/api/studio/scene/scenes/garage_vice_neon.webp?v=2', thumbUrl: '/api/studio/scene/scenes/thumbs/garage_vice_neon.webp?v=2', default: true, lighting: {theme: 'dark', accent: '#ff2f92', accent2: '#00e5ff', floorY: 0.94, carScale: 0.88, shadowAlpha: 0.84, reflectionAlpha: 0.0, ambientTint: 'rgba(18, 12, 34, 0.14)'}},
+      {id: 'garage_vice_neon', name: 'Infamous Neon Mod Shop', tagline: 'Midnight Miami custom bay', url: '/api/studio/scene/scenes/garage_vice_neon.webp?v=2', thumbUrl: '/api/studio/scene/scenes/thumbs/garage_vice_neon.webp?v=2', default: true, lighting: {theme: 'dark', accent: '#ff2f92', accent2: '#00e5ff', floorY: 0.94, carScale: 0.88, shadowAlpha: 0.84, reflectionAlpha: 0.0, ambientTint: 'rgba(18, 12, 34, 0.14)'}},
     ],
     boutiques: [
-      {id: 'boutique_luxury', name: 'Vice Luxury Boutique', tagline: 'Ocean Drive designer house', url: '/api/studio/scene/scenes/boutique_luxury.webp?v=2', thumbUrl: '/api/studio/scene/scenes/thumbs/boutique_luxury.webp?v=2', default: true, lighting: {theme: 'warm', accent: '#e8c488', accent2: '#ff87b2', floorY: 0.80, shadowAlpha: 0.45, ambientTint: 'rgba(255, 236, 206, 0.08)'}},
+      {id: 'boutique_luxury', name: 'Infamous Luxury Boutique', tagline: 'Ocean Drive designer house', url: '/api/studio/scene/scenes/boutique_luxury.webp?v=2', thumbUrl: '/api/studio/scene/scenes/thumbs/boutique_luxury.webp?v=2', default: true, lighting: {theme: 'warm', accent: '#e8c488', accent2: '#ff87b2', floorY: 0.80, shadowAlpha: 0.45, ambientTint: 'rgba(255, 236, 206, 0.08)'}},
     ],
   };
 
@@ -36,7 +36,7 @@
 
   // Preset quick styles for Garage & Car Editor (one-click visual + save mood setups)
   const CAR_STYLE_PRESETS = [
-    {id: 'vice_neon', name: 'Vice Neon', paint: '#d91b7a', secondary: '#09c6f9', underglow: '#ff2f92', tint: 2, scene: 'garage_vice_neon', badge: 'Neon'},
+    {id: 'vice_neon', name: 'Infamous Neon', paint: '#d91b7a', secondary: '#09c6f9', underglow: '#ff2f92', tint: 2, scene: 'garage_vice_neon', badge: 'Neon'},
     {id: 'murdered', name: 'Murdered Out', paint: '#111318', secondary: '#1e2028', underglow: '', tint: 3, scene: 'garage_drift_bay', badge: 'Stealth'},
     {id: 'ocean_sunset', name: 'Ocean Sunset', paint: '#f97316', secondary: '#facc15', underglow: '#fb923c', tint: 1, scene: 'garage_ocean_customs', badge: 'Sunset'},
     {id: 'penthouse_ice', name: 'Penthouse Ice', paint: '#e2e8f0', secondary: '#38bdf8', underglow: '#38bdf8', tint: 2, scene: 'garage_penthouse', badge: 'Luxury'},
@@ -45,7 +45,7 @@
 
   const UNDERGLOW_SWATCHES = [
     {id: '', name: 'Off', hex: ''},
-    {id: '#ff2f92', name: 'Vice Pink', hex: '#ff2f92'},
+    {id: '#ff2f92', name: 'Infamous Pink', hex: '#ff2f92'},
     {id: '#00e5ff', name: 'Miami Cyan', hex: '#00e5ff'},
     {id: '#a855f7', name: 'Ultraviolet', hex: '#a855f7'},
     {id: '#22c55e', name: 'Toxic Green', hex: '#22c55e'},
@@ -59,14 +59,14 @@
     {id: '', name: 'Off', hex: ''},
     {id: '#e8f4ff', name: 'Xenon White', hex: '#e8f4ff'},
     {id: '#38bdf8', name: 'Ice Blue', hex: '#38bdf8'},
-    {id: '#ff2f92', name: 'Vice Pink', hex: '#ff2f92'},
+    {id: '#ff2f92', name: 'Infamous Pink', hex: '#ff2f92'},
     {id: '#facc15', name: 'GT Yellow', hex: '#facc15'},
   ];
 
   const FLAME_SWATCHES = [
     {id: '', name: 'Off', hex: ''},
     {id: '#38bdf8', name: 'Nitro Blue', hex: '#38bdf8'},
-    {id: '#ff2f92', name: 'Vice Pink', hex: '#ff2f92'},
+    {id: '#ff2f92', name: 'Infamous Pink', hex: '#ff2f92'},
     {id: '#f97316', name: 'Solar Orange', hex: '#f97316'},
     {id: '#a855f7', name: 'Ultraviolet', hex: '#a855f7'},
   ];
@@ -74,7 +74,7 @@
   const POLICE_BARS = [
     {id: 'valor_vbar', name: 'Valor V-Bar LED'},
     {id: 'slim_led', name: 'Slim Legacy LED'},
-    {id: 'classic_beacon', name: 'Classic Vice Aero'},
+    {id: 'classic_beacon', name: 'Classic Infamous Aero'},
     {id: 'visor_undercover', name: 'Undercover Visor'},
     {id: 'none', name: 'No Roof Bar'},
   ];
@@ -89,7 +89,7 @@
 
   const CHARACTER_RIGS = [
     {id: 'studio', name: 'Clean Studio', accent: '#60a5fa', overlay: ''},
-    {id: 'vice_neon', name: 'Vice Neon Rim', accent: '#ff2f92', overlay: 'radial-gradient(circle at 82% 22%, rgba(255,47,146,0.22), transparent 54%), radial-gradient(circle at 18% 72%, rgba(34,211,238,0.18), transparent 54%)'},
+    {id: 'vice_neon', name: 'Infamous Neon Rim', accent: '#ff2f92', overlay: 'radial-gradient(circle at 82% 22%, rgba(255,47,146,0.22), transparent 54%), radial-gradient(circle at 18% 72%, rgba(34,211,238,0.18), transparent 54%)'},
     {id: 'luxury_gold', name: 'Luxury Gold', accent: '#e8c488', overlay: 'radial-gradient(circle at 50% 15%, rgba(232,196,136,0.22), transparent 60%)'},
     {id: 'editorial', name: 'Editorial Contrast', accent: '#e2e8f0', overlay: 'linear-gradient(135deg, rgba(255,255,255,0.08), transparent 48%, rgba(0,0,0,0.28))'},
     {id: 'club_night', name: 'Midnight Club', accent: '#a855f7', overlay: 'radial-gradient(circle at 20% 25%, rgba(168,85,247,0.26), transparent 52%), radial-gradient(circle at 82% 70%, rgba(6,182,212,0.20), transparent 52%)'},
@@ -1430,7 +1430,7 @@
         ctx.fillStyle = 'rgba(255, 255, 255, 0.70)';
         ctx.font = '700 12px Archivo, Onest, system-ui, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText('VICECUSTOM.NET', W - pad, H - pad - 12);
+        ctx.fillText('INFAMOUS GTA6 EDITOR', W - pad, H - pad - 12);
         ctx.restore();
       }
       ctx.restore();
@@ -2178,7 +2178,7 @@
 
       ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
       ctx.font = '500 12px Onest, system-ui, sans-serif';
-      ctx.fillText(`${sc.name} · ${(st.items || []).length} pieces · VICECUSTOM.NET`, width / 2, height - 14);
+      ctx.fillText(`${sc.name} · ${(st.items || []).length} pieces · INFAMOUS GTA6 EDITOR`, width / 2, height - 14);
       ctx.restore();
 
       try {

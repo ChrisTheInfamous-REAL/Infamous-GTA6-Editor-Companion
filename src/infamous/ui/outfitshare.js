@@ -1,7 +1,7 @@
 // InfamousGTA6 Editor - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 'use strict';
 // Outfit share codes and outfit files (the Outfit editor's and Saved outfits' Share, 1.52.0): one outfit as a short
-// code to paste in a chat (SG1-L-... for Lucia, SG1-J-... for Jason), or one or more as a small .sgoutfit.json file.
+// code to paste in a chat (SG1-L-... for Lucia, SG1-J-... for Jason), or one or more as a small .infamous.json file.
 // The same format as engine/outfitshare.py, whose docstring and docs/outfit-share.md describe it: base64url of a small
 // binary (the name label, the flag, the StateNames once each, the garments with an index into them) and a CRC-32 over
 // the version, the character and all of it, so a typo is caught. Codes and files are someone else's input: read
@@ -12,7 +12,7 @@
 // parseFile(text) -> [outfit]. Errors throw an Error whose .code is one of outfitshare.py's (share_checksum, ...).
 // Runs in the page (window.SGOutfitShare) and in Node (tests/test_outfit_share.py).
 (() => {
-  const VERSION = 1, PREFIX = 'SG1', FILE_FORMAT = 'save-garage-outfits', FILE_VERSION = 1, LEGACY = 'save-garage-outfit';
+  const VERSION = 1, PREFIX = 'SG1', FILE_FORMAT = 'infamous-outfits', FILE_VERSION = 1, LEGACY = ['infamous-outfit', 'save-garage-outfit'], OLD_FILE_FORMAT = 'save-garage-outfits';
   const WHO = {L: 'lucia', J: 'jason'}, LETTER = {lucia: 'L', jason: 'J'};
   const MAX_KITS = 60, MAX_CODE = 1000, MAX_FILE = 256 * 1024, MAX_OUTFITS = 50, MAX_NAME = 100;
   const HEX8 = /^[0-9a-fA-F]{8}$/, CTRL = /[\u0000-\u001f\u007f<>]/, CTRL_ALL = new RegExp(CTRL.source, 'g');
@@ -81,7 +81,7 @@
     all.set(head); all.set(body, head.length);
     const out = new Uint8Array(body.length + 4);
     out.set(body); new DataView(out.buffer).setUint32(body.length, crc32(all));
-    return `${PREFIX}-${letter}-${b64(out)}`;
+    return `${PREFIX.replace('SG', 'INF')}-${letter}-${b64(out)}`;   // old SG codes read the same
   }
   // a code pasted from a chat (engine/outfitshare.py candidates, 1.54.0): found in the text from SG<n>-<letter>- on (not
   // inside a link or a word), its characters and the spaces and line breaks inside it, up to anything else; words on the
@@ -93,7 +93,7 @@
   function candidates(text) {
     if (typeof text !== 'string') throw fail('share_empty');
     if (text.length > MAX_CODE * 4) throw fail('share_too_long');
-    const t = text.replace(INVISIBLE, '').replace(DASHES, '-'), m = HEAD.exec(t);
+    const t = text.replace(INVISIBLE, '').replace(DASHES, '-').replace(/(^|[^A-Za-z0-9_/-])INF(?=(?:\s*V)?\s*\d[\s\d]*-)/gi, '$1SG'), m = HEAD.exec(t);
     if (!m) {
       const x = t.replace(new RegExp(`${SPACE}+`, 'g'), '').replace(/^[`'"<>*_|~]+|[`'"<>*_|~]+$/g, '');
       if (!x) throw fail('share_empty');
@@ -286,7 +286,7 @@
     let obj;
     try { obj = JSON.parse(cleanText); } catch { throw fail('share_bad_file', 'not JSON or XML'); }
     if (!isObj(obj)) throw fail('share_bad_file');
-    if (obj.format === LEGACY) {                       // the Outfit editor's earlier export (1.51.0): one outfit
+    if (LEGACY.includes(obj.format)) {                       // the Outfit editor's earlier export (1.51.0): one outfit
       const extra = Object.keys(obj).some(k => !['format', 'version', 'character', 'slot', 'label', 'labelName', 'flag', 'kits'].includes(k));
       if (obj.version !== 1 || extra) throw fail(obj.version !== 1 ? 'share_version' : 'share_bad_file', 'export');
       const o = {};
@@ -294,7 +294,7 @@
       if (typeof obj.labelName === 'string') o.name = obj.labelName;
       return [outfit(o, 0)];
     }
-    if (obj.format !== FILE_FORMAT) throw fail('share_bad_file', 'format');
+    if (obj.format !== FILE_FORMAT && obj.format !== OLD_FILE_FORMAT) throw fail('share_bad_file', 'format');
     if (obj.version !== FILE_VERSION) throw fail('share_version', String(obj.version));
     if (Object.keys(obj).some(k => !['format', 'version', 'outfits'].includes(k))) throw fail('share_bad_file', 'fields');
     if (!Array.isArray(obj.outfits) || !obj.outfits.length) throw fail('share_bad_file', 'outfits');
@@ -313,7 +313,7 @@
     return text;
   }
   // a file name from an outfit's name: letters, digits and dashes only
-  const fileName = base => `${String(base || 'outfit').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'outfit'}.sgoutfit.json`;
+  const fileName = base => `${String(base || 'outfit').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'outfit'}.infamous.json`;
   // an imported outfit made to fit the slot it goes into (engine/outfitshare.py fit, 1.54.0): the flag stays when it is 0
   // or the slot's own, else 0; the name stays when this save lists it for the character, else the game's "Outfit"
   const GENERIC = 'cbe62f7c';
@@ -324,7 +324,7 @@
     if (x.kits?.length && x.label && !known.has(x.label.toLowerCase())) { notes.push({what: 'label', from: x.label, to: GENERIC}); x.label = GENERIC; }
     return [x, notes];
   }
-  const api = {encode, decode, clean, candidates, fit, parseFile, buildFile, fileName, crc32, MAX_KITS, MAX_CODE, MAX_FILE, MAX_OUTFITS, FILE_EXT: '.sgoutfit.json'};
+  const api = {encode, decode, clean, candidates, fit, parseFile, buildFile, fileName, crc32, MAX_KITS, MAX_CODE, MAX_FILE, MAX_OUTFITS, FILE_EXT: '.infamous.json'};
   if (typeof window !== 'undefined') window.SGOutfitShare = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

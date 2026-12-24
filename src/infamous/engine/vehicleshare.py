@@ -1,7 +1,7 @@
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 """Vehicle share codes and vehicle files (Save Garage feature module, the Garage's Share and Import a shared car;
 EXPERIMENTAL, two cars tested on one PS5: see TESTED): one parked car as a text code to paste in a chat, or several as a
-.sgvehicle.json file. Modelled on the outfit share codes (outfitshare.py, docs/outfit-share.md); docs/vehicle-share.md has the format
+.infamous.json file. Modelled on the outfit share codes (outfitshare.py, docs/outfit-share.md); docs/vehicle-share.md has the format
 for other tools. Nothing here writes a save: a shared car goes in through the Garage's normal edit (garage.apply,
 "shared"), with the add path's checks, fresh identities, and the read-back check of every other Garage edit.
 
@@ -30,8 +30,8 @@ THE CODE: SGV1-<base64url>
   shorter. A code made from a build a later Save Garage no longer has the same way is refused (share_base_changed),
   never read wrongly.
 
-THE FILE: <name>.sgvehicle.json
-  {"format": "save-garage-vehicles", "version": 1, "vehicles": [<car>, ...]}, 1 to 40 cars, each the car dict above
+THE FILE: <name>.infamous.json
+  {"format": "infamous-vehicles", "version": 1, "vehicles": [<car>, ...]}, 1 to 40 cars, each the car dict above
   plus optional display fields "label" (the model as the sender saw it) and "note" (plain text, at most 100 chars).
 
 UNTRUSTED INPUT (codes and files come from other people)
@@ -67,6 +67,8 @@ import garage as g
 import garagedata as gd
 import garagelooks as gl
 import garagemods as gm
+import xmlmodelcodes
+from outfitshare import new_tag, old_tag
 import garagestock as gs
 import standoutdata as sd
 import vehiclenames as vn
@@ -74,7 +76,8 @@ import vehicleshare_data as vd
 
 VERSION = 1
 PREFIX = 'SGV%d' % VERSION
-FILE_FORMAT, FILE_VERSION, FILE_EXT = 'save-garage-vehicles', 1, '.sgvehicle.json'
+FILE_FORMAT, FILE_VERSION, FILE_EXT = 'infamous-vehicles', 1, '.infamous.json'
+OLD_FILE_FORMAT = 'save-garage-vehicles'        # files exported up to 1.0.16 still import
 MAX_CODE = 8000                       # characters, after taking out spaces and line breaks (the longest real car: ~1,300)
 MAX_FILE = 1024 * 1024                # bytes
 MAX_CARS = 40                         # a whole garage (garage.MAX_VEHICLES)
@@ -384,14 +387,14 @@ def encode(car, use_base=True):
             w.gamma(qty - 2)
     body = w.data()
     crc = zlib.crc32(PREFIX.encode('ascii') + body) & M32
-    return '%s-%s' % (PREFIX, base64.urlsafe_b64encode(body + struct.pack('>I', crc)).decode('ascii').rstrip('='))
+    return '%s-%s' % (new_tag(PREFIX), base64.urlsafe_b64encode(body + struct.pack('>I', crc)).decode('ascii').rstrip('='))
 
 
 def plain_length(car):
     """The length a code would have as plain bytes (every hash whole, no tables, no bits): the "before" of
     docs/vehicle-share.md's measurements."""
     n = 4 + 4 + 2 + 8 + 2 + 4 * len(car['words']) + 2 + 9 * len(car['rows']) + 4
-    return len(PREFIX) + 1 + (4 * n + 2) // 3
+    return len(new_tag(PREFIX)) + 1 + (4 * n + 2) // 3
 
 
 def clean(text):
@@ -410,7 +413,7 @@ def clean(text):
 
 def decode(text):
     """A code -> the car dict. Raises the codes under REFUSED."""
-    t = clean(text)
+    t = old_tag(clean(text))
     if re.fullmatch(r'(?i)SG\d{1,3}-[LJ]-.*', t):
         raise _err('share_outfit_code')
     m = re.fullmatch(r'(?i)SGV(\d{1,3})-(.*)', t)
@@ -519,6 +522,17 @@ def build_file(cars):
     return text
 
 
+# 64-bit Leonida community XML model codes -> the car (32-bit model), from xmlmodelcodes.py. The ones a player corrects in
+# the app are kept too, and come first (app.py, xml-models.json)
+KNOWN64 = xmlmodelcodes.CODES
+
+
+def code64(raw_model):
+    """The XML model attribute as 16 lower-case hex digits, or '' when it isn't a 64-bit code."""
+    s = str(raw_model or '').strip().lower()
+    return s[2:] if re.fullmatch(r'0x[0-9a-f]{16}', s) else ''
+
+
 def _resolve_xml_model(raw_model, words, model_override=None):
     """Resolve an XML <Vehicle model="..."> attribute or explicit model_override to an 8-hex model hash in g.MODELS, or None."""
     if model_override:
@@ -537,12 +551,8 @@ def _resolve_xml_model(raw_model, words, model_override=None):
                 return hx
             if len(hx) == 16 and re.fullmatch(r'[0-9a-f]{16}', hx):
                 # Known 64-bit Leonida community XML model hashes mapped to their retail 32-bit chassis
-                known64 = {
-                    '6c0088be0b1440a1': '50a8bee2',  # Hope again (Jet Bus) -> Bison 3800 (matches 60/92 record words; Nimbus jet crashes)
-                    '3e44c05a19e2ebbd': '2189d250',  # Infamous APC by TheThunderkid -> APC (armed chassis + Davis Wires Tri-Wing rims)
-                }
-                if hx in known64 and int(known64[hx], 16) in g.MODELS:
-                    return known64[hx]
+                if hx in KNOWN64 and int(KNOWN64[hx], 16) in g.MODELS:
+                    return KNOWN64[hx]
                 for part in (hx[8:], hx[:8]):
                     if int(part, 16) in g.MODELS:
                         return part
@@ -587,7 +597,7 @@ def _stock_word_sets():
     return _STOCK_WORD_SETS
 
 
-def resolve_xml_model_info(raw_model, words):
+def resolve_xml_model_info(raw_model, words, learned=None):
     """Best-effort automatic vehicle model detection from XML model attribute + Part hashes."""
     wset = set()
     wlist = []
@@ -605,11 +615,18 @@ def resolve_xml_model_info(raw_model, words):
             wset.add(w)
             wlist.append(w)
 
-    mh_hex = _resolve_xml_model(raw_model, wlist)
+    code = code64(raw_model)
+    mine = (learned or {}).get(code) if code else None
+    if mine and HEX8.fullmatch(str(mine)) and int(mine, 16) in g.MODELS:
+        mh_hex, method = mine, 'code'
+    else:
+        mh_hex = _resolve_xml_model(raw_model, wlist)
+        # 'guess' when the model attribute didn't name it and the parts did
+        method = 'code' if code in KNOWN64 else 'exact' if _resolve_xml_model(raw_model, []) else 'guess'
     if mh_hex:
         mh = int(mh_hex, 16)
         info = g.MODELS.get(mh) or {}
-        return {'model': mh_hex, 'label': info.get('label') or info.get('name') or mh_hex, 'class': info.get('class') or '', 'method': 'exact'}
+        return {'model': mh_hex, 'label': info.get('label') or info.get('name') or mh_hex, 'class': info.get('class') or '', 'method': method}
 
     # Fallback: match Part hashes against every vehicle's stock/donor record
     if wset:
@@ -626,7 +643,7 @@ def resolve_xml_model_info(raw_model, words):
                 sec_hits = hits
         if best_mh is not None and best_hits >= 4 and (best_hits >= sec_hits + 2 or best_hits >= 15):
             info = g.MODELS.get(best_mh) or {}
-            return {'model': _h(best_mh), 'label': info.get('label') or info.get('name') or _h(best_mh), 'class': info.get('class') or '', 'matched': best_hits, 'total': len(wset), 'method': 'parts'}
+            return {'model': _h(best_mh), 'label': info.get('label') or info.get('name') or _h(best_mh), 'class': info.get('class') or '', 'matched': best_hits, 'total': len(wset), 'method': 'guess'}
     return None
 
 
@@ -759,7 +776,7 @@ def parse_xml(text, model_override=None):
 
 
 def parse_file(text, model_override=None):
-    """A file's text (str or bytes) -> [car dict] (with 'label' and 'note' when it has them). Supports .sgvehicle.json and .xml."""
+    """A file's text (str or bytes) -> [car dict] (with 'label' and 'note' when it has them). Supports .infamous.json and .xml."""
     if isinstance(text, (bytes, bytearray)):
         if len(text) > MAX_FILE:
             raise _err('share_too_big')
@@ -778,7 +795,7 @@ def parse_file(text, model_override=None):
         obj = json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
     except (ValueError, RecursionError) as e:
         raise _err('share_bad_file', 'not JSON') from e
-    if not isinstance(obj, dict) or obj.get('format') != FILE_FORMAT:
+    if not isinstance(obj, dict) or obj.get('format') not in (FILE_FORMAT, OLD_FILE_FORMAT):
         raise _err('share_bad_file', 'format')
     if obj.get('version') != FILE_VERSION:
         raise _err('share_version', str(obj.get('version')))

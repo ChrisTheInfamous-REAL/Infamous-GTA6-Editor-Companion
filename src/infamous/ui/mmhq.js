@@ -91,7 +91,7 @@
     } else if (st.state === 'error') {
       box.innerHTML = `<div class="callout warn">Import failed: ${esc(st.error || 'unknown error')}${st.detail ? ' — ' + esc(st.detail) : ''}</div>`;
     } else if (st.state === 'done') {
-      box.innerHTML = `<div class="callout info">Import complete! ${esc(st.have?.cars || 0)} HQ cars ready in Vice Custom Studio.</div>`;
+      box.innerHTML = `<div class="callout info">Import complete! ${esc(st.have?.cars || 0)} HQ cars ready in InfamousGTA6 Editor.</div>`;
     } else {
       box.innerHTML = st.have?.cars
         ? `<p class="note">Currently imported: <strong>${esc(st.have.cars)}</strong> cars (${esc(st.have.files)} files) in local <code>mm-hq</code>.</p>`

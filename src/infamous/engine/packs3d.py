@@ -54,7 +54,7 @@ BUILTIN_MANIFEST = {
             'items': [
                 {'id': 'valor_vbar', 'slot': 'lightbar', 'name': 'Valor V-Bar LED', 'file': 'glb/police_lightbar_valor.glb', 'anchor': 'roof'},
                 {'id': 'slim_led', 'slot': 'lightbar', 'name': 'Slim Legacy LED', 'file': 'glb/police_lightbar_slim.glb', 'anchor': 'roof'},
-                {'id': 'classic_beacon', 'slot': 'lightbar', 'name': 'Classic Vice Aero', 'file': 'glb/police_lightbar_classic.glb', 'anchor': 'roof'},
+                {'id': 'classic_beacon', 'slot': 'lightbar', 'name': 'Classic Infamous Aero', 'file': 'glb/police_lightbar_classic.glb', 'anchor': 'roof'},
                 {'id': 'visor_undercover', 'slot': 'lightbar', 'name': 'Undercover Visor & Grille', 'file': '', 'anchor': 'visor'},
                 {'id': 'pushbar', 'slot': 'front_guard', 'name': 'PIT Pushbar + Grille LEDs', 'file': 'glb/police_pushbar.glb', 'anchor': 'front_bumper'},
                 {'id': 'spotlights', 'slot': 'pillars', 'name': 'A-Pillar Spotlights', 'file': 'glb/police_spotlight.glb', 'anchor': 'a_pillar'},

@@ -1,6 +1,6 @@
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
 """Outfit share codes and outfit files (Save Garage feature module, the Outfit editor's Share, 1.52.0): one saved
-outfit as a short text code to paste in a chat, or one or more outfits as a small .sgoutfit.json file. A player asked
+outfit as a short text code to paste in a chat, or one or more outfits as a small .infamous.json file. A player asked
 to "share outfits via codes or through files". The page makes codes and files itself (ui/outfitshare.js, the same
 format); this module reads them for POST /api/outfit-editor/import and the tests, and can make them too. Nothing here
 writes a save: an imported outfit goes into the Outfit editor's draft like any other change there, and every piece goes
@@ -20,8 +20,8 @@ THE CODE: SG1-L-<base64url> (Lucia) or SG1-J-<base64url> (Jason)
   well under Discord's 2,000. Garment hashes are random, so compressing wouldn't make a code shorter; there is none.
   The checksum covers the version and the character too, so a typo anywhere (or a J changed to an L) is caught.
 
-THE FILE: <name>.sgoutfit.json
-  {"format": "save-garage-outfits", "version": 1, "outfits": [<outfit>, ...]}, 1 to 50 outfits (a wardrobe pack).
+THE FILE: <name>.infamous.json
+  {"format": "infamous-outfits", "version": 1, "outfits": [<outfit>, ...]}, 1 to 50 outfits (a wardrobe pack).
   <outfit> = {"character": "lucia" | "jason", "label": "cbe62f7c", "flag": 0, "kits": [["5d61ba5b", "44e21c90"], ...],
   "name": "Outfit" (optional, display only), "pieces": {"5d61ba5b": "Fishnet Tights (Black)"} (optional, display
   only)}. The editor's earlier single-outfit export ({"format": "save-garage-outfit", "version": 1, ...},
@@ -56,8 +56,9 @@ import featurelib as fl
 
 VERSION = 1
 PREFIX = 'SG%d' % VERSION
-FILE_FORMAT, FILE_VERSION, FILE_EXT = 'save-garage-outfits', 1, '.sgoutfit.json'
-LEGACY_FORMAT = 'save-garage-outfit'                      # outfiteditor.export, 1.51.0
+FILE_FORMAT, FILE_VERSION, FILE_EXT = 'infamous-outfits', 1, '.infamous.json'
+OLD_FILE_FORMAT = 'save-garage-outfits'          # files exported up to 1.0.16 still import
+LEGACY_FORMATS = ('infamous-outfit', 'save-garage-outfit')  # outfiteditor.export, 1.51.0
 WHO = {'L': 'lucia', 'J': 'jason'}
 LETTER = {v: k for k, v in WHO.items()}
 MAX_KITS = 60                                             # outfiteditor.MAX_KITS
@@ -101,7 +102,7 @@ def encode(who, kits, label, flag=0):
         + struct.pack('>B', len(ks)) + b''.join(struct.pack('>IB', g, states.index(s)) for g, s in ks)
     letter = LETTER[who]
     crc = zlib.crc32((PREFIX + letter).encode('ascii') + body) & 0xffffffff
-    return '%s-%s-%s' % (PREFIX, letter, base64.urlsafe_b64encode(body + struct.pack('>I', crc)).decode('ascii').rstrip('='))
+    return '%s-%s-%s' % (SHOWN, letter, base64.urlsafe_b64encode(body + struct.pack('>I', crc)).decode('ascii').rstrip('='))
 
 
 # A code pasted from a chat (1.54.0, Discord, 7 Dec 2026: Pxrp posts "<name>\nCode: SG1-L-..." and players copy the whole
@@ -117,6 +118,20 @@ HEAD = re.compile('(?<![A-Za-z0-9_/-])SG' + SPACE + '*(\\d{1,3})' + SPACE + '*-'
 PIECE = re.compile(SPACE + '*([A-Za-z0-9_-]+)')
 
 
+SHOWN = 'INF%d' % VERSION         # what a code starts with; codes made up to 1.0.16 start with SG and read the same
+_SHOWN_TAG = re.compile(r'(?i)(?<![A-Za-z0-9_/-])INF(?=(?:\s*V)?\s*\d[\s\d]*-)')
+
+
+def old_tag(text):
+    """A code with the SG tag its checksum and the online Showcase use."""
+    return _SHOWN_TAG.sub('SG', text) if isinstance(text, str) else text
+
+
+def new_tag(code):
+    """A code with the tag the editor shows."""
+    return re.sub(r'^SG(?=V?\d+-)', 'INF', code) if isinstance(code, str) else code
+
+
 def clean(text):
     """What a pasted code is once the chat's wrapping is gone: spaces and line breaks out, and the backticks or quotes
     Discord's code formatting adds around it. The text when no code is found in it (decode says what is wrong)."""
@@ -130,7 +145,7 @@ def candidates(text):
         raise _err('share_empty')
     if len(text) > MAX_CODE * 4:
         raise _err('share_too_long')
-    t = DASHES.sub('-', INVISIBLE.sub('', text))
+    t = old_tag(DASHES.sub('-', INVISIBLE.sub('', text)))
     m = HEAD.search(t)
     if not m:
         t = re.sub(SPACE + '+', '', t).strip('`\'"<>*_|~')
@@ -486,14 +501,14 @@ def parse_file(text, default_who=None):
         raise _err('share_bad_file', 'not JSON or XML') from e
     if not isinstance(obj, dict):
         raise _err('share_bad_file')
-    if obj.get('format') == LEGACY_FORMAT:                # the editor's earlier export: one outfit
+    if obj.get('format') in LEGACY_FORMATS:                # the editor's earlier export: one outfit
         if obj.get('version') != 1 or set(obj) - {'format', 'version', 'character', 'slot', 'label', 'labelName', 'flag', 'kits'}:
             raise _err('share_version' if obj.get('version') != 1 else 'share_bad_file', 'export')
         o = {k: obj[k] for k in ('character', 'label', 'flag', 'kits') if k in obj}
         if isinstance(obj.get('labelName'), str):
             o['name'] = obj['labelName']
         return [_outfit(o, 0)]
-    if obj.get('format') != FILE_FORMAT:
+    if obj.get('format') not in (FILE_FORMAT, OLD_FILE_FORMAT):
         raise _err('share_bad_file', 'format')
     if obj.get('version') != FILE_VERSION:
         raise _err('share_version', str(obj.get('version')))

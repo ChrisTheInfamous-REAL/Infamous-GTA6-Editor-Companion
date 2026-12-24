@@ -1018,7 +1018,7 @@ def several_note(label, who, kept):
     her = 'her' if who == 'lucia' else 'his'
     return ROW_SEVERAL % (label, len(kept['items']), her, ', '.join(name(x) or x for x in kept['items']), her)
 ROW_WHY = {'several': "has more than one (Tools & hair's Remove button clears them)", 'kids': 'has rows under it',
-           'layout': "has one laid out differently from the game's rows, or an inventory Save Garage can't read"}
+           'layout': "has one laid out differently from the game's rows, or an inventory InfamousGTA6 Editor can't read"}
 
 
 def _inv_spans(t, who):

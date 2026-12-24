@@ -47,7 +47,7 @@ BUILTIN_MANIFEST = {
     'garages': [
         {
             'id': 'garage_vice_neon',
-            'name': 'Vice Neon Mod Shop',
+            'name': 'Infamous Neon Mod Shop',
             'tagline': 'Midnight Miami custom bay with neon softbox lighting',
             'file': 'scenes/garage_vice_neon.webp',
             'thumb': 'scenes/thumbs/garage_vice_neon.webp',
@@ -62,7 +62,7 @@ BUILTIN_MANIFEST = {
     'boutiques': [
         {
             'id': 'boutique_luxury',
-            'name': 'Vice Luxury Boutique',
+            'name': 'Infamous Luxury Boutique',
             'tagline': 'Ocean Drive travertine & champagne-gold designer house',
             'file': 'scenes/boutique_luxury.webp',
             'thumb': 'scenes/thumbs/boutique_luxury.webp',

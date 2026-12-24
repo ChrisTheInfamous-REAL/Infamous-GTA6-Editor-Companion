@@ -91,7 +91,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 GT_DIR = DATA / 'authorizations'
-VERSION = '1.0.16'            # the app's one version (app/package.json)
+VERSION = '1.0.17'            # the app's one version (app/package.json)
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1419,7 +1419,7 @@ def failover_state():
     if LOCAL_WORKER is None:
         return None
     r = RELAY['r']
-    kind = 'relay' if getattr(LOCAL_WORKER, 'SERVICE', '') in ('the Vice Custom relay', 'the Save Garage relay') else 'worker'
+    kind = 'relay' if getattr(LOCAL_WORKER, 'SERVICE', '') in ('the priority relay', 'the Save Garage relay') else 'worker'
     out = {'worker': True, 'kind': kind, 'localKeys': getattr(r, 'local_keys', 0) if r else 0,
            'garlic': garlic_health(), 'host': (CFG.get('worker') or {}).get('host') if kind == 'worker' else None}
     if isinstance(W, (garlic.FailoverGarlic, backends.ChainCrypto)):
@@ -1978,6 +1978,15 @@ def read_slot(name, top, standalone=False):
             'size': len(data), 'sizeLimit': savedit.AUTOSAVE_MAX if name == savedit.AUTOSAVE_FILE else None,
             'savedAt': savetimes.from_params(sfo.get('PARAMS')), 'modified': False, 'changes': [], 'applied': None,
             'draftKey': drafts.key_for(name, data)}     # which save the page's unsaved edits belong to (drafts.py)
+
+
+def xml_models():
+    """{64-bit XML model code: model} the player has picked before (DATA/xml-models.json)."""
+    try:
+        known = json.loads((DATA / 'xml-models.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return known if isinstance(known, dict) else {}
 
 
 def draft_store():
@@ -6410,7 +6419,7 @@ class H(BaseHTTPRequestHandler):
             if not raw_im:
                 return self._send(404, {'error': 'not_found'})
             return self._send(200, raw=raw_im, ctype=ctype_im, headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=604800'})
-        if path == '/api/models3d':                    # 3D: Vice Custom static assets + allowlisted GTA VI Explorer catalog
+        if path == '/api/models3d':                    # 3D: InfamousGTA6 Editor static assets + allowlisted GTA VI Explorer catalog
             return self._send(200, models3d.index(CFG))
         if path.startswith('/api/models3d/asset/'):    # same-origin proxy + cache for savegarage.dev/assets3d/ (avoids browser 403)
             try:
@@ -7011,7 +7020,7 @@ class H(BaseHTTPRequestHandler):
                                 '/api/restore', '/api/update/check', '/api/update/settings', '/api/update/restart', '/api/update/install',
                                 '/api/streamer/settings',
                                 '/api/outfit-editor/check', '/api/outfit-editor/import', '/api/garage/share',
-                                '/api/garage/import', '/api/garage/xml-resolve') and not xbox_multi:
+                                '/api/garage/import', '/api/garage/xml-resolve', '/api/garage/xml-learn') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
                     raise Fail('selection_changed')
@@ -7164,8 +7173,22 @@ class H(BaseHTTPRequestHandler):
                 import vehicleshare
                 raw_m = body.get('model') or ''
                 parts = body.get('parts') if isinstance(body.get('parts'), list) else []
-                hit = vehicleshare.resolve_xml_model_info(raw_m, parts)
+                hit = vehicleshare.resolve_xml_model_info(raw_m, parts, learned=xml_models())
                 return self._send(200, {'ok': bool(hit), **(hit or {})})
+            if path == '/api/garage/xml-learn':        # the car a player picked for a 64-bit XML model code, for next time
+                import vehicleshare, garage
+                code = vehicleshare.code64(body.get('code') or '')
+                model = str(body.get('model') or '').lower()
+                if not code or not re.fullmatch(r'[0-9a-f]{8}', model) or int(model, 16) not in garage.MODELS:
+                    raise Fail('bad_request')
+                with LOCK:
+                    known = xml_models()
+                    known[code] = model
+                    DATA.mkdir(parents=True, exist_ok=True)
+                    tmp = DATA / 'xml-models.tmp'
+                    tmp.write_text(json.dumps(known), encoding='utf-8')
+                    os.replace(tmp, DATA / 'xml-models.json')
+                return self._send(200, {'ok': True})
             if path in ('/api/garage/share', '/api/garage/import'):   # vehicle share codes and files (vehicleshare.py): nothing written
                 import vehicleshare
                 import featurelib as _fl

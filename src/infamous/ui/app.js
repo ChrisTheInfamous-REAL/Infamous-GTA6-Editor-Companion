@@ -312,7 +312,7 @@
     // a shared car (engine/vehicleshare.py, docs/vehicle-share.md): what the save path refuses an imported code or file with
     save_share_empty: 'A shared car in this edit has no code or car in it.',
     save_share_too_long: 'A shared car’s code is too long to be a vehicle code.',
-    save_share_not_code: 'A shared car’s code isn’t a vehicle code (they start with SGV1-).',
+    save_share_not_code: 'A shared car’s code isn’t a vehicle code (they start with INFV1-).',
     save_share_outfit_code: 'An outfit code was given as a shared car. Import outfit codes in the Outfit editor.',
     save_share_version: 'A shared car was made by a newer version of InfamousGTA6 Editor. Update InfamousGTA6 Editor, then try again.',
     save_share_checksum: 'A shared car’s code doesn’t add up: a character is wrong or missing.',
@@ -9814,7 +9814,7 @@
         : `<button type="button" class="btn small primary" data-act="oe-save" ${n && !blockTop?.length && !running() ? '' : 'disabled'}>${ic('save')}<span>Save outfit to save</span></button>`}
       <button type="button" class="btn small primary" data-act="osh-publish" data-key="oe:${who}:${esc(sel)}" ${canShareSel ? '' : 'disabled'}>${ic('sparkles')}<span>Publish online (VO- code)</span></button>
       <button type="button" class="btn small quiet" data-act="osh-copy" data-key="oe:${who}:${esc(sel)}" ${canShareSel ? '' : 'disabled'}>${ic('copy')}<span>Copy code</span></button>
-      <button type="button" class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import code (VO- / VC- / SG1-)</span></button>
+      <button type="button" class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import code (VO- / VC- / INF1-)</span></button>
       <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Showcase</span></button>
       <span class="vc-sc-strip-note">${sel === 'current' ? 'Pick Outfit 1-10 above to customize and inject into your save.' : 'Edits inject into this outfit slot when you click Save.'}</span>
     </div>`;
@@ -10338,7 +10338,7 @@
   }
   // ---- Share an outfit (ui/outfitshare.js, engine/outfitshare.py, docs/outfit-share.md; 1.52.0, a player's "share
   // outfits via codes or through files"): Copy code (SG1-L-... or SG1-J-..., short enough for a chat) and Download file
-  // (.sgoutfit.json, one outfit or a character's whole set) on each outfit in the Outfit editor and Saved outfits, and
+  // (.infamous.json, one outfit or a character's whole set) on each outfit in the Outfit editor and Saved outfits, and
   // Import a shared outfit in the Outfit editor. A code or file is someone else's input: it is read strictly (by the
   // engine, POST /api/outfit-editor/import, after the page's own reading), shown first (the pieces with their names and
   // what the editor's check says, in 3D where the models are), and put into the slot the player picks through the
@@ -10353,7 +10353,7 @@
   const OSH = {file: '', open: false, text: '', err: null, detail: '', list: null, pick: 0, who: '', slot: '', allow: false, allowSet: false, autoAllow: null, check: null, checking: false, reading: null, src: ''};
   const oshErr = {share_empty: 'Paste a code first, or open an outfit file.',
     share_too_long: 'That is too long to be an outfit code. Outfit codes are under 1,000 characters.',
-    share_not_code: 'That isn’t an outfit code. Outfit codes start with SG1-L- (Lucia) or SG1-J- (Jason).',
+    share_not_code: 'That isn’t an outfit code. Outfit codes start with INF1-L- (Lucia) or INF1-J- (Jason).',
     share_version: 'This code or file was made by a newer version of InfamousGTA6 Editor. Update InfamousGTA6 Editor, then try again.',
     share_checksum: 'This code doesn’t add up: a character is wrong or missing. Copy the whole code again and paste it.',
     share_bad_code: 'This code adds up, but what is in it isn’t a valid outfit, so it wasn’t read.',
@@ -10490,7 +10490,7 @@
     }
     if (o && o.character === who && !OSH.check && !OSH.checking) oshCheck(s.file, who);
     const input = `<div class="osh-in"><label class="osh-lab" for="osh-code">Outfit or Creator code</label>
-        <textarea id="osh-code" class="in" data-osh="code" rows="3" placeholder="VO-XXXX-XXXX, VC-XXXX-XXXX, or SG1-L-..." spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(OSH.text)}</textarea>
+        <textarea id="osh-code" class="in" data-osh="code" rows="3" placeholder="VO-XXXX-XXXX, VC-XXXX-XXXX, or INF1-L-..." spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(OSH.text)}</textarea>
         <div class="row"><button type="button" class="btn small primary" data-act="osh-read">${ic('search')}<span>Read the code</span></button>
           <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Browse Showcase</span></button>
           <label class="btn small quiet file-btn">${ic('upload')}<span>Open outfit file (.json / .xml)</span><input type="file" accept=".json,.xml,application/json,application/xml,text/xml" data-osh="file" class="vh"></label>
@@ -10553,7 +10553,7 @@
       }
     }
     return `<section class="osh-imp" aria-labelledby="osh-h"><div class="w3e-sec-h"><h4 class="w3e-h" id="osh-h">Import a shared outfit</h4></div>
-      <p class="w3e-fine">Paste a short Showcase code (<code>VO-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>SG1-</code> code, or open an outfit file (.sgoutfit.json or .xml). You see the outfit and what the check says before anything changes.</p>
+      <p class="w3e-fine">Paste a short Showcase code (<code>VO-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>INF1-</code> code, or open an outfit file (.infamous.json or .xml). You see the outfit and what the check says before anything changes.</p>
       ${input}${err}${prev}</section>`;
   }
   async function onShare(a, b) {
@@ -12051,7 +12051,7 @@
     + Object.values(gaDraft(file).shared || {}).filter(x => x.spot).length;
 
   // ---- Share a car and Import a shared car (engine/vehicleshare.py, docs/vehicle-share.md; EXPERIMENTAL: two
-  // shared cars loaded on one PS5, docs/vehicle-share.md "PS5 test"). A parked car with a record of its own shares as a code (SGV1-..., to paste in a chat) or a .sgvehicle.json
+  // shared cars loaded on one PS5, docs/vehicle-share.md "PS5 test"). A parked car with a record of its own shares as a code (SGV1-..., to paste in a chat) or a .infamous.json
   // file: its model and configuration, every part word, the rows under it (mod items, upgrades, wear, the trunk), its
   // plate and its name in the phone app; never the save's own identities, trackers or the trunk's cargo. A code or file
   // is someone else's input: the engine reads it (POST /api/garage/import), the page shows it with InfamousGTA6 Editor's checks
@@ -12062,7 +12062,7 @@
   const vshErr = {
     share_empty: 'Paste a code first, or open a vehicle file.',
     share_too_long: 'That is too long to be a vehicle code.',
-    share_not_code: 'That isn’t a vehicle code. Vehicle codes start with SGV1-.',
+    share_not_code: 'That isn’t a vehicle code. Vehicle codes start with INFV1-.',
     share_outfit_code: 'That is an outfit code. Import it in the Outfit editor, under Wardrobe.',
     share_version: 'This code or file was made by a newer version of InfamousGTA6 Editor. Update InfamousGTA6 Editor, then try again.',
     share_checksum: 'This code doesn’t add up: a character is wrong or missing. Copy the whole code again and paste it.',
@@ -12122,7 +12122,7 @@
   function vshDownload(text, base) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
-    link.download = `${String(base || 'car').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'car'}.sgvehicle.json`;
+    link.download = `${String(base || 'car').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'car'}.infamous.json`;
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
@@ -12268,7 +12268,7 @@
     const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file);
     if (VSH.file !== s.file) vshReset(s.file);
     const input = `<div class="osh-in"><label class="osh-lab" for="vsh-code">Vehicle or Creator code</label>
-        <textarea id="vsh-code" class="in" data-vsh="code" rows="3" placeholder="VV-XXXX-XXXX, VC-XXXX-XXXX, or SGV1-..." spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(VSH.text)}</textarea>
+        <textarea id="vsh-code" class="in" data-vsh="code" rows="3" placeholder="VV-XXXX-XXXX, VC-XXXX-XXXX, or INFV1-..." spellcheck="false" autocomplete="off" autocapitalize="off" data-no-i18n>${esc(VSH.text)}</textarea>
         <div class="row"><button type="button" class="btn small primary" data-act="vsh-read">${ic('search')}<span>Read the code</span></button>
           <button type="button" class="btn small quiet" data-act="showcase-open">${ic('grid')}<span>Browse Showcase</span></button>
           <label class="btn small quiet file-btn">${ic('upload')}<span>Open vehicle file (.json / .xml)</span><input type="file" accept=".json,.xml,application/json,application/xml,text/xml" data-vsh="file" class="vh"></label>
@@ -12312,7 +12312,7 @@
         ${v.shareable && v.key ? vshMenu(v.key, label) : `<span class="w3e-fine vsh-why" title="${esc(T(vshSays(why)))}">${esc(T(VSH_WHY_SHORT[why] || 'Can’t be shared'))}</span>`}</li>`;
     }).join('');
     return `<div class="group vsh"><div class="section-head"><h3>Import a shared car</h3>${riskTag('share')}
-        <p>Paste a short Showcase code (<code>VV-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>SGV1-</code> code, or open a vehicle file (<code>.sgvehicle.json</code> or <code>.xml</code>). You see the car and what InfamousGTA6 Editor’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
+        <p>Paste a short Showcase code (<code>VV-XXXX-XXXX</code>), a Creator Code (<code>VC-XXXX-XXXX</code>), a raw <code>INFV1-</code> code, or open a vehicle file (<code>.infamous.json</code> or <code>.xml</code>). You see the car and what InfamousGTA6 Editor’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
       ${input}${xmlPick}${err}${prev}${pending}</div>
       <div class="group vsh"><div class="section-head"><h3>Share your cars</h3>${riskTag('share')}
         <p>A code holds a parked car’s model and configuration, every part (paint, rims, body kit, roof, lights…), its upgrades and mod rows, its plate and its name in the phone app. Never your save’s own identities, trackers or what is in the trunk.</p></div>
@@ -12447,9 +12447,9 @@
       const pLabel = gaPropText(X.props.get(pid));
       return `<optgroup label="${esc(pLabel)}">${sps.sort((a, b) => a.index - b.index).map(sp => `<option value="${esc(sp.id)}"${LXML.spot === sp.id ? ' selected' : ''}>${esc(pLabel)} · Spot ${sp.index + 1} (Empty)</option>`).join('')}</optgroup>`;
     }).join('');
-    const models = [...(X.models || [])].filter(m => m.model && m.tag !== 'edition').sort((a, b) => (a.label || a.name || '').localeCompare(b.label || b.name || ''));
-    if (!models.some(m => m.model === LXML.model)) LXML.model = models.find(m => m.model === '1044926f')?.model || models[0]?.model || '';
-    const modelOpts = models.map(m => `<option value="${esc(m.model)}"${LXML.model === m.model ? ' selected' : ''}>${esc(m.label || m.name)}${m.class ? ` (${esc(m.class)})` : ''}</option>`).join('');
+    const models = [...(X.models || [])].filter(m => m.model && (m.tag !== 'edition' || m.model === LXML.autoModel?.model)).sort((a, b) => (a.label || a.name || '').localeCompare(b.label || b.name || ''));
+    if (!models.some(m => m.model === LXML.model)) LXML.model = '';          // no car known: the player picks, never a default
+    const modelOpts = `<option value="">— Choose the car —</option>` + models.map(m => `<option value="${esc(m.model)}"${LXML.model === m.model ? ' selected' : ''}>${esc(m.label || m.name)}${m.class ? ` (${esc(m.class)})` : ''}</option>`).join('');
     const expOpts = allRecCars.map(v => {
       const nm = v.appName || X.byId.get(v.model)?.label || v.label || v.model;
       const where = v.spotId ? gaSpotWords(s.file, v.spotId) : 'Stored';
@@ -12457,9 +12457,10 @@
     }).join('');
     const p = LXML.parsed;
     const autoHit = LXML.autoModel;
-    const showModelPicker = !!LXML.spot && (!autoHit || LXML.overrideModel);
+    const sure = !!autoHit && autoHit.method !== 'guess';
+    const showModelPicker = !!LXML.spot && (!sure || LXML.overrideModel);
     const extraBadges = p ? [
-      autoHit ? `Auto-detected: ${autoHit.label}` : '',
+      sure ? `Car: ${autoHit.label}` : autoHit ? `Best guess: ${autoHit.label} (check it)` : p.modelRaw ? 'Car not recognised' : '',
       p.plate ? `Plate: ${p.plate}` : '',
       p.neonName ? `Neon: ${p.neonName}` : '',
       p.dirtPct != null ? `Dirt: ${p.dirtPct}%` : '',
@@ -12490,9 +12491,9 @@
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
             <label class="ga-sel"><span>Apply to Existing Vehicle (Exact-Strip)</span><select data-lxml="target">${targetOpts || '<option value="">No editable vehicles in save</option>'}</select></label>
             <label class="ga-sel"><span>Or Spawn into Empty Spot</span><select data-lxml="spot"><option value="">— Apply to Existing Car Above —</option>${spotOpts}</select></label>
-            ${LXML.spot && autoHit && !LXML.overrideModel ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(74,222,128,.35);background:rgba(34,197,94,.08);font-size:12px"><span>Spawning as auto-detected <strong>${esc(autoHit.label)}</strong></span><button type="button" class="btn small quiet" data-act="ga-lxml-override">Override model</button></div>` : ''}
-            ${showModelPicker ? `<label class="ga-sel"><span>Base Model ${autoHit ? '(Manual Override)' : '(Not in XML — pick chassis)'}</span><select data-lxml="model">${modelOpts}</select></label>` : ''}
-            <button type="button" class="btn small primary" data-act="ga-lxml-apply"${p && (LXML.spot ? LXML.model : LXML.target) ? '' : ' disabled'}>${ic('check')}<span>${LXML.spot ? `Stage XML Spawn${autoHit && !LXML.overrideModel ? ` (${autoHit.label})` : ''} into Empty Spot` : 'Stage Exact XML Parts on Chosen Car'}</span></button>
+            ${LXML.spot && sure && !LXML.overrideModel ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(74,222,128,.35);background:rgba(34,197,94,.08);font-size:12px"><span>Spawning as <strong>${esc(autoHit.label)}</strong></span><button type="button" class="btn small quiet" data-act="ga-lxml-override">Override model</button></div>` : ''}
+            ${showModelPicker ? `<label class="ga-sel"><span>Base Model ${sure ? '(Manual Override)' : autoHit ? '(best guess — check it, your choice is remembered)' : '(not recognised — pick the car, your choice is remembered)'}</span><select data-lxml="model">${modelOpts}</select></label>` : ''}
+            <button type="button" class="btn small primary" data-act="ga-lxml-apply"${p && (LXML.spot ? LXML.model : LXML.target) ? '' : ' disabled'}>${ic('check')}<span>${LXML.spot ? `Stage XML Spawn${sure && !LXML.overrideModel ? ` (${autoHit.label})` : ''} into Empty Spot` : 'Stage Exact XML Parts on Chosen Car'}</span></button>
           </div>
         </div>
         <div style="padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(16,10,12,.72);display:flex;flex-direction:column;gap:10px">
@@ -13074,7 +13075,7 @@
   const GA_UNDERGLOW_WORDS = ['52b492a1', '15ceb2aa']; // Underglow Front, Underglow Back
   const GA_UNDERGLOW_SWATCHES = [
     { id: 'hellfire-red', name: 'Hellfire Red', hex: '#ff2a2a' },
-    { id: 'vice-pink', name: 'Vice Pink', hex: '#ff2d95' },
+    { id: 'vice-pink', name: 'Infamous Pink', hex: '#ff2d95' },
     { id: 'ocean-cyan', name: 'Ocean Cyan', hex: '#00e5ff' },
     { id: 'electric-blue', name: 'Electric Blue', hex: '#2979ff' },
     { id: 'toxic-lime', name: 'Toxic Lime', hex: '#39ff14' },
@@ -14743,8 +14744,8 @@
     add: ['Put a new car in one of your free spots.', ['Find a car', 'Select Add', 'Check its spot under Cars to add', GA3_SAVE]],
     police: ['Add police cars, fire trucks and ambulances.', ['Pick a look', 'Select Add', GA3_SAVE]],
     special: ['Add edition cars, standout looks and special vehicles.', ['Pick a car', 'Select Add', GA3_SAVE]],
-    props: ['Give your save garages and properties, so you have more spots.', ['Turn on a garage or property', GA3_SAVE]],
-    share: ['Share your modded cars with short VV- codes, or import a shared car into a free garage spot.', ['Share a car or paste a VV- / VC- / SGV1- code', 'Check its parts and pick a garage spot', GA3_SAVE]],
+    props: ['Get more garages and properties, so you have more spots.', ['Turn on a garage or property', GA3_SAVE]],
+    share: ['Share your modded cars with short VV- codes, or import a shared car into a free garage spot.', ['Share a car or paste a VV- / VC- / INFV1- code', 'Check its parts and pick a garage spot', GA3_SAVE]],
     flying: ['Import PS5-verified Modded Vehicles (Flying Boats & Invisible Car) directly into any garage or parking spot — click Preview to see each build in-game.', ['Click Preview on any card to inspect the PS5 screenshot', 'Pick an empty garage or parking spot (or a car to replace) and click + Add to Garage / Spot', GA3_SAVE]],
   };
   // the changes waiting on a spot: a car picked for it, a parked car removed, replaced or changed
@@ -15437,7 +15438,7 @@
   // (the game drops a plate whose last position is blank; #161). More than 3 in the right box makes one block of 7 or 8
   // with the left box, across the emblem and ending at position 8 (PLATE BLOCK: PAR + TYGRL is PARTYGRL). Built on
   // NexusRisen's pull request #38 and HelloMoon-1's #41
-  const GA_HALF = 3, GA_GAP = 2, GA_DONOR = 'VIC  CUS';                // garage.py's PLATE_HALF, PLATE_GAP and DONOR_PLATE
+  const GA_HALF = 3, GA_GAP = 2, GA_DONOR = 'INF  666';                // garage.py's PLATE_HALF, PLATE_GAP and DONOR_PLATE
   const GA_LEN = 2 * GA_HALF + GA_GAP;
   const gaLay = (l, r) => r.length > GA_HALF ? (l + r).padStart(GA_LEN)                                // the plate's 8 positions
     : l.padEnd(GA_HALF) + ' '.repeat(GA_GAP) + r.padStart(GA_HALF);
@@ -17002,7 +17003,7 @@
     ]],
     ['Yellows & Golds', [
       ['Race Yellow', '#f4c616'], ['Taxi Yellow', '#e7ae1b'], ['Dew Yellow', '#d9e038'], ['Pure Gold', '#c79f3b'], ['Brushed Gold', '#b08b36'],
-      ['Vice Amber', '#f29f24'], ['Solar Flare', '#ffbe2e'], ['Lemon Drop', '#e5df55'], ['Champagne Gold', '#b8a06a'], ['Bronze Gold', '#8a6b32'],
+      ['Infamous Amber', '#f29f24'], ['Solar Flare', '#ffbe2e'], ['Lemon Drop', '#e5df55'], ['Champagne Gold', '#b8a06a'], ['Bronze Gold', '#8a6b32'],
     ]],
     ['Greens', [
       ['Racing Green', '#14442b'], ['Everglade Green', '#1f5e3e'], ['Sea Green', '#2e8b76'], ['Lime Green', '#62d132'], ['Acid Green', '#9be22b'],
@@ -17013,7 +17014,7 @@
       ['Miami Surf', '#38bdf8'], ['Ocean Teal', '#0f7490'], ['Nautical Blue', '#2a4a73'], ['Ice Blue', '#99d6f5'], ['Harbor Blue', '#3e6990'],
     ]],
     ['Purples & Pinks', [
-      ['Pure Violet', '#8b3dff'], ['Vice Purple', '#7c2ae8'], ['Schafter Purple', '#4b237a'], ['Midnight Purple', '#2c154a'], ['Electric Lavender', '#b47aff'],
+      ['Pure Violet', '#8b3dff'], ['Infamous Purple', '#7c2ae8'], ['Schafter Purple', '#4b237a'], ['Midnight Purple', '#2c154a'], ['Electric Lavender', '#b47aff'],
       ['Hot Pink', '#ff2d95'], ['Flamingo Pink', '#ff6eb4'], ['Neon Magenta', '#e11d8a'], ['Coral Pink', '#ff7c8e'], ['Bubblegum', '#f49ac2'],
     ]],
     ['Browns & Metals', [
@@ -18888,7 +18889,7 @@
       const addLiveText = none ? (gaStandout(gaIndex(G), a)?.plate || GA_DONOR) : gaLay(l, r);
       for (const elLive of $$(`[data-vc-plate-live="${CSS.escape(addLiveKey)}"]`)) {
         const tmp = document.createElement('div');
-        tmp.innerHTML = vcPlateBadge(addLiveText || 'VIC  CUS', '', 'hero', addLiveKey, !none);
+        tmp.innerHTML = vcPlateBadge(addLiveText || 'INF  666', '', 'hero', addLiveKey, !none);
         if (tmp.firstElementChild) elLive.replaceWith(tmp.firstElementChild);
       }
     }
@@ -18923,7 +18924,7 @@
       for (const elLive of $$(`[data-vc-plate-live="${CSS.escape(v.key)}"]`)) {
         const isHero = elLive.classList.contains('vc-plate--hero');
         const tmp = document.createElement('div');
-        tmp.innerHTML = vcPlateBadge(liveText || 'VIC  CUS', liveDesign, isHero ? 'hero' : 'mini', v.key, !!g.plates[v.key]);
+        tmp.innerHTML = vcPlateBadge(liveText || 'INF  666', liveDesign, isHero ? 'hero' : 'mini', v.key, !!g.plates[v.key]);
         if (tmp.firstElementChild) elLive.replaceWith(tmp.firstElementChild);
       }
       const rst = document.getElementById('ga-plate-reset-' + v.key);
@@ -26919,6 +26920,7 @@
         g.exp = true;
         if (LXML.spot) {
           if (!LXML.model) { toast('Pick a base vehicle model for the spawned XML build.', 'bad'); return; }
+          if (/^0x[0-9a-f]{16}$/i.test(p.modelRaw || '')) api('/api/garage/xml-learn', {code: p.modelRaw, model: LXML.model}).catch(() => {});
           const X = gaIndex(G);
           const mObj = X.byId.get(LXML.model);
           const needsSlot = mObj && ['Aircraft', 'Watercraft', 'Trains', 'Trailers'].includes(mObj.class);
@@ -29104,6 +29106,7 @@
       const autoMatchModel = parsed => {
         LXML.autoModel = null;
         LXML.overrideModel = false;
+        LXML.model = '';
         if (!parsed) return;
         const s = slotOf(S.slot), G = s && S.garage[s.file];
         const models = G ? (gaIndex(G).models || []) : [];
@@ -29113,7 +29116,8 @@
           || models.find(m => m.model && nm && ((m.label && nm.includes(m.label.toLowerCase())) || (m.name && nm.includes(m.name.toLowerCase()))));
         if (hit) {
           LXML.model = hit.model;
-          LXML.autoModel = { model: hit.model, label: hit.label || hit.name || hit.model, method: 'local' };
+          const byId = mr === hit.model.toLowerCase();
+          LXML.autoModel = { model: hit.model, label: hit.label || hit.name || hit.model, method: byId ? 'exact' : 'guess' };
         }
         // Always ask the Python engine to resolve 64-bit Leonida UIDs & infer exact chassis from <Part> hashes
         const snapRaw = LXML.raw;
@@ -29121,7 +29125,7 @@
           if (LXML.raw !== snapRaw) return;
           if (res?.ok && res.model) {
             LXML.model = res.model;
-            LXML.autoModel = { model: res.model, label: res.label || res.model, method: res.method || 'parts' };
+            LXML.autoModel = { model: res.model, label: res.label || res.model, method: res.method || 'guess' };
             gaRender();
           }
         }).catch(() => {});
@@ -29157,7 +29161,7 @@
       }
       if (k === 'target') { LXML.target = el.value || ''; gaRender(); return; }
       if (k === 'spot') { LXML.spot = el.value || ''; gaRender(); return; }
-      if (k === 'model') { LXML.model = el.value || ''; return; }
+      if (k === 'model') { LXML.model = el.value || ''; gaRender(); return; }
       if (k === 'exp-key') { LXML.expKey = el.value || ''; return; }
       if (k === 'exp-name') { LXML.expName = el.value; return; }
       if (k === 'exp-author') { LXML.expAuthor = el.value; return; }
