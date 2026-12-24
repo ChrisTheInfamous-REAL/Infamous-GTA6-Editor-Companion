@@ -537,7 +537,7 @@ def check_glb(data, meshopt=True):
     return True
 
 
-_ASSET_REL_RE = re.compile(r'^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_./-]{0,220}\.(?:json|glb|webp|png|jpg|jpeg)$')
+_ASSET_REL_RE = re.compile(r'^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_./@-]{0,220}\.(?:json|glb|webp|png|jpg|jpeg)$')
 _ASSET_CTYPE = {
     '.json': 'application/json; charset=utf-8',
     '.glb': 'model/gltf-binary',

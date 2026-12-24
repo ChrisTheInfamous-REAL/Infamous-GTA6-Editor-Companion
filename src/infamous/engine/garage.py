@@ -5702,7 +5702,7 @@ def _build(v, ctx, gives, adds, upgrades=()):
         if a.get('police_kit'):
             rec_src, pk_rows = _police_kit_for_build(mh, rec_src, a['police_kit'])
             if pk_rows:
-                add_rows.extend(pk_rows)
+                mod_rows = list(mod_rows) + pk_rows     # written under the car with its other parts
         if a.get('siren'):                              # LIGHTS AND SIREN on an added police car (EXPERIMENTAL)
             if rec_src is None:
                 raise fl.FeatureError('mod_no_record')

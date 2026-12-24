@@ -80,6 +80,15 @@ class CoreEditTests(unittest.TestCase):
         self.assertGreater(max(len(items._column(i[items.money.K_ITEMS])) for i in items.guns._inventories(fl.Save(big).text(items.SEC))[1]),4095)
         self.assertTrue(weapongiver.read(big)['ok'])
 
+    def test_a_strength_stat_edit_also_moves_the_physique(self):
+        import money,physique
+        ents,secs,*_=money._load(self.save)
+        row=fl.Stats(secs[money._sec(ents,money.SEC_STAT)]).row('currentlevel','muscle',physique.OWNERS['Lucia'])
+        edit={k:row[k] for k in ('group','row','base','qual','owner','value')}
+        edit['newValue']=2 if row['value']!=2 else 1
+        log=savedit.apply(self.save,{'stats':[edit]})[1]
+        self.assertGreater(len(log),1,'only the stat row changed: the physique was not synced')
+
     def test_teleport_rejects_off_map_coordinates(self):
         with self.assertRaises(tabextras.TabExtrasError):
             tabextras.apply_teleport(self.save,999999,0,0)

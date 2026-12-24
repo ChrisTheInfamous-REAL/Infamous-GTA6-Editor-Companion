@@ -91,7 +91,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 GT_DIR = DATA / 'authorizations'
-VERSION = '1.0.15'            # the app's one version (app/package.json)
+VERSION = '1.0.16'            # the app's one version (app/package.json)
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -367,202 +367,139 @@ def _fresh_infamous_cfg():
     return CFG
 
 
-def _npc_apply_save(slot_file, b64_data):
-    """Write edited JSAV bytes returned by Infamous's Custom NPC Builder back into Studio's active slot."""
-    import base64
+def _tool_slot(slot_file):
     slot = slot_by_file(slot_file) if STATE.get('session') else None
     if not slot:
         raise Fail('no_slot', 'No active save slot is open in Studio.')
+    return slot
+
+
+def _pristine(slot):
+    """Where the save as it was opened is kept once a tool has changed the working copy (Restore puts it back)."""
+    return Path(STATE['session']) / 'pristine' / Path(slot['dir']).name / slot['inner']
+
+
+def _tool_commit(slot, new_base, label, action):
+    """Keep an apply-now tool's result. The tool ran on the working copy (slot['dir'], what every tab reads and every
+    Save edits starts from); the edits already saved are put back on top of its result, so neither undoes the other.
+    Nothing is written when they no longer fit. Returns the save's bytes with both."""
+    if not isinstance(new_base, (bytes, bytearray)) or len(new_base) < 16 or bytes(new_base[:4]) != b'JSAV':
+        raise Fail('bad_request', 'The edit returned invalid JSAV bytes.')
+    new_base = bytes(new_base)
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy', 'Wait for the current task to finish, then try again.')
+    applied = slot.get('applied') or {}
+    out, plog = new_base, []
+    if applied:
+        try:
+            out, plog = savedit.apply(new_base, applied)
+        except money.SaveError as e:
+            raise Fail('bad_request', 'This clashes with edits you already saved (%s). Nothing was changed: restore the '
+                       'original save, use this tool first, then make your other edits.' % e) from e
+    sess = Path(STATE['session'])
+    keep = _pristine(slot)
+    if not keep.is_file():
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        keep.write_bytes(slot_bytes(slot))
+    (Path(slot['dir']) / slot['inner']).write_bytes(new_base)
+    tools = [x for x in slot.get('tools') or [] if x != label] + [label]
+    log_all = plog + [{'what': 'raw', 'label': x} for x in tools]
+    with LOCK:
+        CACHE.clear()
+        slot['tools'] = tools
+    if STATE.get('localEdit'):
+        folder = sess / 'edited'
+        folder.mkdir(parents=True, exist_ok=True)
+        out = money.repad(out)
+        (folder / slot['inner']).write_bytes(out)
+        with LOCK:
+            slot.update(modified=True, applied=applied, changes=summarize(log_all))
+            enc_refresh()
+    else:                                       # a PS5 save: encrypted and imported, as Save edits does, so Send has it
+        mod = sess / 'mod' / Path(slot['dir']).name
+        if mod.exists():
+            shutil.rmtree(mod)
+        shutil.copytree(slot['dir'], mod)
+        (mod / slot['inner']).write_bytes(out)
+        ready = {'slot': slot, 'mod': mod, 'edits': applied, 'plog': log_all, 'dated': date_edited(mod, slot['file'])}
+
+        def finish():
+            patch_finish(ready)
+            stage('ready_to_upload')
+        start_job('patch', finish)
+    record_recent_slot(slot, action=action, mirror_downloads=False)
+    return out
+
+
+def _npc_apply_save(slot_file, b64_data):
+    """Keep the edited JSAV bytes returned by Infamous's Custom NPC Builder."""
+    import base64
+    slot = _tool_slot(slot_file)
     raw = base64.b64decode(str(b64_data or ''))
     if len(raw) < 16 or len(raw) > 8 * 1024 * 1024 or raw[:4] != b'JSAV':
         raise Fail('bad_request', 'Edited save from Custom NPC Builder is not a valid JSAV file.')
-    sess = Path(STATE['session'])
-    if STATE.get('localEdit'):
-        ed_dir = sess / 'edited'
-        ed_dir.mkdir(parents=True, exist_ok=True)
-        (ed_dir / slot['inner']).write_bytes(raw)
-    else:
-        mod_dir = sess / 'mod' / Path(slot['dir']).name
-        mod_dir.mkdir(parents=True, exist_ok=True)
-        (mod_dir / slot['inner']).write_bytes(raw)
-    # Also update working copy in slot['dir'] so all Studio tabs read the updated NPC immediately
-    (Path(slot['dir']) / slot['inner']).write_bytes(raw)
-    with LOCK:
-        CACHE.clear()
-        slot['edited'] = True
-        chg = list(slot.get('changes') or [])
-        if "Infamous's NPC Builder" not in chg:
-            chg.append("Infamous's NPC Builder")
-        slot['changes'] = chg
-    record_recent_slot(slot, action='npc_builder', mirror_downloads=False)
-    return {'ok': True, 'file': slot['file'], 'bytes': len(raw)}
+    out = _tool_commit(slot, raw, "Infamous's NPC Builder", 'npc_builder')
+    return {'ok': True, 'file': slot['file'], 'bytes': len(out)}
 
 
 def _mareanpc_apply_save(slot_file, raw, summary=''):
-    """Write validated JSAV v3 bytes produced by the local 2,381-look WASM NPC engine into Studio's active slot."""
-    slot = slot_by_file(slot_file) if STATE.get('session') else None
-    if not slot:
-        raise Fail('no_slot', 'No active save slot is open in Studio.')
+    """Keep the validated JSAV v3 bytes produced by the local 2,381-look WASM NPC engine."""
+    slot = _tool_slot(slot_file)
     if not isinstance(raw, (bytes, bytearray)) or len(raw) < 16 or len(raw) > 8 * 1024 * 1024 or bytes(raw[:4]) != b'JSAV':
         raise Fail('bad_request', 'Edited save from local NPC Swapper is not a valid JSAV v3 file.')
-    raw = bytes(raw)
-    sess = Path(STATE['session'])
-    if STATE.get('localEdit'):
-        ed_dir = sess / 'edited'
-        ed_dir.mkdir(parents=True, exist_ok=True)
-        (ed_dir / slot['inner']).write_bytes(raw)
-    else:
-        mod_dir = sess / 'mod' / Path(slot['dir']).name
-        mod_dir.mkdir(parents=True, exist_ok=True)
-        (mod_dir / slot['inner']).write_bytes(raw)
-    (Path(slot['dir']) / slot['inner']).write_bytes(raw)
     label = (str(summary or '').strip()[:120]) or 'NPC Swap (2,381-look engine)'
-    with LOCK:
-        CACHE.clear()
-        slot['edited'] = True
-        chg = list(slot.get('changes') or [])
-        if label not in chg:
-            chg.append(label)
-        slot['changes'] = chg
-    record_recent_slot(slot, action='npc_swap_wasm', mirror_downloads=False)
-    return {'ok': True, 'file': slot['file'], 'bytes': len(raw), 'label': label}
+    out = _tool_commit(slot, raw, label, 'npc_swap_wasm')
+    return {'ok': True, 'file': slot['file'], 'bytes': len(out), 'label': label}
 
 
 def _weapongiver_apply_save(slot_file, who, spec_ids):
-    """Apply Weapons Library v2 Extended (225 weapons + 130 named finishes + roster unlocks) into Studio's active slot."""
+    """Apply Weapons Library v2 Extended (225 weapons + 130 named finishes + roster unlocks) to the open save."""
     import weapongiver
-    slot = slot_by_file(slot_file) if STATE.get('session') else None
-    if not slot:
-        raise Fail('no_slot', 'No active save slot is open in Studio.')
-    raw = slot_latest_bytes(slot)
+    slot = _tool_slot(slot_file)
     try:
-        out, info = weapongiver.apply(raw, who, spec_ids)
+        new, info = weapongiver.apply(slot_bytes(slot), who, spec_ids)
     except weapongiver.GiverError as e:
         raise Fail('bad_request', str(e)) from e
-    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
-        raise Fail('bad_request', 'Weapon Giver v2 returned invalid JSAV bytes.')
-    out = bytes(out)
-    sess = Path(STATE['session'])
-    if STATE.get('localEdit'):
-        ed_dir = sess / 'edited'
-        ed_dir.mkdir(parents=True, exist_ok=True)
-        (ed_dir / slot['inner']).write_bytes(out)
-    else:
-        mod_dir = sess / 'mod' / Path(slot['dir']).name
-        mod_dir.mkdir(parents=True, exist_ok=True)
-        (mod_dir / slot['inner']).write_bytes(out)
-    (Path(slot['dir']) / slot['inner']).write_bytes(out)
     who_nm = 'Jason' if who == 'jason' else 'Lucia'
     label = f"Full Armory v2 ({who_nm}: +{info['added']} weapon{'s' if info['added'] != 1 else ''})"
-    with LOCK:
-        CACHE.clear()
-        slot['edited'] = True
-        chg = list(slot.get('changes') or [])
-        if label not in chg:
-            chg.append(label)
-        slot['changes'] = chg
-    record_recent_slot(slot, action='weapongiver_v2', mirror_downloads=False)
+    out = _tool_commit(slot, new, label, 'weapongiver_v2')
     return {'ok': True, 'file': slot['file'], 'bytes': len(out), 'label': label, 'added': info['added'], 'who': who, 'data': weapongiver.read(out)}
 
 
 def _tabextras_mut_save(slot_file, op_label, fn):
-    """Apply a Tab Extras mutation (100% completion, world-map teleport, full fog reveal) into Studio's active slot."""
+    """Apply a tabextras mutation to the open save."""
     import tabextras
-    slot = slot_by_file(slot_file) if STATE.get('session') else None
-    if not slot:
-        raise Fail('no_slot', 'No active save slot is open in Studio.')
-    raw = slot_latest_bytes(slot)
+    slot = _tool_slot(slot_file)
     try:
-        out, info = fn(raw)
+        new, info = fn(slot_bytes(slot))
     except tabextras.TabExtrasError as e:
         raise Fail('bad_request', str(e)) from e
-    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
-        raise Fail('bad_request', 'Edit returned invalid JSAV bytes.')
-    out = bytes(out)
-    sess = Path(STATE['session'])
-    if STATE.get('localEdit'):
-        ed_dir = sess / 'edited'
-        ed_dir.mkdir(parents=True, exist_ok=True)
-        (ed_dir / slot['inner']).write_bytes(out)
-    else:
-        mod_dir = sess / 'mod' / Path(slot['dir']).name
-        mod_dir.mkdir(parents=True, exist_ok=True)
-        (mod_dir / slot['inner']).write_bytes(out)
-    slot['edited'] = True
-    slot['editedAt'] = time.time()
-    slot['editedWhat'] = op_label
-    if isinstance(slot.get('log'), list):
-        slot['log'].append(op_label)
-    if STATE.get('localEdit'):
-        slot['localBytes'] = out
+    out = _tool_commit(slot, new, op_label, 'tab_extras')
     return {'ok': True, 'label': op_label, 'info': info, 'data': tabextras.read(out)}
 
 
 def _garageextras_mut_save(slot_file, op_label, fn):
-    """Apply a Garage Extras mutation (rim, curated build, tracker cleanup, modshop teleport) into Studio's active slot."""
+    """Apply a garageextras mutation to the open save."""
     import garageextras
-    slot = slot_by_file(slot_file) if STATE.get('session') else None
-    if not slot:
-        raise Fail('no_slot', 'No active save slot is open in Studio.')
-    raw = slot_latest_bytes(slot)
+    slot = _tool_slot(slot_file)
     try:
-        out, info = fn(raw)
+        new, info = fn(slot_bytes(slot))
     except garageextras.GarageExtrasError as e:
         raise Fail('bad_request', str(e)) from e
-    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
-        raise Fail('bad_request', 'Garage edit returned invalid JSAV bytes.')
-    out = bytes(out)
-    sess = Path(STATE['session'])
-    if STATE.get('localEdit'):
-        ed_dir = sess / 'edited'
-        ed_dir.mkdir(parents=True, exist_ok=True)
-        (ed_dir / slot['inner']).write_bytes(out)
-    else:
-        mod_dir = sess / 'mod' / Path(slot['dir']).name
-        mod_dir.mkdir(parents=True, exist_ok=True)
-        (mod_dir / slot['inner']).write_bytes(out)
-    slot['edited'] = True
-    slot['editedAt'] = time.time()
-    slot['editedWhat'] = op_label
-    if isinstance(slot.get('log'), list):
-        slot['log'].append(op_label)
-    if STATE.get('localEdit'):
-        slot['localBytes'] = out
+    out = _tool_commit(slot, new, op_label, 'garage_extras')
     return {'ok': True, 'label': op_label, 'info': info, 'data': garageextras.read(out)}
 
 
 def _weapongiver_mut_save(slot_file, who, op_label, fn):
-    """Apply a weapon mod / direct finish / stock reset mutation into Studio's active slot and return refreshed customize + read data."""
+    """Apply a weapon mod / direct finish / stock reset to the open save; the refreshed customize and read data."""
     import weapongiver
-    slot = slot_by_file(slot_file) if STATE.get('session') else None
-    if not slot:
-        raise Fail('no_slot', 'No active save slot is open in Studio.')
-    raw = slot_latest_bytes(slot)
+    slot = _tool_slot(slot_file)
     try:
-        out, info = fn(raw)
+        new, info = fn(slot_bytes(slot))
     except weapongiver.GiverError as e:
         raise Fail('bad_request', str(e)) from e
-    if not isinstance(out, (bytes, bytearray)) or len(out) < 16 or bytes(out[:4]) != b'JSAV':
-        raise Fail('bad_request', 'Weapon edit returned invalid JSAV bytes.')
-    out = bytes(out)
-    sess = Path(STATE['session'])
-    if STATE.get('localEdit'):
-        ed_dir = sess / 'edited'
-        ed_dir.mkdir(parents=True, exist_ok=True)
-        (ed_dir / slot['inner']).write_bytes(out)
-    else:
-        mod_dir = sess / 'mod' / Path(slot['dir']).name
-        mod_dir.mkdir(parents=True, exist_ok=True)
-        (mod_dir / slot['inner']).write_bytes(out)
-    (Path(slot['dir']) / slot['inner']).write_bytes(out)
-    with LOCK:
-        CACHE.clear()
-        slot['edited'] = True
-        chg = list(slot.get('changes') or [])
-        if op_label not in chg:
-            chg.append(op_label)
-        slot['changes'] = chg
-    record_recent_slot(slot, action='weapongiver_v2', mirror_downloads=False)
+    out = _tool_commit(slot, new, op_label, 'weapongiver_v2')
     return {
         'ok': True,
         'file': slot['file'],
@@ -3491,6 +3428,7 @@ def patch_prepare(slot_file, edits):
             log('Skipped: %s' % x['label'])
     if not plog:
         raise Fail('no_change')
+    plog = plog + [{'what': 'raw', 'label': x} for x in slot.get('tools') or []]     # the apply-now tools' changes stay listed
     if slot['file'] == savedit.AUTOSAVE_FILE and len(data) > savedit.AUTOSAVE_MAX:
         # the Autosave goes back into a fixed 2 MiB chives.dat; past this it may not fit a re-pack without compression
         raise Fail('save_autosave_too_big', '%d bytes, at most %d' % (len(data), savedit.AUTOSAVE_MAX), slot=slot['file'])
@@ -6241,14 +6179,14 @@ class H(BaseHTTPRequestHandler):
             slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
             if not slot:
                 return self._send(404, {'ok': False, 'error': 'no_slot'})
-            raw = slot_latest_bytes(slot)
+            raw = slot_bytes(slot)
             return self._send(200, {'ok': True, 'file': slot['file'], 'name': slot['inner'], 'data': base64.b64encode(raw).decode('ascii')})
         if path == '/api/mareanpc/slot':
             q = parse_qs(url.query)
             slot = slot_by_file((q.get('file') or [''])[0]) if STATE.get('session') else None
             if not slot:
                 return self._send(404, {'ok': False, 'error': 'no_slot'})
-            raw = slot_latest_bytes(slot)
+            raw = slot_bytes(slot)
             return self._send(200, raw=raw, ctype='application/octet-stream', headers={'Cache-Control': 'no-store'})
         if path == '/api/tabextras/read':
             import tabextras
@@ -7085,7 +7023,11 @@ class H(BaseHTTPRequestHandler):
                         if sl is None:
                             raise Fail('bad_slot')
                         (Path(STATE['session']) / 'edited' / sl['inner']).unlink(missing_ok=True)
-                        sl.update(modified=False, applied=None, changes=[])
+                        if _pristine(sl).is_file():
+                            shutil.copyfile(_pristine(sl), Path(sl['dir']) / sl['inner'])
+                            _pristine(sl).unlink()
+                            CACHE.clear()
+                        sl.update(modified=False, applied=None, changes=[], tools=[])
                         enc_refresh()
                     xbox_sync()                 # an Xbox cloud save: the download gets back the save it opened with
                     return self._send(200, public_state())

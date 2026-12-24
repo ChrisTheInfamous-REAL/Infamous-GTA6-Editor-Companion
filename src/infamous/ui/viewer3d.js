@@ -1398,7 +1398,8 @@ export class Showroom extends Viewer {
     const worker = async () => {
       while (next < files.length) {
         const i = next++;
-        objs[i] = await this.open(files[i].src, {signal, onProgress: g => { got[i] = g; prog(); }});
+        try { objs[i] = await this.open(files[i].src, {signal, onProgress: g => { got[i] = g; prog(); }}); }
+        catch (e) { if (i === 0 || e?.code !== 'none') throw e; }   // one piece the host doesn't have: the car without it
         if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
       }
     };
@@ -1470,8 +1471,11 @@ export class Showroom extends Viewer {
   // a car fills more of a wide stage than a garment does: frame on its box, not its bounding sphere
   frame() {
     super.frame();
-    const box = new THREE.Box3().setFromObject(this.root, true);
+    const box = this.ownBox();
     if (box.isEmpty()) return;
+    // parts from other cars can be far bigger than this one (a train's wheel set): aim at the car, not at all of it
+    box.getCenter(this.controls.target);
+    this.camera.position.copy(this.controls.target).addScaledVector(this.view, 1);
     const size = box.getSize(new THREE.Vector3()), fov = THREE.MathUtils.degToRad(this.camera.fov);
     const need = Math.max(size.y * 0.5 / Math.tan(fov / 2), Math.max(size.x, size.z) * 0.5 / Math.tan(Math.atan(Math.tan(fov / 2) * this.camera.aspect))) * 1.28;
     const off = this.camera.position.clone().sub(this.controls.target).setLength(Math.max(need, size.length() * 0.62));
@@ -1481,6 +1485,17 @@ export class Showroom extends Viewer {
     this.controls.update();
     this.home = {target: this.controls.target.clone(), position: this.camera.position.clone()};
     this.render();
+  }
+  // the car without what comes from other cars; the whole model when that leaves nothing
+  ownBox() {
+    const box = new THREE.Box3(), v = this.vehicle;
+    if (v?.bodyWrap) {
+      for (const o of [...v.bodyWrap.children, ...v.root.children]) {
+        const part = o.name === 'asm_wheel_pivot' ? o.children[0] : o;
+        if (o !== v.bodyWrap && o.visible && !part?.userData.sgForeign) box.union(new THREE.Box3().setFromObject(o, true));
+      }
+    }
+    return box.isEmpty() ? box.setFromObject(this.root, true) : box;
   }
   // a single-file vehicle (GTA VI Explorer's) gets the same treatment; show() is for vehicles here
   async show(src, o) { return this.loadVehicle(src, o); }
@@ -1656,7 +1671,7 @@ export class Showroom extends Viewer {
   focusZone(zone = 'overview') {
     const car = this.vehicle?.root;
     if (!car || !this.camera || !this.controls) return;
-    const box = new THREE.Box3().setFromObject(car, true);
+    const box = this.ownBox();
     if (box.isEmpty()) return;
     const c = box.getCenter(new THREE.Vector3());
     const sz = box.getSize(new THREE.Vector3());
@@ -1673,7 +1688,9 @@ export class Showroom extends Viewer {
     const p = presets[zone] || presets.overview;
     const endTgt = new THREE.Vector3(c.x + sz.x * p[4], c.y + sz.y * p[5], c.z + sz.z * p[6]);
     const dir = new THREE.Vector3(p[0], p[1], p[2]).normalize();
-    const dist = THREE.MathUtils.clamp(rad * p[3], this.controls.minDistance * 1.1, this.controls.maxDistance * 0.9);
+    // relative to the framed view (frame()), which fits the stage: a fixed multiple of the car's size zoomed past it
+    const framed = this.home ? this.home.position.distanceTo(this.home.target) : rad * 1.32;
+    const dist = THREE.MathUtils.clamp(framed * p[3] / 1.32, this.controls.minDistance * 1.1, this.controls.maxDistance * 0.9);
     const endPos = endTgt.clone().addScaledVector(dir, dist);
     if (this._focusAnim) cancelAnimationFrame(this._focusAnim);
     if (this.spin) this.setSpin(false);

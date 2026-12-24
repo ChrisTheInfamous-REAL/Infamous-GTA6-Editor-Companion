@@ -3870,6 +3870,8 @@
   };
   const NPC_PIECES = new Map();                    // cache of npcpieces.info dicts from outfiteditor & /api/item-code
   const npcCacheAdd = info => { if (info?.id) NPC_PIECES.set(String(info.id).toLowerCase(), info); };
+  // an apply-now tool changed the save: what the tabs had read of it is read again (the unsaved picks stay)
+  const dropRead = f => { for (const k of ['detail', 'stats', 'comp', 'trophies', 'world', 'sd', 'preview', 'items', 'garage']) delete S[k]?.[f]; };
   const draftList = d => ({money: Object.values(d.money), ammo: Object.values(d.ammo), stats: Object.values(d.stats), world: {...(d.world || {})},
                            raw: Object.values(d.raw || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {})),
                            ...(wdCount(d.items) ? {items: {add: Object.values(d.items)}} : {}), ...(rmCount(d.removeItems) ? {removeItems: {remove: Object.values(d.removeItems)}} : {}),
@@ -13167,6 +13169,23 @@
     for (const w of (cur?.addWords || [])) set.add(gaNormHex(w));
     return [...set];
   }
+  // Engine Upgrade Stage 1 to 4 among the handling words: what the car has now and in the save, and one word a stage
+  // (the car's own when it already holds one, else the same donor car's for all four)
+  function geEngineStages(tv, cur) {
+    const K = GA_HMV?.kinds?.engine, out = {current: 0, saved: 0, options: []};
+    if (!K) return out;
+    const stageOf = w => Number(/Engine Upgrade Stage ([1-4])/.exec(GA_HMV.words?.[w]?.[2] || '')?.[1] || 0);
+    const saved = new Set((tv?.recordWords || []).map(gaNormHex)), now = new Set(tv ? gaTuneEffectiveWords(tv, cur) : []);
+    for (const n of [1, 2, 3, 4]) {
+      const all = K.words.filter(w => stageOf(w) === n);
+      const word = all.find(w => now.has(w)) || all.find(w => saved.has(w)) || all.find(w => GA_HMV.words[w][1] === '08852855') || all[0];
+      if (!word) continue;
+      out.options.push([n, word]);
+      if (all.some(w => now.has(w))) out.current = n;
+      if (all.some(w => saved.has(w))) out.saved = n;
+    }
+    return out;
+  }
   function gaTuneRead(words, fam) {
     const R = gaTuneRev();
     const o = { whole: 0, front: 0, rear: 0 };
@@ -14246,7 +14265,7 @@
                       ${staged ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,85,34,.18);color:#fdba74;border:1px solid rgba(255,85,34,.4)">Staged: ${esc(staged.name)} ●</span>` : ''}
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
-                      <input type="search" id="ga-merge-paint-q" value="${esc(S.ga.mergePaintQ || '')}" placeholder="Filter colors..." style="width:120px;padding:3px 7px;font-size:11px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fff" oninput="window.__gaPaintFilter?.(this.value)">
+                      <input type="search" id="ga-merge-paint-q" value="${esc(S.ga.mergePaintQ || '')}" placeholder="Filter colors..." style="width:120px;padding:3px 7px;font-size:11px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fff" data-ga-paint-q>
                       ${[['primary', 'Primary'], ['secondary', 'Secondary'], ['pearl', 'Pearlescent']].map(([lk, ll]) =>
                         `<button type="button" class="btn small${layer === lk ? ' primary' : ' quiet'}" style="padding:2px 8px;font-size:11px" data-act="ga-merge-paintlayer" data-layer="${lk}">${ll}</button>`
                       ).join('')}
@@ -17373,6 +17392,22 @@
           <div class="vc-preset-row" role="group" aria-label="Suspension presets">${GE_SUSP_PRESETS.map(([lbl, map]) => `<button type="button" class="vc-preset-chip" data-act="ge-stance-preset" data-preset="${esc(JSON.stringify(map))}" ${canStance ? '' : 'disabled'}>${esc(lbl)}</button>`).join('')}</div>
           <div class="vc-stance-list">${suspSpecs.map(stanceSliderHtml).join('')}</div>
           <p class="ge-fine">Writes GTA VI’s native <code>cmn_statmod_suspension_lower / raise</code> words directly into Tag-1. Experimental, not tested on a PS5 yet.</p>`;
+      } else if (drill === '__engine') {
+        // a car with no engine slot of its own: Stage 1 to 4 as another car's engine word (studio-handling.json)
+        inspTitle = 'Engine';
+        inspIcon = 'gauge';
+        gaLoadHandling();
+        const st = geEngineStages(pv, pv?.key ? (g.merges?.[pv.key] || {}) : {});
+        inspBody = !st.options.length ? '<p class="ge-fine">Loading engine upgrades…</p>' : `${expHint}
+          <div class="vc-insp-grp">
+            <h5 class="vc-insp-gh">ENGINE UPGRADE</h5>
+            <p class="ge-fine">This car's own engine parts aren't known, so these use another car's engine stage. Experimental, not tested on a PS5.</p>
+            <select data-ga-hmv="engine" data-ge-hmv-key="${esc(pv?.key || '')}" aria-label="Engine upgrade stage" style="width:100%;margin-top:8px" ${pv?.key ? '' : 'disabled'}>
+              <option value="">Factory</option>
+              ${st.options.map(([n, w]) => `<option value="${w}"${st.current === n ? ' selected' : ''}>Engine Upgrade Stage ${n}${st.saved === n ? ' (✓ In save)' : ''}</option>`).join('')}
+            </select>
+          </div>
+          ${pv?.upgradeEdit ? gaUpgradeCtl(s.file, pv, 'ge-car') : ''}`;
       } else if (drill === '__intakes') {
         inspTitle = 'Air Intakes (Torque Steps)';
         inspIcon = 'sliders';
@@ -17495,7 +17530,11 @@
           <div class="vc-insp-grp">
             <h5 class="vc-insp-gh">PERFORMANCE</h5>
             <div class="vc-insp-rows">
-              ${engSl ? drillRow('Engine', partName(engSl, curOf(engSl)), 'engine', Object.prototype.hasOwnProperty.call(picks, 'engine')) : drillRow('Engine', pv?.upgrades?.installed?.includes('engine') ? 'Upgraded' : 'Factory', '__turbo', !!(pv?.key && (g.upgrades?.[pv.key] || []).includes('engine')), !pv?.upgradeEdit)}
+              ${engSl ? drillRow('Engine', partName(engSl, curOf(engSl)), 'engine', Object.prototype.hasOwnProperty.call(picks, 'engine')) : (() => {
+                gaLoadHandling();
+                const st = geEngineStages(pv, pv?.key ? (g.merges?.[pv.key] || {}) : {});
+                return drillRow('Engine', st.current ? `Stage ${st.current}` : pv?.upgrades?.installed?.includes('engine') ? 'Upgraded' : 'Factory', '__engine', st.current !== st.saved, !pv?.key);
+              })()}
               ${trSl ? drillRow('Transmission', partName(trSl, curOf(trSl)), 'transmission', Object.prototype.hasOwnProperty.call(picks, 'transmission')) : drillRow('Transmission', pv?.upgrades?.installed?.includes('transmission') ? 'Upgraded' : 'Factory', '__turbo', !!(pv?.key && (g.upgrades?.[pv.key] || []).includes('transmission')), !pv?.upgradeEdit)}
               ${drillRow('Turbo & supercharger', turboSummary, '__turbo', !!(Object.prototype.hasOwnProperty.call(picks, 'boost') || (pv?.key && (g.upgrades?.[pv.key] || []).length)), !boSl && !pv?.upgradeEdit)}
               ${(() => {
@@ -17981,6 +18020,7 @@
       if (GE.ctl === ctl) { GE.busy = false; GE.loadingKey = ''; GE.ctl = null; }
     }
     geRefresh();
+    const shown = main.querySelector('.ge-msg'); if (shown) shown.textContent = GE.msg;   // never the last progress line
   }
   const geDrop = () => { GE.viewer?.dispose(); GE.viewer = null; GE.el?.remove(); GE.el = null; GE.q = ''; };
   // the WebGL context lost: Simple from now on, the car again on it (on Simple already: it says so and waits for Load)
@@ -20101,8 +20141,8 @@
         </div>
         <p class="note" style="margin:0 0 10px;font-size:0.75rem">Save size: up to <b>8 MB</b> manual (2.08 MB autosave). Inventory: up to <b>8,000</b> slots per character, the most tried on a PS5 (one test).</p>
         ${bar('Save File Size (vs 8 MB Manual Cap)', Math.round((H.sizeBytes || 0) / 1024), Math.round((H.manualLimit || 8388608) / 1024), 'KB')}
-        ${bar('Lucia Inventory Items (Limit ${nf.format(H.itemSafeCap || 8000)})', H.luciaItems || 0, H.itemSafeCap || 8000, 'items')}
-        ${bar('Jason Inventory Items (Limit ${nf.format(H.itemSafeCap || 8000)})', H.jasonItems || 0, H.itemSafeCap || 8000, 'items')}
+        ${bar(`Lucia Inventory Items (Limit ${nf.format(H.itemSafeCap || 8000)})`, H.luciaItems || 0, H.itemSafeCap || 8000, 'items')}
+        ${bar(`Jason Inventory Items (Limit ${nf.format(H.itemSafeCap || 8000)})`, H.jasonItems || 0, H.itemSafeCap || 8000, 'items')}
         ${bar('Parked Garage Vehicles', H.parkedCars || 0, H.maxVehicles || 30, 'vehicles')}
         ${caps ? `<div class="row" style="flex-wrap:wrap;gap:5px;margin-top:8px"><strong style="font-size:0.76rem;color:#ffb4a2">Pocket Caps:</strong>${caps}</div>` : ''}
       </section>`;
@@ -25823,9 +25863,7 @@
             return;
           }
           if (j.data) st.bySlot[s.file] = j.data;
-          delete S.comp[s.file];
-          delete S.world[s.file];
-          delete S.detail[s.file];
+          dropRead(s.file);
           toast(`${j.label || 'Edit'} applied — ready to Download or Send to PS5.`, 'ok');
           poll();
         }).catch(err => {
@@ -25872,8 +25910,7 @@
             return;
           }
           if (j.data) st.bySlot[s.file] = j.data;
-          delete S.garage[s.file];
-          delete S.detail[s.file];
+          dropRead(s.file);
           toast(`${j.label || 'Garage edit'} applied — ready to Download or Send to PS5.`, 'ok');
           poll();
         }).catch(err => {
@@ -25962,8 +25999,7 @@
             delete wg.custByKey[`${s.file}:jason`];
           }
           if (whoForCache && endpoint === 'api/weapongiver/apply') wg.picks[whoForCache] = [];
-          delete S.items[s.file];
-          delete S.detail[s.file];
+          dropRead(s.file);
           toast(`${j.label || 'Weapon edit'} applied — ready to Download or Send to PS5.`, 'ok');
           poll();
         }).catch(err => {
@@ -26777,7 +26813,7 @@
       const g = gaDraft(s.file), list = () => { const m = $('#ga-models'); if (m) m.innerHTML = gaModelList(s, gaPlan(s.file), gaCanAdd(s.file, gaPlan(s.file))); };
       if (a === 'ga-sub') {
         const sub = b.dataset.sub;
-        if (['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'props', 'share', 'flying'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
+        if (['mine', 'studio', 'merge', 'trunks', 'add', 'police', 'special', 'extras', 'props', 'share', 'flying'].includes(sub)) { S.ga.sub = sub; gaRender(); $(`#ga-tab-${sub}`)?.focus({preventScroll: true}); }
         return;
       }
       if (a === 'ga-fly-preview') {
@@ -28286,6 +28322,7 @@
     if (e.target?.matches?.('[data-vc-tip-input]')) { vcTipState.amt = e.target.value; vcSyncTipStudio(e.target.closest('.vc-tip-studio')); return; }
     const el = e.target;
     if (window.VCBackends?.onInput(el)) return;
+    if (el.hasAttribute?.('data-ga-paint-q')) { window.__gaPaintFilter?.(el.value); return; }   // the page's policy blocks inline handlers
     if (el.hasAttribute?.('data-npc-custom')) { window.VCNpcSwap?.updateCustomInput(el); return; }
     if (el.hasAttribute?.('data-npc-slider') && window.VCNpcSwap) {
       const s = slotOf(S.slot), layer = el.getAttribute('data-npc-slider');

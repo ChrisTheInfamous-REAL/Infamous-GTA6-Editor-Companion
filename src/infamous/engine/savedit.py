@@ -668,6 +668,7 @@ def _apply_core(b, edits):
             pass
         try:
             import physique
+            import featurelib as fl
             ents, secs, gaps, head, tail = money._load(b)
             st_now = fl.Stats(secs[money._sec(ents, money.SEC_STAT)])
             st_old = fl.Stats(section(before_stats, money.SEC_STAT))
