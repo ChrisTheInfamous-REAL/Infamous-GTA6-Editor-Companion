@@ -26,10 +26,19 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.13'
+
+      # A failing check ends the job here, so nothing is built or published.
+      # Checks that need a save file are reported as skipped: saves are never committed.
+      - name: Run safety checks
+        run: |
+          python -B qa/vault_checks.py -v
+          python -B qa/core_checks.py -v
+          python -B qa/tool_checks.py -v
+          node --test qa/showroom_checks.mjs
 
       - name: Install NSIS (makensis)
         run: |

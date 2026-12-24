@@ -7466,13 +7466,14 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
 }
 .vc-poster-cta .note { margin: 0; }
 
-/* Bottom-Left Floating Lighting + Reset Controls */
+/* Lighting + camera controls under the car. In normal flow so wrapped rows never cover anything. */
 .vc-stage-ctrls {
-  position: absolute;
-  left: 1rem;
-  bottom: 112px;
-  z-index: 7;
-  display: inline-flex;
+  align-self: center;
+  max-width: calc(100% - 1.6rem);
+  margin: 0.4rem 0.8rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 0.32rem;
   padding: 0.3rem;
@@ -7482,8 +7483,12 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   backdrop-filter: blur(12px);
 }
 .vc-stage-cbtn {
-  width: 34px;
+  min-width: 34px;
   height: 34px;
+  padding: 0 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  white-space: nowrap;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
@@ -8263,9 +8268,6 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   .vc-stage-canvas-wrap,
   .vc-stage-canvas-wrap .gp-stage.m3d-stage {
     min-height: 340px !important;
-  }
-  .vc-stage-ctrls {
-    bottom: 98px;
   }
 }
 @media (max-width: 600px) {

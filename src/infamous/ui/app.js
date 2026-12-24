@@ -13121,12 +13121,12 @@
     wbCamber: { grp: 'Stance', label: 'Widebody Camber', add: ['ed91edf6'], drop: [] },
   };
   const GA_TUNE_SLIDERS = {
-    height:  { label: 'Ride Height (Lift / Drop)', stem: 'suspension',    up: 'raise',    down: 'lower',    min: -30, max: 50, def: 0, cap: 30, pair: 'stack', hint: '-30 slam · +50 sky-high lift (PS5-verified)' },
-    rim:     { label: 'Rim Size (Sizing 1–27)',    stem: null,            up: '',         down: '',         min: 1,   max: 27, def: 7, cap: 27, pair: 'rim',   hint: '7 stock · 27 max shop rim (supports staggered F/R)' },
-    wheel:   { label: 'Wheel & Tire Size (54s!)',  stem: 'wheel_size',    up: 'increase', down: 'decrease', min: -15, max: 15, def: 0, cap: 15, pair: 'stack', hint: '0 stock · +15 w/ Rim 27 = giant 54" wheels (PS5-verified)' },
+    height:  { label: 'Ride Height (Lift / Drop)', stem: 'suspension',    up: 'raise',    down: 'lower',    min: -30, max: 60, def: 0, cap: 30, pair: 'stack', hint: '-30 slam · +50 sky-high lift (PS5-verified) · above +50 untested' },
+    rim:     { label: 'Rim Size (Sizing 1–27)',    stem: null,            up: '',         down: '',         min: 1,   max: 27, def: 7, cap: 27, gap: 12, pair: 'rim',   hint: '7 stock · 27 max shop rim (supports staggered F/R)' },
+    wheel:   { label: 'Wheel & Tire Size (54s!)',  stem: 'wheel_size',    up: 'increase', down: 'decrease', min: -15, max: 30, def: 0, cap: 15, pair: 'stack', hint: '+15 w/ Rim 27 = 54" wheels · +30 = monster truck' },
     width:   { label: 'Tire / Wheel Width',        stem: 'wheel_width',   up: 'increase', down: 'decrease', min: -3,  max: 15, def: 0, cap: 15, pair: 'stack', hint: '-1 skinny drag fronts · up to +10 fat rears (PS5-verified)' },
-    spacing: { label: 'Wheel Offset (Poke)',       stem: 'wheel_spacing', up: 'increase', down: 'decrease', min: -30, max: 30, def: 0, cap: 30, pair: 'split', hint: '+10 off-road poke · up to +30 max poke (PS5-verified)' },
-    camber:  { label: 'Camber (Tilt)',             stem: 'wheel_camber',  up: 'decrease', down: 'increase', min: -10, max: 15, def: 0, cap: 15, pair: 'split', hint: '-10 max tucked stance · 0 stock' },
+    spacing: { label: 'Wheel Offset (Poke)',       stem: 'wheel_spacing', up: 'increase', down: 'decrease', min: -30, max: 45, def: 0, cap: 30, pair: 'split', hint: '+30 max poke (PS5-verified) · above +30 monster stance' },
+    camber:  { label: 'Camber (Tilt)',             stem: 'wheel_camber',  up: 'increase', down: 'decrease', min: -15, max: 10, def: 0, cap: 15, pair: 'split', hint: '+10 max tucked stance · 0 stock' },
   };
   const gaRimCode = n => n <= 6
     ? gaJoaat(`cmn_statmod_rim_size_decrease_${String(7 - n).padStart(2, '0')}`)
@@ -13146,6 +13146,8 @@
     for (let n = 1; n < 27; n++) {
       _GA_TUNE_REV.set(gaRimAxCode('front', n), ['rim', 'rimF', n]);
       _GA_TUNE_REV.set(gaRimAxCode('rear', n), ['rim', 'rimR', n]);
+      for (const [ax, k] of [['front', 'rimF'], ['rear', 'rimR']])
+        _GA_TUNE_REV.set(gaJoaat(`cmn_statmod_rim_size_${ax}_decrease_${String(n).padStart(2, '0')}`), ['rim', k, -n]);
     }
     for (const [fam, F] of Object.entries(GA_TUNE_SLIDERS)) {
       if (!F.stem) continue;
@@ -13187,6 +13189,14 @@
     }
     return out;
   }
+  // what the Mod Lab sliders read: like the garage, only the last word of a stance axis counts
+  function gaTuneLastWords(words) {
+    const last = new Map();
+    for (const w of words.map(gaNormHex)) last.set(geWordStance(w).axis || w, w);
+    return [...last.values()];
+  }
+  // the words on the car as it will be saved, garage stance changes included
+  const gaTuneCarWords = (file, tv) => geCarWords(file, tv).map(x => x.word);
   function gaTuneRead(words, fam) {
     const R = gaTuneRev();
     const o = { whole: 0, front: 0, rear: 0 };
@@ -13205,11 +13215,34 @@
     }
     return { F: o.whole + o.front, R: o.whole + o.rear };
   }
+  // How far apart front and rear can be: one whole-car word plus one word per axle, none above `cap`, spans two caps.
+  // Rims carry an explicit `gap` because the per-axle rim words seen in game data stop at 12 (front) and 13 (rear).
+  const gaTuneGap = def => def.gap || 2 * def.cap;
+  // The pair that can be written: the axle just moved gives way; with no axle named, the one nearer zero does.
+  function gaTuneFitPair(fam, F, R, moved) {
+    const def = GA_TUNE_SLIDERS[fam], gap = gaTuneGap(def);
+    let f = Math.max(def.min, Math.min(def.max, Math.round(F)));
+    let r = Math.max(def.min, Math.min(def.max, Math.round(R)));
+    if (Math.abs(f - r) > gap) {
+      if (moved === 'front' || (moved !== 'rear' && Math.abs(f) < Math.abs(r))) f = r + gap * Math.sign(f - r);
+      else r = f + gap * Math.sign(r - f);
+    }
+    return { F: f, R: r };
+  }
+  // A slider dragged past what front and rear can hold stops at the limit, and the screen says why
+  function gaTuneLimitSlider(el, fam, ax, F, R) {
+    const fit = gaTuneFitPair(fam, F, R, ax);
+    if (ax !== 'both' && (fit.F !== F || fit.R !== R)) {
+      const def = GA_TUNE_SLIDERS[fam], fmt = n => (fam !== 'rim' && n > 0 ? '+' + n : String(n));
+      el.value = String(ax === 'front' ? fit.F : fit.R);
+      toast(`${def.label}: front and rear can be at most ${gaTuneGap(def)} apart. Set to Front ${fmt(fit.F)} / Rear ${fmt(fit.R)}.`, 'info');
+    }
+    return fit;
+  }
   function gaTuneBuildWords(fam, F, R) {
     const def = GA_TUNE_SLIDERS[fam];
+    const { F: f, R: r } = gaTuneFitPair(fam, F, R);
     if (fam === 'rim') {
-      const f = Math.max(1, Math.min(27, Math.round(F)));
-      const r = Math.max(1, Math.min(27, Math.round(R)));
       if (f === 7 && r === 7) return [];
       const base = Math.min(f, r);
       const out = [gaRimCode(base)];
@@ -13217,8 +13250,6 @@
       if (r > base) out.push(gaRimAxCode('rear', r - base));
       return out.filter(Boolean);
     }
-    const f = Math.max(def.min, Math.min(def.max, Math.round(F)));
-    const r = Math.max(def.min, Math.min(def.max, Math.round(R)));
     if (f === 0 && r === 0) return [];
     const cap = def.cap || 30;
     const out = [];
@@ -13232,23 +13263,13 @@
       }
       return out.filter(Boolean);
     }
-    if (def.pair === 'stack' && Math.sign(f) === Math.sign(r) && f !== 0 && r !== 0) {
-      const sgn = f > 0 ? 1 : -1;
-      const base = sgn * Math.min(cap, Math.abs(f), Math.abs(r));
-      out.push(gaStatCode(fam, 'whole', base));
-      if (f !== base) out.push(gaStatCode(fam, 'front', f - base));
-      if (r !== base) out.push(gaStatCode(fam, 'rear', r - base));
-      return out.filter(Boolean);
-    }
-    if (f) {
-      if (Math.abs(f) <= cap) out.push(gaStatCode(fam, 'front', f));
-      else { const sgn = f > 0 ? 1 : -1; out.push(gaStatCode(fam, 'whole', sgn * (Math.abs(f) - cap))); out.push(gaStatCode(fam, 'front', sgn * cap)); }
-    }
-    if (r) {
-      if (Math.abs(r) <= cap) out.push(gaStatCode(fam, 'rear', r));
-      else { const sgn = r > 0 ? 1 : -1; out.push(gaStatCode(fam, 'rear', sgn * cap)); }
-    }
-    return [...new Set(out.filter(Boolean))];
+    // A whole-car word carries what one axle word cannot, and the other axle's word takes it back off, so both read
+    // exactly. `lo`..`hi` are the whole-car levels that leave neither axle word above the cap.
+    const lo = Math.max(f - cap, r - cap, -cap), hi = Math.min(f + cap, r + cap, cap);
+    const stacked = def.pair === 'stack' && Math.sign(f) === Math.sign(r);
+    const whole = Math.max(lo, Math.min(hi, stacked ? Math.sign(f) * Math.min(Math.abs(f), Math.abs(r)) : 0));
+    out.push(gaStatCode(fam, 'whole', whole), gaStatCode(fam, 'front', f - whole), gaStatCode(fam, 'rear', r - whole));
+    return out.filter(Boolean);
   }
   function gaTuneStageWords(file, key, tv, addList, dropSet) {
     const m = gaMergeEnsure(file, key);
@@ -13256,6 +13277,7 @@
     m.dropWords ||= [];
     const savedSet = new Set((tv?.recordWords || []).map(gaNormHex));
     const addNorm = new Set(addList.map(gaNormHex));
+    if (tv) geStanceFold(file, tv, new Set([...addNorm, ...dropSet]));
     // Remove dropped words from addWords, and add saved dropped words to dropWords
     m.addWords = m.addWords.filter(w => !dropSet.has(gaNormHex(w)));
     m.dropWords = m.dropWords.filter(w => !addNorm.has(gaNormHex(w)));
@@ -13272,6 +13294,30 @@
     const nextWords = gaTuneBuildWords(fam, F, R);
     gaTuneStageWords(file, key, tv, nextWords, famWords);
   }
+  // The Lift Piece is the same word as Ride Height +20, so the Ride Height slider and the lift kits overwrite each other
+  const GA_LIFT_WORD = GA_STANCE_KITS.lift.add[0];
+  const gaLiftNote = on => on
+    ? '⚠ Lift Piece (+1 Step) is on. It is the same setting as Ride Height +20, so moving this slider replaces it (also in the Full Off-Road Lift Kit).'
+    : 'Shares a setting with Lift Piece (+1 Step) and the Full Off-Road Lift Kit: moving this slider replaces their Lift Piece.';
+  // gaTuneStageFamily for a slider or its Reset button: also says so when that takes the Lift Piece off
+  function gaTuneStageSlider(file, key, tv, fam, F, R) {
+    const words = () => new Set(gaTuneCarWords(file, tv));
+    const before = words();
+    gaTuneStageFamily(file, key, tv, fam, F, R);
+    if (fam !== 'height') return;
+    const after = words(), had = before.has(GA_LIFT_WORD), has = after.has(GA_LIFT_WORD);
+    // a +20 the slider wrote itself is not a kit the user picked, so moving off it again needs no message
+    const own = (S.ga.sliderLift ||= {}), id = file + ':' + key;
+    if (!had && has) own[id] = true;
+    if (had && !has) {
+      const full = GA_STANCE_KITS.liftkit.add.every(w => before.has(w));
+      if (!own[id]) toast(full ? 'Ride Height replaced the Lift Piece in your Full Off-Road Lift Kit. The other kit parts stay.' : 'Ride Height replaced your Lift Piece (+1 Step) upgrade.', 'info');
+      delete own[id];
+    }
+    const note = main.querySelector('[data-ga-lift-note]');
+    if (note) { note.textContent = gaLiftNote(has); note.style.color = has ? '#fdba74' : ''; }
+  }
+
   // ---- CROSS-CAR HANDLING SWAPS (studio-handling.json: Grip & Drag, Air Intake Torque, Tire Grip, Steering Lock) ----
   let GA_HMV = null;
   function gaLoadHandling() {
@@ -13466,6 +13512,26 @@
     '0x60a2e363', '0x99efa6cc', '0x4ade7c7f', '0x65f27ff6', '0x41e31298', '0xb2ae679f', '0x38edd550', '0x615171dc', '0x360cc493', '0xa3fa6600',
     '0x597180f7', '0x541e402b', '0x4e3e1521', '0x2b065620', '0xca2612dc', '0x9bf86b3a', '0x4df242e5', '0x5fb2b980', '0x6e51c802', '0xfeecd1a0',
   ];
+  // TheThunderkid's monster '67 Dominator Buggy ("The Deaf Mobile"): the 149 words the car holds in a PS5 save
+  const GA_MONSTER_BUGGY_WORDS = [
+    '0xcd3cfe3f', '0xdc4ac3ff', '0xddaa1804', '0x74cae11c', '0x01a23786', '0xf80f7138', '0x82ee83b8', '0xd7419304', '0xa8770f49', '0x9dbf0777',
+    '0x80a306cf', '0x785d7af9', '0x78a686bb', '0xb5b05fd4', '0x19e54102', '0x2a99048e', '0xbcf151cd', '0x674d1aa8', '0x89f88ab3', '0x5ecf4c3f',
+    '0x1771567a', '0x13dfa405', '0x4b52fc69', '0x09ad1256', '0x2798da69', '0x05f50f71', '0x502b23b2', '0x5f4312f0', '0xf805cc9d', '0x882f98e8',
+    '0x216d337a', '0x04f82ca9', '0x9b0d2c20', '0x86dc1a2a', '0x0d4b6f95', '0x547568b0', '0xcf38e03f', '0x2954c7e7', '0x42f9fbfd', '0x81c0c69b',
+    '0x39c92275', '0xdc70043b', '0xf8273c61', '0xfdde2f44', '0x4b253772', '0x9f3e274a', '0x4f1b49cc', '0xebca8308', '0x172cc303', '0xaacce8a4',
+    '0xb6f9540b', '0x04611880', '0x3a9b58ea', '0x5dbe22d4', '0x6e48e7fb', '0x99f16c5d', '0x43598a94', '0xf57eab20', '0xbcae4d03', '0x4cc73b1c',
+    '0xfa5a1089', '0x477493a9', '0x7984f91e', '0xb2bfa7a8', '0x232be68a', '0x8b708ac8', '0xcfb3a050', '0x623b70b6', '0xa7939885', '0x06e49fce',
+    '0xf95b2eb3', '0xc13eb932', '0x6e105158', '0x312fcc96', '0xfae7257c', '0x76eae703', '0x60f521da', '0xe1bbab89', '0x09ed150b', '0x12e0ba39',
+    '0xca50a6d2', '0xa48f3f25', '0x032363f4', '0xd032e38a', '0xd5e959db', '0x709b40c6', '0x5b569236', '0xe378ad94', '0x6befb370', '0xff386b0f',
+    '0x2df7ef72', '0xf4667550', '0xe60939ae', '0x754630e6', '0x07dce204', '0xffd97801', '0xff72abe8', '0x03ee0820', '0x0720fb1d', '0x6947b732',
+    '0x1b9dd679', '0x6b53b916', '0x64d2de89', '0x3b1cc6f9', '0xef95fc94', '0x6cd224d5', '0x0e03f508', '0xf8f8acc9', '0xc3c548b3', '0x8589da19',
+    '0xf5614b12', '0x398b6da8', '0x30f7ca29', '0x3e526e60', '0x4c70bb58', '0x3e2153ab', '0x43f5f34b', '0x950e333a', '0x9a6c2436', '0x67363815',
+    '0x92b0a3f6', '0x6f1aae6e', '0xa63d93e7', '0xb4c45743', '0x412f5fd1', '0x8cedfdd9', '0x0e138bb4', '0x78d7631c', '0xaf830d27', '0x4e4dec13',
+    '0xb53c3796', '0xe85b7a27', '0x3ec79964', '0x3afa0810', '0x19a3fa89', '0xad174a74', '0x5d9dbd0b', '0xd398709a', '0xc10ba4ac', '0x6d0e5c30',
+    '0x7ae9878c', '0x25dc8c95', '0x6c50a9d0', '0x58faef06', '0xad268ba6', '0x5ae19e5f', '0x20c8eb54', '0x55d969b4', '0xbc44ab9f',
+  ];
+  // Its stance alone, for any car: wheel 30 front / 25 rear, +30 front and rear lift over a -25 base, 10 wide, max poke
+  const GA_MONSTER_STANCE = ['43f5f34b', '3e2153ab', '4c70bb58', 'e85b7a27', '8589da19', 'f5614b12', '3e526e60', '398b6da8', '92b0a3f6', '67363815', '30f7ca29', '9a6c2436', '950e333a', 'e85b7a27'];
   // Confirmed Working on PS5 Modded Vehicles (dedicated Garage -> Modded Vehicles tab, no experimental toggle needed)
   const GA_FLYING_VEHICLES = [
     {
@@ -13523,6 +13589,20 @@
       callable: true,
       mode: 'exact',
       addWords: GA_INFAMOUS_APC_WORDS,
+    },
+    {
+      id: 'mod-monster-buggy',
+      label: "Monster '67 Dominator Buggy (The Deaf Mobile)",
+      base: "'67 Dominator Buggy · Monster Wheels, Stacked Lift & Rear Hopper · by TheThunderkid",
+      plate: 'MONSTER6',
+      badge: 'Working on PS5',
+      previewImg: 'art/previews/mod-monster-buggy.jpg',
+      tags: ['Working on PS5', 'Monster Wheels (30 Front / 25 Rear)', 'Stacked Lift & Max Poke', 'Callable from Garage / Scooter Bros'],
+      model: 'fe6d9e0b',
+      specModel: 'fe6d9e0b',
+      callable: true,
+      mode: 'exact',
+      addWords: GA_MONSTER_BUGGY_WORDS,
     },
     {
       id: 'fly-boat-dodo',
@@ -13989,15 +14069,16 @@
           ${(() => {
             const savedWords = (tv?.recordWords || []).map(gaNormHex);
             const savedSet = new Set(savedWords);
-            const effWords = gaTuneEffectiveWords(tv, cur);
+            const effWords = tv ? gaTuneCarWords(s.file, tv) : gaTuneEffectiveWords(tv, cur);
             const effSet = new Set(effWords);
+            const savedRead = gaTuneLastWords(savedWords), effRead = gaTuneLastWords(effWords);
             const linked = S.ga.tuneLinked !== false;
             const badgeFor = (inSave, isOn) => inSave && isOn
               ? ' <span style="color:#4ade80;font-weight:700">✓ In save</span>'
               : isOn ? ' <span style="color:#fed7aa;font-weight:700">Staged ✓</span>' : '';
             const sliderHtml = Object.entries(GA_TUNE_SLIDERS).map(([fam, def]) => {
-              const savedVal = gaTuneRead(savedWords, fam);
-              const val = gaTuneRead(effWords, fam);
+              const savedVal = gaTuneRead(savedRead, fam);
+              const val = gaTuneRead(effRead, fam);
               const inSaveNonStock = savedVal.F !== def.def || savedVal.R !== def.def;
               const stagedDiff = val.F !== savedVal.F || val.R !== savedVal.R;
               const changed = val.F !== def.def || val.R !== def.def;
@@ -14020,7 +14101,8 @@
                       <label style="display:grid;grid-template-columns:42px 1fr 34px;align-items:center;gap:6px;font-size:11px"><span style="opacity:.75">Front</span><input type="range" min="${def.min}" max="${def.max}" step="1" value="${val.F}" data-ga-tune="${fam}" data-axle="front" style="width:100%;accent-color:#ef4444"><span class="fig" data-ga-tune-ax="${fam}:front" style="text-align:right">${fmt(val.F)}</span></label>
                       <label style="display:grid;grid-template-columns:42px 1fr 34px;align-items:center;gap:6px;font-size:11px"><span style="opacity:.75">Rear</span><input type="range" min="${def.min}" max="${def.max}" step="1" value="${val.R}" data-ga-tune="${fam}" data-axle="rear" style="width:100%;accent-color:#f97316"><span class="fig" data-ga-tune-ax="${fam}:rear" style="text-align:right">${fmt(val.R)}</span></label>
                     </div>`}
-                <div class="note" style="font-size:10px;margin-top:3px">${esc(def.hint)}</div>
+                ${fam === 'height' ? `<div class="note" data-ga-lift-note role="status" style="font-size:11px;margin-top:4px${effSet.has(GA_LIFT_WORD) ? ';color:#fdba74' : ''}">${esc(gaLiftNote(effSet.has(GA_LIFT_WORD)))}</div>` : ''}
+                <div class="note" style="font-size:10px;margin-top:3px">${esc(def.hint)}${!linked && def.max - def.min > gaTuneGap(def) ? ` · front and rear at most ${gaTuneGap(def)} apart` : ''}</div>
               </div>`;
             }).join('');
             const kitGrps = ['Lift', 'Lower', 'Wheels', 'Stance'].map(grp => {
@@ -14036,21 +14118,22 @@
             const bp5On = bp5Words.every(w => effSet.has(w));
             const rcInSave = gaNormHex(tv?.finish || '') === 'a6efcf0a' && savedSet.has('d03471e1');
             const rcOn = gaNormHex(g.finishes?.[selKey] || tv?.finish || '') === 'a6efcf0a' && effSet.has('d03471e1');
-            const l54InSave = savedSet.has('30f7ca29') && gaTuneRead(savedWords, 'height').F >= 50 && gaTuneRead(savedWords, 'wheel').F >= 15;
-            const l54On = effSet.has('30f7ca29') && gaTuneRead(effWords, 'height').F >= 50 && gaTuneRead(effWords, 'wheel').F >= 15;
+            const l54InSave = savedSet.has('30f7ca29') && gaTuneRead(savedRead, 'height').F >= 50 && gaTuneRead(savedRead, 'wheel').F >= 15;
+            const l54On = effSet.has('30f7ca29') && gaTuneRead(effRead, 'height').F >= 50 && gaTuneRead(effRead, 'wheel').F >= 15;
             return `<div style="margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,69,34,.38);background:rgba(20,9,12,.72)">
               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
                 <div>
                   <h4 style="margin:0;color:#fff">2b. Lift Kits, 54" Monster Wheels &amp; Forza Stance Sliders</h4>
-                  <p class="note" style="margin:2px 0 0;font-size:11px">Stack lift/lowering kits and dial in independent Front &amp; Rear Ride Height (up to +50), Rim Size (1–27), Wheel Size (54s!), Width, Offset &amp; Camber.</p>
+                  <p class="note" style="margin:2px 0 0;font-size:11px">Stack lift/lowering kits and dial in independent Front &amp; Rear Ride Height (up to +60), Rim Size (1–27), Wheel Size (up to +30), Width, Offset &amp; Camber.</p>
                 </div>
                 <label class="toggle" title="Uncheck for staggered Front &amp; Rear rims, Carolina Squat, or Drag Rake"><input type="checkbox" data-ga-tune-link${linked ? ' checked' : ''}><span class="track" aria-hidden="true"></span><span style="font-size:12px">Link Front &amp; Rear</span></label>
               </div>
               <div style="margin-bottom:10px">
-                <span class="note" style="font-size:11px;display:block;margin-bottom:4px">1-Click Pro Setups (PS5-Verified):</span>
+                <span class="note" style="font-size:11px;display:block;margin-bottom:4px">1-Click Pro Setups (PS5-Verified; Monster Truck only tested on the buggy):</span>
                 <div class="inf-mg-pills">
                   <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="lifted54">Sky-High Lifted 54s (+50 / Rim 27 / Wheel +15)${badgeFor(l54InSave, l54On)}</button>
                   <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="redchrome" style="background:linear-gradient(135deg,#991b1b,#dc2626);border-color:#f87171">All Red Chrome (Hellfire Monochrome)${badgeFor(rcInSave, rcOn)}</button>
+                  <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="monster">Monster Truck (Buggy Stance)${badgeFor(GA_MONSTER_STANCE.every(w => savedSet.has(w)), GA_MONSTER_STANCE.every(w => effSet.has(w)))}</button>
                   <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="slampoke">Slammed with Poke</button>
                   <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="mudlift">Lifted Mud Truck</button>
                   <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="squat">Carolina Squat (F +35 / R -15)</button>
@@ -14374,7 +14457,7 @@
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(34,197,94,.08);border:1px solid rgba(74,222,128,.28)">
         <div>
           <strong style="font-size:15px;color:#fff">Modded Vehicles · Working on PS5</strong>
-          <p class="note" style="margin:3px 0 0">Confirmed working on PS5 (Flying Boats &amp; Invisible Car). Click <strong>Preview</strong> to see the in-game PS5 photo, pick any empty spot (or replace an existing car), click Add, and save.</p>
+          <p class="note" style="margin:3px 0 0">Confirmed working on PS5 (Flying Boats, Invisible Car, APC &amp; Monster Buggy). Click <strong>Preview</strong> to see the in-game PS5 photo, pick any empty spot (or replace an existing car), click Add, and save.</p>
         </div>
         <span style="font-size:12px;font-weight:700;color:#86efac">${GA_FLYING_VEHICLES.length} PS5-Confirmed · ${freeSpots.length} Empty Spots</span>
       </div>
@@ -17042,23 +17125,26 @@
     ['Monster (+20)', {suspension_all: 20, spacing_all: 6, wheel_size_all: 6}],
   ];
   const GE_STANCE_FALLBACK = [
-    {key: 'spacing_all', group: 'spacing', axle: 'all', label: 'Wheel spacing (all 4)', min: -5, max: 12, seenMin: -2, seenMax: 10, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_'},
-    {key: 'spacing_front', group: 'spacing', axle: 'front', label: 'Front wheel spacing', min: -5, max: 12, seenMin: -4, seenMax: 4, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_front_'},
-    {key: 'spacing_rear', group: 'spacing', axle: 'rear', label: 'Rear wheel spacing', min: -5, max: 12, seenMin: -5, seenMax: 12, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_rear_'},
-    {key: 'width_all', group: 'width', axle: 'all', label: 'Wheel width (all 4)', min: -3, max: 5, seenMin: -1, seenMax: 3, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_width_'},
-    {key: 'width_front', group: 'width', axle: 'front', label: 'Front wheel width', min: -3, max: 5, seenMin: -3, seenMax: 2, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_width_front_'},
-    {key: 'width_rear', group: 'width', axle: 'rear', label: 'Rear wheel width', min: -3, max: 5, seenMin: 0, seenMax: 3, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_width_rear_'},
-    {key: 'camber_all', group: 'camber', axle: 'all', label: 'Wheel camber (all 4)', min: -5, max: 5, seenMin: -2, seenMax: 3, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_'},
-    {key: 'camber_front', group: 'camber', axle: 'front', label: 'Front camber', min: -5, max: 5, seenMin: -1, seenMax: 5, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_front_'},
-    {key: 'camber_rear', group: 'camber', axle: 'rear', label: 'Rear camber', min: -5, max: 5, seenMin: -3, seenMax: 2, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_rear_'},
-    {key: 'wheel_size_all', group: 'size', axle: 'all', label: 'Wheel & tire size (all 4)', min: -5, max: 10, seenMin: -3, seenMax: 7, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_'},
-    {key: 'wheel_size_front', group: 'size', axle: 'front', label: 'Front wheel size', min: -5, max: 10, seenMin: -2, seenMax: 1, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_front_'},
-    {key: 'wheel_size_rear', group: 'size', axle: 'rear', label: 'Rear wheel size', min: -5, max: 10, seenMin: -3, seenMax: 5, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_rear_'},
-    {key: 'suspension_all', group: 'suspension', axle: 'all', label: 'Suspension height (all)', min: -10, max: 20, seenMin: -10, seenMax: 20, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_'},
-    {key: 'suspension_front', group: 'suspension', axle: 'front', label: 'Front suspension height', min: -10, max: 14, seenMin: -10, seenMax: 14, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_front_'},
-    {key: 'suspension_rear', group: 'suspension', axle: 'rear', label: 'Rear suspension height', min: -6, max: 14, seenMin: -6, seenMax: 14, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_rear_'},
+    {key: 'spacing_all', group: 'spacing', axle: 'all', label: 'Wheel spacing (all 4)', min: -30, max: 30, seenMin: -2, seenMax: 10, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_'},
+    {key: 'spacing_front', group: 'spacing', axle: 'front', label: 'Front wheel spacing', min: -30, max: 30, seenMin: -4, seenMax: 4, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_front_'},
+    {key: 'spacing_rear', group: 'spacing', axle: 'rear', label: 'Rear wheel spacing', min: -30, max: 30, seenMin: -5, seenMax: 12, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_spacing_rear_'},
+    {key: 'width_all', group: 'width', axle: 'all', label: 'Wheel width (all 4)', min: -3, max: 15, seenMin: -1, seenMax: 3, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_width_'},
+    {key: 'width_front', group: 'width', axle: 'front', label: 'Front wheel width', min: -3, max: 15, seenMin: -3, seenMax: 2, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_width_front_'},
+    {key: 'width_rear', group: 'width', axle: 'rear', label: 'Rear wheel width', min: -3, max: 15, seenMin: 0, seenMax: 3, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_width_rear_'},
+    {key: 'camber_all', group: 'camber', axle: 'all', label: 'Wheel camber (all 4)', min: -15, max: 15, seenMin: -2, seenMax: 3, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_'},
+    {key: 'camber_front', group: 'camber', axle: 'front', label: 'Front camber', min: -15, max: 15, seenMin: -1, seenMax: 5, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_front_'},
+    {key: 'camber_rear', group: 'camber', axle: 'rear', label: 'Rear camber', min: -15, max: 15, seenMin: -3, seenMax: 2, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_camber_rear_'},
+    {key: 'wheel_size_all', group: 'size', axle: 'all', label: 'Wheel & tire size (all 4)', min: -15, max: 30, seenMin: -3, seenMax: 7, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_'},
+    {key: 'wheel_size_front', group: 'size', axle: 'front', label: 'Front wheel size', min: -15, max: 30, seenMin: -2, seenMax: 1, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_front_'},
+    {key: 'wheel_size_rear', group: 'size', axle: 'rear', label: 'Rear wheel size', min: -15, max: 30, seenMin: -3, seenMax: 5, neg: 'decrease', pos: 'increase', prefix: 'cmn_statmod_wheel_size_rear_'},
+    {key: 'suspension_all', group: 'suspension', axle: 'all', label: 'Suspension height (all)', min: -30, max: 30, seenMin: -10, seenMax: 20, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_'},
+    {key: 'suspension_front', group: 'suspension', axle: 'front', label: 'Front suspension height', min: -30, max: 30, seenMin: -10, seenMax: 14, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_front_'},
+    {key: 'suspension_rear', group: 'suspension', axle: 'rear', label: 'Rear suspension height', min: -30, max: 30, seenMin: -6, seenMax: 14, neg: 'lower', pos: 'raise', prefix: 'cmn_statmod_suspension_rear_'},
   ];
-  const geStanceSpecs = file => (S.garage[file]?.stanceSpec?.length ? S.garage[file].stanceSpec : GE_STANCE_FALLBACK);
+  // the engine sends the settings without the fields that spell their words (prefix, neg, pos): take those from here
+  const geStanceSpecs = file => (S.garage[file]?.stanceSpec?.length
+    ? S.garage[file].stanceSpec.map(spec => ({...GE_STANCE_FALLBACK.find(x => x.key === spec.key), ...spec}))
+    : GE_STANCE_FALLBACK);
   const geStanceVal = (file, v, axis) => {
     const g = gaDraft(file);
     if (v?.key && g.stance?.[v.key] && axis in g.stance[v.key]) return g.stance[v.key][axis];
@@ -17211,11 +17297,75 @@
     }
     return {rimOverride, tuningParts};
   }
+  // the stance axis a handling word sets and its level; axis is undefined for any other word
+  const geWordStance = word => {
+    const stems = {height: 'suspension', wheel: 'wheel_size', width: 'width', spacing: 'spacing', camber: 'camber'};
+    const [fam, axle, val] = gaTuneRev().get(gaNormHex(word)) || [];
+    return {axis: stems[fam] && `${stems[fam]}_${axle === 'whole' ? 'all' : axle}`, val};
+  };
+  // The stance with Mod Lab's staged words on top, as saving writes it (garage.py: the garage stance values first, then
+  // the merge's added and dropped words; the last word of an axis is the one read back). null with no staged words.
+  function geMergedStance(file, v) {
+    const m = gaDraft(file).merges?.[v.key];
+    if (!m?.addWords?.length && !m?.dropWords?.length) return null;
+    return Object.fromEntries(geCarWords(file, v).filter(x => x.axis).map(x => [x.axis, x.val]));
+  }
+  // every handling word the car will have: the save's, then garage stance changes, then Mod Lab's staged ones
+  function geCarWords(file, v) {
+    const m = gaDraft(file).merges?.[v.key] || {};
+    const read = word => ({word, ...geWordStance(word)});
+    let words = (v.recordWords || []).map(w => read(gaNormHex(w)));
+    for (const spec of geStanceSpecs(file)) {
+      const val = geStanceVal(file, v, spec.key);
+      if (val === (v.stance?.[spec.key] ?? 0)) continue;
+      words = words.filter(x => x.axis !== spec.key);
+      if (val) words.push({word: gaJoaat(geStanceWord(spec, val)), axis: spec.key, val});
+    }
+    for (const w of (m.addWords || []).map(gaNormHex)) if (!words.some(x => x.word === w)) words.push(read(w));
+    const dropped = new Set((m.dropWords || []).map(gaNormHex));
+    return words.filter(x => !dropped.has(x.word));
+  }
+  // Mod Lab is changing these words: first move the garage stance changes it touches into Mod Lab's staged words
+  // (the car stays the same), so a slider at 0 or a removed kit takes them off too
+  function geStanceFold(file, v, words) {
+    const g = gaDraft(file), edits = g.stance?.[v.key];
+    if (!edits) return;
+    const axes = new Set([...words].map(w => geWordStance(w).axis).filter(Boolean));
+    const saved = (v.recordWords || []).map(gaNormHex);
+    for (const spec of geStanceSpecs(file)) {
+      if (!(spec.key in edits) || edits[spec.key] === (v.stance?.[spec.key] ?? 0)) continue;
+      const word = edits[spec.key] ? gaJoaat(geStanceWord(spec, edits[spec.key])) : '';
+      const old = saved.filter(w => geWordStance(w).axis === spec.key);
+      if (!axes.has(spec.key) && ![word, ...old].some(w => words.has(w))) continue;
+      const m = gaMergeEnsure(file, v.key);
+      m.addWords ||= [];
+      m.dropWords ||= [];
+      for (const w of old) if (w !== word && !m.dropWords.some(dw => gaNormHex(dw) === w)) m.dropWords.push('0x' + w);
+      // in front: a word Mod Lab already staged on this axis is newer and still wins
+      if (word && !saved.includes(word) && !m.addWords.some(aw => gaNormHex(aw) === word)) m.addWords.unshift('0x' + word);
+      delete edits[spec.key];
+    }
+    if (!Object.keys(edits).length) delete g.stance[v.key];
+  }
+  // what the car will have on an axis, for the 3D preview and the garage sliders alike
+  function geStanceReader(file, v) {
+    const merged = v?.key ? geMergedStance(file, v) : null;
+    return axis => merged ? merged[axis] ?? 0 : geStanceVal(file, v, axis);
+  }
+  // a garage slider or preset is the newer choice: take Mod Lab's staged change off the axes it sets
+  function geStanceTakeOver(file, key, axes) {
+    const m = gaDraft(file).merges?.[key];
+    if (!m) return;
+    const set = new Set(axes), keep = w => !set.has(geWordStance(w).axis);
+    if (m.addWords) m.addWords = m.addWords.filter(keep);
+    if (m.dropWords) m.dropWords = m.dropWords.filter(keep);
+    gaMergePrune(file, key);
+  }
   function geCurrentStance(file, car) {
     if (!file || car?.kind !== 'car' || !car.v?.key) return null;
-    const out = {};
+    const out = {}, read = geStanceReader(file, car.v);
     for (const spec of geStanceSpecs(file)) {
-      const v = geStanceVal(file, car.v, spec.key);
+      const v = read(spec.key);
       if (v) out[spec.key] = v;
     }
     return Object.keys(out).length ? out : null;
@@ -17333,10 +17483,11 @@
       <span class="vc-insp-rl">${esc(label)}${subHint ? `<small>${esc(subHint)}</small>` : ''}</span>
       <span class="vc-insp-rr"><span class="vc-insp-rv">${esc(valueText)}</span>${ic('chevron-right')}</span></button>`;
 
+    const stanceOf = geStanceReader(s.file, pv);
     const stanceSliderHtml = (spec) => {
-      const val = pv ? geStanceVal(s.file, pv, spec.key) : 0;
+      const val = stanceOf(spec.key);
       const base = pv?.stance?.[spec.key] ?? 0;
-      const dirty = pv?.key && g.stance?.[pv.key] && spec.key in g.stance[pv.key];
+      const dirty = val !== base;
       const pct = Math.round(100 * (val - spec.min) / Math.max(1, spec.max - spec.min));
       const word = geStanceWord(spec, val);
       const valLabel = val === 0 ? 'Factory (0)' : (val > 0 ? `+${val}` : `${val}`);
@@ -17497,12 +17648,14 @@
         </div>`;
 
         const engSl = slotById.get('engine'), trSl = slotById.get('transmission'), boSl = slotById.get('boost'), inSl = slotById.get('intakes'), raSl = slotById.get('roof_attachments');
-        const suspAll = pv ? geStanceVal(s.file, pv, 'suspension_all') : 0;
-        const suspF = pv ? geStanceVal(s.file, pv, 'suspension_front') : 0;
-        const suspR = pv ? geStanceVal(s.file, pv, 'suspension_rear') : 0;
-        const suspSummary = suspAll ? (suspAll < 0 ? `Lowered ${suspAll}` : `Lifted +${suspAll}`)
-          : (suspF || suspR) ? `F ${suspF > 0 ? '+' + suspF : suspF} / R ${suspR > 0 ? '+' + suspR : suspR}` : 'Factory';
-        const suspChanged = !!(pv?.key && ['suspension_all', 'suspension_front', 'suspension_rear'].some(k => k in (g.stance?.[pv.key] || {})));
+        const suspAll = stanceOf('suspension_all');
+        const suspF = stanceOf('suspension_front');
+        const suspR = stanceOf('suspension_rear');
+        const signed = n => n > 0 ? `+${n}` : `${n}`;
+        // axle words stack on the all-four word, so an axle's real height is the two together
+        const suspSummary = (suspF || suspR) ? `F ${signed(suspAll + suspF)} / R ${signed(suspAll + suspR)}`
+          : suspAll ? (suspAll < 0 ? `Lowered ${suspAll}` : `Lifted +${suspAll}`) : 'Factory';
+        const suspChanged = ['suspension_all', 'suspension_front', 'suspension_rear'].some(k => stanceOf(k) !== (pv?.stance?.[k] ?? 0));
         const hasTurboUp = !!(pv?.upgrades?.installed?.includes('turbo') || (pv?.key && (g.upgrades?.[pv.key] || []).includes('turbo')));
         const turboSummary = boSl && curOf(boSl) ? partName(boSl, curOf(boSl)) : hasTurboUp ? 'Turbo Upgrade' : 'Factory';
         const trunkSt = pv ? gaTrunkState(s.file, pv) : null;
@@ -17637,8 +17790,8 @@
         const draftBpTires = bpKey && g.protection?.[bpKey]?.tires !== undefined ? !!g.protection[bpKey].tires : curBpTires;
         inspBody = `${expHint}
           <div class="vc-insp-grp">
-            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">WHEEL SPACING (STANCE)</h5><span class="vc-bound-pill">Proven: -5 to +12</span></div>
-            <p class="ge-fine">All 4 wheels proven -2..+10 · Front -4..+4 · Rear -5..+12. Zero (0) is factory stock.</p>
+            <div class="vc-insp-gh-row"><h5 class="vc-insp-gh">WHEEL SPACING (STANCE)</h5><span class="vc-bound-pill">Range: -30 to +30</span></div>
+            <p class="ge-fine">Seen in game saves: all 4 -2..+10 · Front -4..+4 · Rear -5..+12. +30 is max poke. Zero (0) is factory stock.</p>
             <div class="vc-preset-row" role="group" aria-label="Wheel spacing presets">${GE_STANCE_PRESETS.map(([lbl, map]) => `<button type="button" class="vc-preset-chip" data-act="ge-stance-preset" data-preset="${esc(JSON.stringify(map))}" ${canStance ? '' : 'disabled'}>${esc(lbl)}</button>`).join('')}</div>
             <div class="vc-stance-list">${spSpecs.map(stanceSliderHtml).join('')}</div>
           </div>
@@ -17806,7 +17959,7 @@
 
     // Check which rail tabs have staged edits for subtle dot badges
     const railDirty = {
-      wheels: carStanceN > 0 && ['spacing_all', 'spacing_front', 'spacing_rear', 'width_all', 'width_front', 'width_rear', 'camber_all', 'camber_front', 'camber_rear', 'size_all', 'size_front', 'size_rear'].some(k => k in (g.stance?.[pv?.key] || {}))
+      wheels: carStanceN > 0 && ['spacing_all', 'spacing_front', 'spacing_rear', 'width_all', 'width_front', 'width_rear', 'camber_all', 'camber_front', 'camber_rear', 'wheel_size_all', 'wheel_size_front', 'wheel_size_rear'].some(k => k in (g.stance?.[pv?.key] || {}))
         || GE_RAIL_SLOTS.wheels.some(sl => sl in picks),
       paint: GE_RAIL_SLOTS.paint.some(sl => sl in picks),
       body: GE_RAIL_SLOTS.body.some(sl => sl in picks || sl in swaps),
@@ -18111,6 +18264,7 @@
       if (!car?.v?.key || !car.v.stanceEdit || !Number.isInteger(val)) return;
       if (!gaExpOn(s.file)) gaExpSet(true);
       (g.stance[car.v.key] ||= {})[ax] = val;
+      geStanceTakeOver(s.file, car.v.key, [ax]);
       gaTidy(s.file); GE.viewer?.setStance?.(geCurrentStance(s.file, car)); gaRender(); return;
     }
     if (a === 'ge-stance-preset') {
@@ -18120,6 +18274,7 @@
       try {
         const map = JSON.parse(b.dataset.preset || '{}');
         g.stance[car.v.key] = {...(g.stance[car.v.key] || {}), ...map};
+        geStanceTakeOver(s.file, car.v.key, Object.keys(map));
         gaTidy(s.file); GE.viewer?.setStance?.(geCurrentStance(s.file, car)); gaRender();
       } catch { /* ignore */ }
       return;
@@ -18509,6 +18664,7 @@
     if (hEl) { const w = geStanceWord(spec, val); hEl.textContent = w ? `${w} (0x${joaat(w)})` : 'No statmod word (stock)'; }
     const g = gaDraft(s.file);
     (g.stance[car.v.key] ||= {})[ax] = val;
+    geStanceTakeOver(s.file, car.v.key, [ax]);
     gaTidy(s.file);
     GE.viewer?.setStance?.(geCurrentStance(s.file, car));
     renderPending(); renderCounts();
@@ -26807,8 +26963,8 @@
       if (a === 'npc-more') { NS.state.limit += NS.PAGE_STEP; wdRender(true); return; }
       return;
     }
-    if (a.startsWith('ge-')) { geAct(b); return; }   // the Garage's 3D editor
-    if (a.startsWith('ga-')) {                  // Garage
+    if (a.startsWith('ge-') && !a.startsWith('ge-bp-')) { geAct(b); return; }   // the Garage's 3D editor
+    if (a.startsWith('ga-') || a.startsWith('ge-bp-')) {   // Garage, and its saved build presets
       const s = slotOf(S.slot), G = s && S.garage[s.file];
       if (!G || G.failed || G.problem) return;
       const g = gaDraft(s.file), list = () => { const m = $('#ga-models'); if (m) m.innerHTML = gaModelList(s, gaPlan(s.file), gaCanAdd(s.file, gaPlan(s.file))); };
@@ -27190,7 +27346,7 @@
           const tv = (G.vehicles || []).find(v => v.key === selKey);
           if (fam && GA_TUNE_SLIDERS[fam] && tv) {
             const d0 = GA_TUNE_SLIDERS[fam].def;
-            gaTuneStageFamily(s.file, selKey, tv, fam, d0, d0);
+            gaTuneStageSlider(s.file, selKey, tv, fam, d0, d0);
             gaTidy(s.file); gaRender();
           }
           return;
@@ -27199,9 +27355,9 @@
           const kit = GA_STANCE_KITS[b.dataset.kit];
           const tv = (G.vehicles || []).find(v => v.key === selKey);
           if (!kit || !tv) return;
-          const cur = g.merges?.[selKey] || {};
-          const eff = new Set(gaTuneEffectiveWords(tv, cur));
+          const eff = new Set(gaTuneCarWords(s.file, tv));
           const isOn = kit.add.every(w => eff.has(w));
+          if (kit.add.includes(GA_LIFT_WORD)) delete S.ga.sliderLift?.[s.file + ':' + selKey];
           if (isOn) gaTuneStageWords(s.file, selKey, tv, [], new Set(kit.add));
           else gaTuneStageWords(s.file, selKey, tv, kit.add, new Set(kit.drop || []));
           gaTidy(s.file); gaRender();
@@ -27212,13 +27368,23 @@
           const cid = b.dataset.combo;
           const tv = (G.vehicles || []).find(v => v.key === selKey);
           if (!cid || !tv) return;
+          const hasLift = () => gaTuneCarWords(s.file, tv).includes(GA_LIFT_WORD);
+          const liftId = s.file + ':' + selKey;
+          const kitLift = ['lifted54', 'mudlift', 'squat'].includes(cid);
+          const ownLift = !S.ga.sliderLift?.[liftId] && hasLift();
+          // a setup's Ride Height is the same setting as the Lift Piece, so say when it took the piece off
+          const done = msg => {
+            const lost = (kitLift || ownLift) && !hasLift();
+            if (lost) delete S.ga.sliderLift?.[liftId];
+            toast(lost ? `${msg} Its Ride Height replaced ${kitLift ? 'the Lift Kit’s Lift Piece' : 'your Lift Piece'}.` : msg, 'ok');
+          };
           if (cid === 'lifted54') {
             gaTuneStageWords(s.file, selKey, tv, [...GA_STANCE_KITS.liftkit.add, ...GA_STANCE_KITS.wide.add], new Set([...GA_OTHER_SIZES, ...GA_AIR_PARTS]));
             gaTuneStageFamily(s.file, selKey, tv, 'height', 50, 50);
             gaTuneStageFamily(s.file, selKey, tv, 'rim', 27, 27);
             gaTuneStageFamily(s.file, selKey, tv, 'wheel', 15, 15);
             gaTuneStageFamily(s.file, selKey, tv, 'spacing', 12, 12);
-            toast('Staged Sky-High Lifted 54s (+50 lift, Rim 27, Wheel +15, Wide Track)!', 'ok');
+            done('Staged Sky-High Lifted 54s (+50 lift, Rim 27, Wheel +15, Wide Track)!');
           } else if (cid === 'redchrome') {
             g.exp = true;
             g.finishes ||= {};
@@ -27230,36 +27396,43 @@
             gaTuneStageWords(s.file, selKey, tv, ['d03471e1', 'b729db02', '45b6809a', '514b0476', '5ca1528e', ...GA_UNDERGLOW_WORDS], allPaints);
             (S.ga.mergeUnderglow ||= {})[selKey] = '#ff2a2a';
             geSyncUnderglowForKey(s.file, selKey);
-            toast('Staged All Red Chrome (Chrome finish + Candy Red Primary/Secondary/Pearl/Trim + Hellfire Red Neon)!', 'ok');
+            done('Staged All Red Chrome (Chrome finish + Candy Red Primary/Secondary/Pearl/Trim + Hellfire Red Neon)!');
           } else if (cid === 'slampoke') {
             gaTuneStageWords(s.file, selKey, tv, [...GA_STANCE_KITS.air.add, ...GA_STANCE_KITS.drop.add, ...GA_STANCE_KITS.wide.add, ...GA_STANCE_KITS.hugerim.add], new Set(GA_OTHER_SIZES));
             gaTuneStageFamily(s.file, selKey, tv, 'height', -25, -25);
-            gaTuneStageFamily(s.file, selKey, tv, 'camber', -6, -6);
-            toast('Staged Slammed with Poke (Regular + Air Drop + Wide Track + Max Rim)!', 'ok');
+            gaTuneStageFamily(s.file, selKey, tv, 'camber', 6, 6);
+            done('Staged Slammed with Poke (Regular + Air Drop + Wide Track + Max Rim)!');
           } else if (cid === 'mudlift') {
             gaTuneStageWords(s.file, selKey, tv, [...GA_STANCE_KITS.liftkit.add, ...GA_STANCE_KITS.hugemud.add], new Set([...GA_OTHER_SIZES, ...GA_AIR_PARTS]));
             gaTuneStageFamily(s.file, selKey, tv, 'height', 30, 30);
             gaTuneStageFamily(s.file, selKey, tv, 'wheel', 10, 10);
-            toast('Staged Lifted Mud Truck!', 'ok');
+            done('Staged Lifted Mud Truck!');
           } else if (cid === 'squat') {
             S.ga.tuneLinked = false;
             gaTuneStageWords(s.file, selKey, tv, GA_STANCE_KITS.liftkit.add, new Set([...GA_OTHER_SIZES, ...GA_AIR_PARTS]));
             gaTuneStageFamily(s.file, selKey, tv, 'height', 35, -15);
             gaTuneStageFamily(s.file, selKey, tv, 'rim', 27, 27);
             gaTuneStageFamily(s.file, selKey, tv, 'wheel', 10, 10);
-            toast('Staged Carolina Squat (Front +35 / Rear -15)!', 'ok');
+            done('Staged Carolina Squat (Front +35 / Rear -15)!');
           } else if (cid === 'drag') {
             S.ga.tuneLinked = false;
             gaTuneStageFamily(s.file, selKey, tv, 'rim', 7, 7);
             gaTuneStageFamily(s.file, selKey, tv, 'wheel', -3, 4);
             gaTuneStageFamily(s.file, selKey, tv, 'width', -1, 6);
             gaTuneStageFamily(s.file, selKey, tv, 'height', -10, 5);
-            toast('Staged Drag Stance (Skinny Fronts / Meaty Rears)!', 'ok');
+            done('Staged Drag Stance (Skinny Fronts / Meaty Rears)!');
+          } else if (cid === 'monster') {
+            S.ga.tuneLinked = false;
+            const allDrop = new Set([...GA_AIR_PARTS, ...GA_SIZE_WORDS]);
+            for (const fam of ['height', 'rim', 'wheel', 'width', 'spacing']) for (const w of gaTuneFamWords(fam)) allDrop.add(w);
+            for (const w of GA_MONSTER_STANCE) allDrop.delete(w);
+            gaTuneStageWords(s.file, selKey, tv, GA_MONSTER_STANCE, allDrop);
+            done('Staged the Monster Buggy stance — Save edits to apply!');
           } else if (cid === 'bp5') {
             gaTuneStageWords(s.file, selKey, tv, ['b8f23806', '814a5969', '701436fd', 'f9951ee2', '06f8b9a9'], new Set());
-            toast('Staged 5-Part Stacked Bulletproof (Glass + Both Tire & Body Armor Grades)!', 'ok');
+            done('Staged 5-Part Stacked Bulletproof (Glass + Both Tire & Body Armor Grades)!');
           } else if (cid === 'stock') {
-            const allDrop = new Set(GA_AIR_PARTS);
+            const allDrop = new Set([...GA_AIR_PARTS, ...GA_MONSTER_STANCE]);
             for (const k of Object.values(GA_STANCE_KITS)) for (const w of k.add) allDrop.add(w);
             for (const fam of Object.keys(GA_TUNE_SLIDERS)) for (const w of gaTuneFamWords(fam)) allDrop.add(w);
             gaTuneStageWords(s.file, selKey, tv, [], allDrop);
@@ -27474,9 +27647,11 @@
         if (bp.stance && typeof bp.stance === 'object' && pv?.key && pv.stanceEdit) {
           g.stance ||= {};
           const dst = g.stance[pv.key] || (g.stance[pv.key] = {});
+          const axes = [];
           for (const [ax, val] of Object.entries(bp.stance)) {
-            if (typeof val === 'number' && Number.isFinite(val)) { dst[ax] = val; applied++; }
+            if (typeof val === 'number' && Number.isFinite(val)) { dst[ax] = val; axes.push(ax); applied++; }
           }
+          geStanceTakeOver(s.file, pv.key, axes);
           if (!Object.keys(dst).length) delete g.stance[pv.key];
         }
         if (bp.protection && pv?.key && pv.protectionEdit) {
@@ -27485,7 +27660,7 @@
           applied++;
         }
         if (applied > 0) g.exp = true;
-        gaTidy(s.file); gaRender();
+        gaTidy(s.file); GE.viewer?.setStance?.(geCurrentStance(s.file, car)); gaRender();
         toast(applied ? `Applied "${bp.name}" (${applied} settings${skipped ? `, ${skipped} incompatible skipped` : ''}).` : `No compatible settings from "${bp.name}" for this vehicle.`, applied ? 'ok' : 'error');
         return;
       }
@@ -28573,18 +28748,24 @@
       const selKey = el.getAttribute('data-ge-hmv-key') || (vs.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vs[0]?.key);
       const tv = G && (G.vehicles || []).find(v => v.key === selKey);
       if (s && selKey && tv && GA_TUNE_SLIDERS[fam]) {
-        const cur = draftOf(s.file).garage?.merges?.[selKey] || {};
-        const now = gaTuneRead(gaTuneEffectiveWords(tv, cur), fam);
+        const now = gaTuneRead(gaTuneLastWords(gaTuneCarWords(s.file, tv)), fam);
         const nextF = (ax === 'both' || ax === 'front') ? val : now.F;
         const nextR = (ax === 'both' || ax === 'rear') ? val : now.R;
-        gaTuneStageFamily(s.file, selKey, tv, fam, nextF, nextR);
+        const fit = gaTuneLimitSlider(el, fam, ax, nextF, nextR);
+        gaTuneStageSlider(s.file, selKey, tv, fam, fit.F, fit.R);
         gaTidy(s.file);
         const fmt = n => (fam === 'rim' ? String(n) : (n > 0 ? '+' + n : String(n)));
         const readEl = main.querySelector(`[data-ga-tune-read="${fam}"]`);
-        if (readEl) readEl.textContent = ax === 'both' ? fmt(nextF) : `F ${fmt(nextF)} / R ${fmt(nextR)}`;
+        if (readEl) readEl.textContent = ax === 'both' ? fmt(fit.F) : `F ${fmt(fit.F)} / R ${fmt(fit.R)}`;
         const axEl = main.querySelector(`[data-ga-tune-ax="${fam}:${ax}"]`);
-        if (axEl) axEl.textContent = fmt(val);
+        if (axEl) axEl.textContent = fmt(ax === 'rear' ? fit.R : fit.F);
         renderPending(); renderCounts();
+        // an axle that could not be held shows the value that was stored, not the one that was picked
+        const got = gaTuneRead(gaTuneLastWords(gaTuneCarWords(s.file, tv)), fam);
+        // the lift kit buttons are redrawn too once the slider has added or removed their Lift Piece
+        const liftPill = fam === 'height' && main.querySelector('[data-kit="lift"]');
+        const liftStale = liftPill && liftPill.classList.contains('is-on') !== gaTuneCarWords(s.file, tv).includes(GA_LIFT_WORD);
+        if (got.F !== nextF || got.R !== nextR || liftStale) gaRender();
       }
       return;
     }
@@ -28706,17 +28887,17 @@
       const selKey = el.getAttribute('data-ge-hmv-key') || (vs.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vs[0]?.key);
       const tv = G && (G.vehicles || []).find(v => v.key === selKey);
       if (s && selKey && tv && GA_TUNE_SLIDERS[fam]) {
-        const cur = draftOf(s.file).garage?.merges?.[selKey] || {};
-        const now = gaTuneRead(gaTuneEffectiveWords(tv, cur), fam);
+        const now = gaTuneRead(gaTuneLastWords(gaTuneCarWords(s.file, tv)), fam);
         const nextF = (ax === 'both' || ax === 'front') ? val : now.F;
         const nextR = (ax === 'both' || ax === 'rear') ? val : now.R;
-        gaTuneStageFamily(s.file, selKey, tv, fam, nextF, nextR);
+        const fit = gaTuneLimitSlider(el, fam, ax, nextF, nextR);
+        gaTuneStageSlider(s.file, selKey, tv, fam, fit.F, fit.R);
         gaTidy(s.file);
         const fmt = n => (fam === 'rim' ? String(n) : (n > 0 ? '+' + n : String(n)));
         const readEl = main.querySelector(`[data-ga-tune-read="${fam}"]`);
-        if (readEl) readEl.textContent = ax === 'both' ? fmt(nextF) : `F ${fmt(nextF)} / R ${fmt(nextR)}`;
+        if (readEl) readEl.textContent = ax === 'both' ? fmt(fit.F) : `F ${fmt(fit.F)} / R ${fmt(fit.R)}`;
         const axEl = main.querySelector(`[data-ga-tune-ax="${fam}:${ax}"]`);
-        if (axEl) axEl.textContent = fmt(val);
+        if (axEl) axEl.textContent = fmt(ax === 'rear' ? fit.R : fit.F);
         renderPending(); renderCounts();
       }
       return;
@@ -29392,6 +29573,8 @@
       gaMergeEnsure, gaMergePrune,
       geResolvedUnderglow, gePickerUnderglowColor, geSyncUnderglowForKey,
       geCar, geCars, geAct, geLoad, geClose, geDrop, geRefresh,
+      GA_TUNE_SLIDERS, gaTuneRead, gaTuneBuildWords, gaTuneFitPair,
+      geCurrentStance, gaEdit, gaTuneCarWords, gaTuneLastWords,
     });
   }
   poll();

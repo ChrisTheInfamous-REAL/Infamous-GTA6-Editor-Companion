@@ -35,6 +35,27 @@ class CoreEditTests(unittest.TestCase):
         self.assertEqual(len(after),len(cars))
         self.assertEqual(next(c for c in after if c['key']==car['key'])['plate'],'QATEST12')
 
+    def test_monster_stance_reads_back_and_survives_one_edit(self):
+        car=next((c for c in garage.read(self.save)['vehicles'] if c.get('stanceEdit')),None)
+        if car is None:self.skipTest('No car with an editable stance')
+        big={'wheel_size_all':15,'wheel_size_front':30,'wheel_size_rear':10,
+             'suspension_all':-25,'suspension_front':30,'suspension_rear':30}
+        def edit(data,pairs):
+            out,_=garage.apply(data,{'experimental':True,'stance':[{'key':car['key'],'set':pairs}]})
+            return out,next(c for c in garage.read(out)['vehicles'] if c['key']==car['key'])['stance']
+        out,after=edit(self.save,big)
+        self.assertEqual({k:after[k] for k in big},big)
+        _,again=edit(out,{'spacing_all':3})
+        self.assertEqual(again,dict(after,spacing_all=3))
+        # Mod Lab / monster offset, width and camber: read back, then replaced rather than stacked
+        wide={f'{fam}_{ax}':v for fam,v in (('spacing',30),('width',15),('camber',-15)) for ax in ('all','front','rear')}
+        out,after=edit(out,wide)
+        self.assertEqual({k:after[k] for k in wide},wide)
+        out,replaced=edit(out,{k:2 for k in wide})
+        self.assertEqual(replaced,dict(after,**{k:2 for k in wide}))
+        _,stock=edit(out,{k:0 for k in wide})
+        self.assertEqual(stock,dict(after,**{k:0 for k in wide}))
+
     def test_clearing_an_outfit_slot_reads_back(self):
         def slots(data):
             lucia=next(c for c in outfits.read(data)['characters'] if c['key']=='lucia')

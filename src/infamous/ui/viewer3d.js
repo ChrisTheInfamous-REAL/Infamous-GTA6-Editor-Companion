@@ -1208,6 +1208,7 @@ function applySixStock(bodyObj, stockData, partNames) {
   });
 }
 
+const IN_WHEEL = /@wheel_/;       // the web3d export's name for a mesh that sits on a wheel bone
 const SIREN = /siren|lightbar|light_bar|beacon|#siren|#light|emissive/i;
 const LAMP = /#lamp|#siren/;
 const shaderOf = n => (/shader\d+_([0-9a-f]{8})/.exec(n) || [])[1] || '';
@@ -1272,6 +1273,115 @@ export function unattached(car, margin = 0.15) {
     if (!b.isEmpty() && !b.intersectsBox(body)) out.push(o);
   }
   return out;
+}
+
+// The bounds of what is drawn: setFromObject alone also counts hidden meshes.
+function visibleBox(root) {
+  const box = new THREE.Box3();
+  root.traverseVisible(n => { if (n.isMesh) box.expandByObject(n, true); });
+  return box;
+}
+
+// Wheel size words to the preview's wheel scale. Shrinking is gentler than growing: at the smallest (-30, all-four plus
+// the axle's own) the tyre still reaches the hub in its arch instead of hanging below it.
+const wheelScale = size => THREE.MathUtils.clamp(1 + size * (size < 0 ? 0.012 : 0.022), 0.64, 1.66);
+
+// A skinned wheel mesh as a plain one in the car's own space, posed as it stands: skinned vertices follow their bones, not
+// the mesh, so a wheel that is to move on its own has to be baked. `car` must be at the origin with its matrices updated.
+function bakeSkinned(mesh) {
+  const geo = mesh.geometry.clone(), from = mesh.geometry.attributes, v = new THREE.Vector3();
+  const turn = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+  for (const name of ['position', 'normal', 'tangent']) {
+    const src = from[name];
+    if (!src) continue;
+    const size = src.itemSize, out = new Float32Array(src.count * size);
+    for (let i = 0; i < src.count; i++) {
+      v.set(src.getX(i), src.getY(i), src.getZ(i));
+      if (name === 'position') mesh.applyBoneTransform(i, v).applyMatrix4(mesh.matrixWorld);
+      else if (name === 'normal') v.applyNormalMatrix(turn);
+      else v.transformDirection(mesh.matrixWorld);
+      out.set([v.x, v.y, v.z], i * size);
+      if (size === 4) out[i * size + 3] = src.getW(i);
+    }
+    geo.setAttribute(name, new THREE.BufferAttribute(out, size));
+  }
+  geo.deleteAttribute('skinIndex');
+  geo.deleteAttribute('skinWeight');
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  const flat = new THREE.Mesh(geo, mesh.material);
+  flat.name = mesh.name;
+  return flat;
+}
+
+// Wheels from another car keep their look but take the place and size of the wheel they stand in for on this car (the
+// hidden ref wheel of that hub, else the car's own): a truck's twin tyres would otherwise stand far out of a supercar's
+// arches. A donor's extra wheels (a truck's middle axles) for hubs this car hasn't got are hidden.
+const wheelHub = name => /@wheel_([a-z]+?\d*)(?=geom|_|\/|$)/i.exec(name)?.[1].toLowerCase();
+function fitForeignWheels(found, refNodes) {
+  const union = (map, hub, box) => map.get(hub)?.union(box) || map.set(hub, box.clone());
+  const refs = new Map(), own = new Map(), foreign = new Map();
+  for (const node of refNodes) node.traverse(n => { const hub = n.isMesh && wheelHub(n.name); if (hub) union(refs, hub, new THREE.Box3().expandByObject(n, true)); });
+  for (const f of found) { const hub = !f.mesh.userData.sgForeign && wheelHub(f.mesh.name); if (hub) union(own, hub, f.box); }
+  if (!refs.size && !own.size) return found;                  // hubs not named: nothing to fit them by
+  const extra = new Set();
+  for (const f of found) {
+    const hub = f.mesh.userData.sgForeign && wheelHub(f.mesh.name);
+    if (!hub) continue;
+    if (!refs.has(hub) && !own.has(hub)) { f.mesh.visible = false; extra.add(f); continue; }
+    if (!foreign.has(hub)) foreign.set(hub, []);
+    foreign.get(hub).push(f);
+  }
+  for (const [hub, list] of foreign) {
+    const from = list.reduce((b, f) => b.union(f.box), new THREE.Box3()), to = refs.get(hub) || own.get(hub);
+    const a = from.getSize(new THREE.Vector3()), b = to.getSize(new THREE.Vector3());
+    const radial = b.y / a.y, at = from.getCenter(new THREE.Vector3()), goal = to.getCenter(new THREE.Vector3());
+    const m = new THREE.Matrix4().makeTranslation(goal.x, goal.y, goal.z)
+      .multiply(new THREE.Matrix4().makeScale(b.x / a.x, radial, radial))
+      .multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
+    for (const f of list) {
+      f.mesh.applyMatrix4(m);
+      f.mesh.updateMatrixWorld(true);
+      f.box.setFromObject(f.mesh, true);
+      f.box.getSize(f.size);
+      f.box.getCenter(f.at);
+    }
+  }
+  return found.filter(f => !extra.has(f));
+}
+
+// The wheels of a car, one entry a hub. A wheel file of the assets holds all of a car's wheels (tyres in one, rims in
+// another, brakes in a third), so scaling a file as a whole would drag every wheel towards the middle of the car: its
+// meshes are sorted into corners instead, the biggest first, and whatever is centred inside it goes with it.
+function wheelCorners(car, wheelNodes, refNodes = []) {
+  car.updateMatrixWorld(true);
+  let found = [];
+  for (const node of wheelNodes) {
+    const meshes = [];
+    node.traverseVisible(n => { if (n.isMesh) meshes.push(n); });
+    for (const mesh of meshes) {
+      const foreign = isForeign(mesh);
+      let own = mesh;
+      if (mesh.isSkinnedMesh) {
+        own = bakeSkinned(mesh);
+        mesh.removeFromParent();
+        car.add(own);
+        own.updateMatrixWorld(true);
+      } else car.attach(mesh);
+      own.userData.sgForeign = foreign;
+      const box = new THREE.Box3().setFromObject(own, true);
+      if (!box.isEmpty()) found.push({mesh: own, box, size: box.getSize(new THREE.Vector3()), at: box.getCenter(new THREE.Vector3())});
+    }
+  }
+  found = fitForeignWheels(found, refNodes);
+  found.sort((a, b) => b.size.y - a.size.y);
+  const corners = [];
+  for (const f of found) {
+    let c = corners.find(k => k.reach.containsPoint(f.at));
+    if (!c) corners.push(c = {reach: f.box.clone().expandByScalar(0.04), at: f.at, radius: f.size.y / 2, meshes: []});
+    c.meshes.push(f.mesh);
+  }
+  return corners;
 }
 
 // a node of a part from another car (garage3d.js foreignFiles)
@@ -1431,26 +1541,28 @@ export class Showroom extends Viewer {
     fitForeign(car);
     for (const o of unattached(car)) if (!o.userData.sgForeign) o.visible = false;
     for (const o of bodyWrap.children) if (o.userData.sgRef) o.visible = false;
-    // Wrap each visible assembly wheel in a centered pivot so live Stance sliders (spacing, camber, width, size) work on web3d cars too
-    car.updateMatrixWorld(true);
+    // High detail's whole-car file has its wheels and brakes in with the body, as '<hash>@wheel_lf/...' meshes: they go on
+    // hubs too, or the Stance sliders would have no wheels to move
+    for (const o of bodyWrap.children) {
+      if (o.userData.sgRole !== 'body' || !o.visible) continue;
+      o.traverseVisible(n => { if (IN_WHEEL.test(n.name) && !IN_WHEEL.test(n.parent.name)) wheelNodes.push(n); });
+    }
+    // Each wheel gets a pivot at its hub so live Stance sliders (spacing, camber, width, size) work on web3d cars too
+    const corners = wheelCorners(car, wheelNodes.filter(o => o.visible), bodyWrap.children.filter(o => o.userData.sgRef));
+    // measured with the wheels taken out of the body
     const bodyBox = new THREE.Box3().setFromObject(bodyWrap);
     const bodyCenterZ = bodyBox.isEmpty() ? 0 : bodyBox.getCenter(new THREE.Vector3()).z;
     const asmWheels = [];
-    for (const wObj of wheelNodes) {
-      if (!wObj.visible) continue;
-      const wb = new THREE.Box3().setFromObject(wObj);
-      if (wb.isEmpty()) continue;
-      const wc = wb.getCenter(new THREE.Vector3());
-      const ws = wb.getSize(new THREE.Vector3());
+    for (const {at, radius, meshes} of corners) {
       const pivot = new THREE.Group();
       pivot.name = 'asm_wheel_pivot';
       pivot.userData.sgRole = 'wheel';
-      pivot.position.copy(wc);
-      car.remove(wObj);
-      wObj.position.sub(wc);
-      pivot.add(wObj);
+      pivot.position.copy(at);
       car.add(pivot);
-      asmWheels.push({node: pivot, x: wc.x, y: wc.y, z: wc.z, front: wc.z >= bodyCenterZ, radius: Math.max(0.2, ws.y * 0.5)});
+      pivot.updateMatrixWorld(true);
+      for (const m of meshes) pivot.attach(m);
+      // the game's cars face -z
+      asmWheels.push({node: pivot, x: at.x, y: at.y, z: at.z, front: at.z < bodyCenterZ, radius});
     }
     const view = keepView && this.vehicle ? {t: this.controls.target.clone(), p: this.camera.position.clone(), home: this.home} : null;
     this.setSirens(false);
@@ -1491,8 +1603,9 @@ export class Showroom extends Viewer {
     const box = new THREE.Box3(), v = this.vehicle;
     if (v?.bodyWrap) {
       for (const o of [...v.bodyWrap.children, ...v.root.children]) {
-        const part = o.name === 'asm_wheel_pivot' ? o.children[0] : o;
-        if (o !== v.bodyWrap && o.visible && !part?.userData.sgForeign) box.union(new THREE.Box3().setFromObject(o, true));
+        for (const part of o.name === 'asm_wheel_pivot' ? o.children : [o]) {
+          if (o !== v.bodyWrap && o.visible && !part.userData.sgForeign) box.union(new THREE.Box3().setFromObject(part, true));
+        }
       }
     }
     return box.isEmpty() ? box.setFromObject(this.root, true) : box;
@@ -1624,14 +1737,6 @@ export class Showroom extends Viewer {
     if (!car) return;
     const s = st && typeof st === 'object' ? st : {};
     const num = k => Number.isFinite(Number(s[k])) ? Number(s[k]) : 0;
-    const body = this.vehicle.bodyWrap;
-    if (body) {
-      const suspAll = num('suspension_all'), suspF = num('suspension_front'), suspR = num('suspension_rear');
-      const lift = THREE.MathUtils.clamp((suspAll + (suspF + suspR) * 0.5) * 0.016, -0.18, 0.34);
-      const rake = THREE.MathUtils.clamp((suspF - suspR) * 0.006, -0.10, 0.10);
-      body.position.y = lift;
-      body.rotation.x = rake;
-    }
     const wg = car.getObjectByName('six_wheels');
     if (wg) {
       for (const wn of wg.children) {
@@ -1640,10 +1745,10 @@ export class Showroom extends Viewer {
         const side = w.x >= 0 ? 1 : -1;
         const sp = num('spacing_all') + (w.front ? num('spacing_front') : num('spacing_rear'));
         const cb = num('camber_all') + (w.front ? num('camber_front') : num('camber_rear'));
-        const sz = num('size_all') + (w.front ? num('size_front') : num('size_rear'));
+        const sz = num('wheel_size_all') + (w.front ? num('wheel_size_front') : num('wheel_size_rear'));
         const wid = num('width_all') + (w.front ? num('width_front') : num('width_rear'));
-        const sc = THREE.MathUtils.clamp(1 + sz * 0.022, 0.80, 1.30);
-        const wSc = THREE.MathUtils.clamp(1 + wid * 0.055, 0.78, 1.35);
+        const sc = wheelScale(sz);
+        const wSc = THREE.MathUtils.clamp(1 + wid * 0.055, 0.67, 2.65);
         wn.scale.set(sc * wSc, sc, sc);
         wn.position.set(w.x + side * sp * 0.018, w.y + w.s * w.tk * (sc - 1), w.z);
         wn.rotation.z = -side * cb * 0.032;
@@ -1655,16 +1760,84 @@ export class Showroom extends Viewer {
         const side = w.x >= 0 ? 1 : -1;
         const sp = num('spacing_all') + (w.front ? num('spacing_front') : num('spacing_rear'));
         const cb = num('camber_all') + (w.front ? num('camber_front') : num('camber_rear'));
-        const sz = num('size_all') + (w.front ? num('size_front') : num('size_rear'));
+        const sz = num('wheel_size_all') + (w.front ? num('wheel_size_front') : num('wheel_size_rear'));
         const wid = num('width_all') + (w.front ? num('width_front') : num('width_rear'));
-        const sc = THREE.MathUtils.clamp(1 + sz * 0.022, 0.80, 1.30);
-        const wSc = THREE.MathUtils.clamp(1 + wid * 0.055, 0.78, 1.35);
+        const sc = wheelScale(sz);
+        const wSc = THREE.MathUtils.clamp(1 + wid * 0.055, 0.67, 2.65);
         w.node.scale.set(sc * wSc, sc, sc);
         w.node.position.set(w.x + side * sp * 0.018, w.y + w.radius * (sc - 1), w.z);
         w.node.rotation.z = -side * cb * 0.032;
       }
     }
+    // after the wheels: how far the body may drop depends on where they now stand
+    this._rideHeight(num('suspension_all'), num('suspension_front'), num('suspension_rear'));
     if (draw) { this.stage(); if (this.underglowColor) this._positionUnderglow(); this.render(); }
+  }
+
+  // Suspension words to body height and tilt. Each end is all-four plus its own axle (-60..+60); the front of a car is -z.
+  // Smaller wheels bring their end of the body down by what their radius lost, using up to 3/4 of the ground clearance;
+  // lowering has the rest. Raising is 0.016 a step, a quarter of that past +30. Lowering is shared out over the car's own ground clearance, so every
+  // step still shows and the body never goes below the bottom of the wheels.
+  _rideHeight(all, front, rear) {
+    const car = this.vehicle?.root, body = this.vehicle?.bodyWrap;
+    if (!body) return;
+    this._rideReadout(all + front, all + rear);
+    body.position.y = 0;
+    body.rotation.x = 0;
+    car.updateMatrixWorld(true);
+    const box = visibleBox(body);
+    if (box.isEmpty()) return;
+    const wheels = new THREE.Box3();
+    for (const n of [car.getObjectByName('six_wheels'), ...(this.vehicle.asmWheels || []).map(w => w.node)]) {
+      if (n) wheels.union(visibleBox(n));
+    }
+    // a one-piece model has no wheels to sink past: the floor follows it
+    const depth = wheels.isEmpty() ? 0.25 : THREE.MathUtils.clamp(box.min.y - wheels.min.y - 0.008, 0, 0.4);
+    const sizes = [
+      ...(car.getObjectByName('six_wheels')?.children || []).filter(n => n.userData.sixW)
+        .map(n => ({front: n.userData.sixW.front, lost: n.userData.sixW.s * n.userData.sixW.tk * (1 - n.scale.y)})),
+      ...(this.vehicle.asmWheels || []).map(w => ({front: w.front, lost: w.radius * (1 - w.node.scale.y)})),
+    ];
+    const settle = front => Math.min(depth * 0.75, Math.max(0, ...sizes.filter(w => w.front === front).map(w => w.lost)));
+    const sF = settle(true), sR = settle(false);
+    const offset = (v, sunk) => {
+      const u = Math.min(Math.abs(v), 60);
+      if (v >= 0) return u <= 30 ? u * 0.016 : 0.48 + (u - 30) * 0.004;
+      return -(depth - sunk) * (u <= 10 ? u * 0.04 : u <= 30 ? 0.4 + (u - 10) * 0.0225 : 0.85 + (u - 30) * 0.005);
+    };
+    const hF = offset(all + front, sF) - sF, hR = offset(all + rear, sR) - sR;
+    // a bike is short: tilt it as if it were at least 4 m long, or it would stand on end
+    const tilt = (hF - hR) / Math.max(box.max.z - box.min.z, 4);
+    body.position.y = (hF + hR) / 2 + (box.min.z + box.max.z) / 2 * tilt;
+    body.rotation.x = Math.asin(tilt);
+  }
+
+  // Each end's ride height level written on the stage: a low car only has a few centimetres to drop, too few to judge by eye.
+  // Lowered and raised both run to 60 (all-four plus the axle's own); hidden on a car at stock height.
+  _rideReadout(front, rear) {
+    const levels = [front, rear].map(v => Math.round(THREE.MathUtils.clamp(v, -60, 60)));
+    let el = this._rideEl;
+    if (!levels.some(v => v)) { if (el) el.hidden = true; return; }
+    if (!el) {
+      const make = (cls, text = '') => { const n = document.createElement('div'); n.className = cls; n.textContent = text; return n; };
+      el = this._rideEl = make('ride3d');
+      el.append(make('ride3d-title', 'Ride height (notch = 10)'));
+      this._rideRows = ['Front', 'Rear'].map(end => {
+        const row = make('ride3d-row'), text = make('ride3d-val'), bar = make('ride3d-bar'), fill = make('ride3d-fill');
+        bar.append(fill);
+        row.append(make('ride3d-end', end), text, bar);
+        el.append(row);
+        return {row, text, fill};
+      });
+      this.host.append(el);
+    }
+    el.hidden = false;
+    levels.forEach((v, i) => {
+      const {row, text, fill} = this._rideRows[i];
+      row.className = 'ride3d-row' + (v < 0 ? ' is-low' : v > 0 ? ' is-high' : '');
+      text.textContent = v ? (v < 0 ? 'Lowered ' : 'Raised ') + Math.abs(v) + ' of 60' : 'Stock';
+      fill.style.width = Math.abs(v) / 0.6 + '%';
+    });
   }
 
   // Smoothly focus the 3D Showroom camera on a car zone ('overview', 'wheels', 'front', 'rear', 'side', 'top')
@@ -1982,7 +2155,7 @@ export class Showroom extends Viewer {
     const car = this.vehicle?.root;
     if (!car) { this.render(); return; }
     car.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(car, true);
+    const box = visibleBox(car);
     if (box.isEmpty()) return;
     const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), y = box.min.y;
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.5, size.z * 1.25),
@@ -2546,6 +2719,7 @@ export class Showroom extends Viewer {
     if (this._underglowMesh) this._underglowMesh.visible = false;
     if (this._underglowLight) this._underglowLight.visible = false;
     this.hazardsOn = false; this.brakesOn = false; this.underglowColor = null;
+    if (this._rideEl) this._rideEl.hidden = true;
     if (this.sirens) this.setSirenAudio('off');
     if (this.mirror) { this.floor.remove(this.mirror); this.mirror = null; }
     for (const l of this.sirens?.lights || []) l.parent?.remove(l);

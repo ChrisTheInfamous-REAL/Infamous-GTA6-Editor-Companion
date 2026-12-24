@@ -6617,28 +6617,28 @@ def _apply_trunks(b, req):
 
 # ---------------------------------------------------------------- wheel spacing, stance, suspension & fuel (EXPERIMENTAL)
 # Every word is a cmn_statmod_* 32-bit hash verified directly against real PS5 GTA VI saves and game vehicle configs:
-#   wheel_spacing: all (-2..+10 seen), front (-4..+4 seen), rear (-5..+12 seen) -> overall -5..+12
+#   wheel_spacing: all (-2..+10 seen), front (-4..+4 seen), rear (-5..+12 seen) -> slider -30..+30 (Mod Lab / monster words)
 #   wheel_width:   all (-1..+3 seen), front (-3..+2 seen), rear (0..+3 seen)
 #   wheel_camber:  all (-2..+3 seen), front (-1..+5 seen), rear (-3..+2 seen)
 #   wheel_size:    all (-3..+7 seen), front (-2..+1 seen), rear (-3..+5 seen)
 #   suspension:    all (-10..+20 seen), front (-10..+14 seen), rear (-6..+14 seen)
 FUEL_TAG = 5
 STANCE_SPECS = (
-    {'key': 'spacing_all',      'label': 'Wheel spacing (all 4)',     'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_',       'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 12, 'seenMin': -2,  'seenMax': 10},
-    {'key': 'spacing_front',    'label': 'Front wheel spacing',       'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_front_', 'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 12, 'seenMin': -4,  'seenMax': 4},
-    {'key': 'spacing_rear',     'label': 'Rear wheel spacing',        'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_rear_',  'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 12, 'seenMin': -5,  'seenMax': 12},
-    {'key': 'width_all',        'label': 'Wheel width (all 4)',       'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_',         'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 5,  'seenMin': -1,  'seenMax': 3},
-    {'key': 'width_front',      'label': 'Front wheel width',         'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_front_',   'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 5,  'seenMin': -3,  'seenMax': 2},
-    {'key': 'width_rear',       'label': 'Rear wheel width',          'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_rear_',    'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 5,  'seenMin': 0,   'seenMax': 3},
-    {'key': 'camber_all',       'label': 'Wheel camber (all 4)',      'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_',        'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 5,  'seenMin': -2,  'seenMax': 3},
-    {'key': 'camber_front',     'label': 'Front camber',              'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_front_',  'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 5,  'seenMin': -1,  'seenMax': 5},
-    {'key': 'camber_rear',      'label': 'Rear camber',               'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_rear_',   'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 5,  'seenMin': -3,  'seenMax': 2},
-    {'key': 'wheel_size_all',   'label': 'Tire & wheel size (all 4)', 'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_',          'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 10, 'seenMin': -3,  'seenMax': 7},
-    {'key': 'wheel_size_front', 'label': 'Front tire & wheel size',   'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_front_',    'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 10, 'seenMin': -2,  'seenMax': 1},
-    {'key': 'wheel_size_rear',  'label': 'Rear tire & wheel size',    'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_rear_',     'neg': 'decrease', 'pos': 'increase', 'min': -5,  'max': 10, 'seenMin': -3,  'seenMax': 5},
-    {'key': 'suspension_all',   'label': 'Suspension height (all 4)', 'group': 'suspension', 'prefix': 'cmn_statmod_suspension_',          'neg': 'lower',    'pos': 'raise',    'min': -10, 'max': 20, 'seenMin': -10, 'seenMax': 20},
-    {'key': 'suspension_front', 'label': 'Front suspension height',   'group': 'suspension', 'prefix': 'cmn_statmod_suspension_front_',    'neg': 'lower',    'pos': 'raise',    'min': -10, 'max': 20, 'seenMin': -10, 'seenMax': 14},
-    {'key': 'suspension_rear',  'label': 'Rear suspension height',    'group': 'suspension', 'prefix': 'cmn_statmod_suspension_rear_',     'neg': 'lower',    'pos': 'raise',    'min': -10, 'max': 20, 'seenMin': -6,  'seenMax': 14},
+    {'key': 'spacing_all',      'label': 'Wheel spacing (all 4)',     'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_',       'neg': 'decrease', 'pos': 'increase', 'min': -30,  'max': 30, 'seenMin': -2,  'seenMax': 10},
+    {'key': 'spacing_front',    'label': 'Front wheel spacing',       'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_front_', 'neg': 'decrease', 'pos': 'increase', 'min': -30,  'max': 30, 'seenMin': -4,  'seenMax': 4},
+    {'key': 'spacing_rear',     'label': 'Rear wheel spacing',        'group': 'wheels',     'prefix': 'cmn_statmod_wheel_spacing_rear_',  'neg': 'decrease', 'pos': 'increase', 'min': -30,  'max': 30, 'seenMin': -5,  'seenMax': 12},
+    {'key': 'width_all',        'label': 'Wheel width (all 4)',       'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_',         'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 15,  'seenMin': -1,  'seenMax': 3},
+    {'key': 'width_front',      'label': 'Front wheel width',         'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_front_',   'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 15,  'seenMin': -3,  'seenMax': 2},
+    {'key': 'width_rear',       'label': 'Rear wheel width',          'group': 'wheels',     'prefix': 'cmn_statmod_wheel_width_rear_',    'neg': 'decrease', 'pos': 'increase', 'min': -3,  'max': 15,  'seenMin': 0,   'seenMax': 3},
+    {'key': 'camber_all',       'label': 'Wheel camber (all 4)',      'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_',        'neg': 'decrease', 'pos': 'increase', 'min': -15,  'max': 15,  'seenMin': -2,  'seenMax': 3},
+    {'key': 'camber_front',     'label': 'Front camber',              'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_front_',  'neg': 'decrease', 'pos': 'increase', 'min': -15,  'max': 15,  'seenMin': -1,  'seenMax': 5},
+    {'key': 'camber_rear',      'label': 'Rear camber',               'group': 'wheels',     'prefix': 'cmn_statmod_wheel_camber_rear_',   'neg': 'decrease', 'pos': 'increase', 'min': -15,  'max': 15,  'seenMin': -3,  'seenMax': 2},
+    {'key': 'wheel_size_all',   'label': 'Tire & wheel size (all 4)', 'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_',          'neg': 'decrease', 'pos': 'increase', 'min': -15,  'max': 30, 'seenMin': -3,  'seenMax': 7},
+    {'key': 'wheel_size_front', 'label': 'Front tire & wheel size',   'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_front_',    'neg': 'decrease', 'pos': 'increase', 'min': -15,  'max': 30, 'seenMin': -2,  'seenMax': 1},
+    {'key': 'wheel_size_rear',  'label': 'Rear tire & wheel size',    'group': 'wheels',     'prefix': 'cmn_statmod_wheel_size_rear_',     'neg': 'decrease', 'pos': 'increase', 'min': -15,  'max': 30, 'seenMin': -3,  'seenMax': 5},
+    {'key': 'suspension_all',   'label': 'Suspension height (all 4)', 'group': 'suspension', 'prefix': 'cmn_statmod_suspension_',          'neg': 'lower',    'pos': 'raise',    'min': -30, 'max': 30, 'seenMin': -10, 'seenMax': 20},
+    {'key': 'suspension_front', 'label': 'Front suspension height',   'group': 'suspension', 'prefix': 'cmn_statmod_suspension_front_',    'neg': 'lower',    'pos': 'raise',    'min': -30, 'max': 30, 'seenMin': -10, 'seenMax': 14},
+    {'key': 'suspension_rear',  'label': 'Rear suspension height',    'group': 'suspension', 'prefix': 'cmn_statmod_suspension_rear_',     'neg': 'lower',    'pos': 'raise',    'min': -30, 'max': 30, 'seenMin': -6,  'seenMax': 14},
 )
 STANCE_BY_KEY = {s['key']: s for s in STANCE_SPECS}
 
