@@ -55,6 +55,7 @@ test('a Mac app replaces itself with the downloaded version and reopens', { skip
     pid: running.pid,
     spawnImpl: (command, args) => (swap = spawn(command, args, { stdio: 'inherit', env: { ...process.env, PATH: bin + ':' + process.env.PATH } })),
   });
+  swap.ref();   // the app quits without waiting for it (unref); the test has to wait
   await new Promise(resolve => swap.on('close', resolve));
 
   assert.equal(fs.readFileSync(path.join(tmp, 'opened'), 'utf8').trim(), target);

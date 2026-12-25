@@ -10,12 +10,17 @@ on:
         description: 'Release tag to build and attach assets to (e.g. v1.0.0)'
         required: true
         default: 'v1.0.0'
+      mac_only:
+        description: 'Only add the Mac downloads to an existing release'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   build-windows-release:
+    if: ${{ !inputs.mac_only }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -105,6 +110,7 @@ jobs:
   build-mac-release:
     # After Windows: the safety checks have passed and the release exists
     needs: build-windows-release
+    if: ${{ !cancelled() && (needs.build-windows-release.result == 'success' || inputs.mac_only) }}
     strategy:
       fail-fast: false
       matrix:
