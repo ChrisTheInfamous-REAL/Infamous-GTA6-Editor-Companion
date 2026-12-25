@@ -39,6 +39,7 @@ jobs:
           python -B qa/core_checks.py -v
           python -B qa/tool_checks.py -v
           node --test qa/showroom_checks.mjs
+          node --test qa/mac_update_checks.mjs
 
       - name: Install NSIS (makensis)
         run: |
@@ -100,3 +101,56 @@ jobs:
               --title "InfamousGTA6 Editor $TAG" \
               --generate-notes
           fi
+
+  build-mac-release:
+    # After Windows: the safety checks have passed and the release exists
+    needs: build-windows-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build, sign and package the Mac app
+        run: python3 -B mac.py ${{ matrix.arch }}
+
+      # A Mac app that doesn't start is not published
+      - name: Start the app and its bundled Python
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          APP="$PWD/build/mac-${{ matrix.arch }}/InfamousGTA6 Editor.app"
+          RES="$APP/Contents/Resources"
+          "$RES/python/bin/python3" -c 'import cryptography, psutil; from cryptography.hazmat.primitives import cmac; psutil.net_if_addrs()'
+          (sleep 30 | SAVEGARAGE_TOKEN=smoketestsmoketestsmoketestsmoke0 "$RES/python/bin/python3" -u "$RES/infamous/studio.py" > studio.log 2>&1) &
+          "$APP/Contents/MacOS/InfamousGTA6 Editor" --user-data-dir="$RUNNER_TEMP/profile" > app.log 2>&1 &
+          PID=$!
+          sleep 25
+          cat studio.log app.log
+          grep -q INFAMOUS_READY studio.log
+          kill -0 $PID
+          pgrep -f "InfamousGTA6 Editor Helper \(Renderer\)"
+          kill $PID
+
+      - name: Check that the app can update itself from the new .dmg
+        run: MAC_DMG="$PWD/dist-assets/InfamousGTA6-Editor-macOS-${{ matrix.arch }}.dmg" node --test qa/mac_update_checks.mjs
+
+      - name: Upload the Mac download to the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          gh release upload "$TAG" dist-assets/InfamousGTA6-Editor-macOS-${{ matrix.arch }}.dmg --clobber

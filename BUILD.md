@@ -19,6 +19,14 @@ makensis setup.nsi
 
 The resulting setup executable goes under release. For a portable archive, put all contents of build/win inside one folder called InfamousGTA6 Editor, then ZIP that folder. Launch InfamousGTA6 Editor.exe from the fully extracted folder.
 
+## macOS packaging
+
+`python3 mac.py arm64` (Apple Silicon) or `python3 mac.py x64` (Intel) downloads the pinned Electron, Python and packages in `mac-dependencies.txt`, builds the app and, on a Mac, signs it ad hoc and writes a `.dmg` to `dist-assets`. The release workflow does this for each tag. Elsewhere the script only assembles `build/mac-<arch>`.
+
+The app is not notarized by Apple (that needs a paid Apple Developer account), so macOS warns on first launch. Open it once, then choose **System Settings → Privacy & Security → Open Anyway**. If macOS still blocks it, run `xattr -dr com.apple.quarantine "/Applications/InfamousGTA6 Editor.app"`. Allow Local Network access when asked, or the app can't reach the PS5.
+
+Move the app to Applications before using it. From there it updates itself like the Windows installer version: it downloads the new `.dmg`, checks it against GitHub's SHA-256, replaces the app and reopens it. Run from the `.dmg` or a read-only place, it opens the download instead.
+
 ## Development and verification
 
 Local source mode requires Electron 45.7.0 and Python 3.10+ with the packages listed in src/requirements.txt. Point a locally installed Electron at src/app. Isolate test profiles and use disposable copies of your own saves. On Windows, the runtime normally uses the embedded Python inside the packaged build. To run the offline vault tests use `python -B qa/vault_checks.py` from this directory.

@@ -16,7 +16,7 @@ const { getVelocityConfig } = require('./velocity_bridge.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
 const { checkForUpdates, isUpdateUrl } = require('./updates.cjs');
-const { stageUpdate, launchUpdate, cleanUpdates } = require('./background_update.cjs');
+const { stageUpdate, launchUpdate, cleanUpdates, macBundle, canReplace } = require('./background_update.cjs');
 let updatePending = false, stagedUpdate = null;
 const updateRoot = path.join(app.getPath('userData'), 'pending-updates');
 const { normalizeProxyUrl, testProxy, fetchRemote } = require('./proxy.cjs');
@@ -1271,7 +1271,9 @@ ipcMain.handle('updates:open', async (_event, downloadUrl) => {
   const url = String(downloadUrl || '').trim();
   if (!isUpdateUrl(url)) throw new Error('Invalid update download URL.');
   const settings = loadSettings();
-  if (lastUpdateResult && lastUpdateResult.backgroundInstall && lastUpdateResult.downloadUrl === url && /^sha256:[a-f0-9]{64}$/i.test(lastUpdateResult.assetDigest || '')) {
+  // A Mac app that can't replace itself (still on the .dmg, or not writable) opens the download instead
+  const selfInstall = process.platform !== 'darwin' || (app.isPackaged && canReplace(macBundle(process.execPath)));
+  if (selfInstall && lastUpdateResult && lastUpdateResult.backgroundInstall && lastUpdateResult.downloadUrl === url && /^sha256:[a-f0-9]{64}$/i.test(lastUpdateResult.assetDigest || '')) {
     updatePending = true;
     try {
       stagedUpdate = await stageUpdate(lastUpdateResult, updateRoot, { proxyUrl: settings.proxyUrl || '' });

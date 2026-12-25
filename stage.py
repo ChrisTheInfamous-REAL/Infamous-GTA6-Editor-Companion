@@ -2,42 +2,13 @@
 from pathlib import Path
 from zipfile import ZipFile
 import hashlib,shutil,subprocess,os
+from release_common import private_parts,private_files,builder_stub
 here=Path(__file__).parent.resolve()
 os.chdir(here)
 deps=Path('deps')
 root=Path('build/win')
 root.mkdir(parents=True,exist_ok=True)
 dest=root/'resources'
-private_parts={'Custom-Build','Custom NPC Builder','gta6-extract'}
-private_files={Path('infamous/engine/npcbuilder.py'),Path('infamous/npc_standalone.py')}
-builder_stub="""\"\"\"Release stub: the local-only Custom NPC Builder is not distributed.\"\"\"
-SETTING = 'infamousFeatures'
-
-def read_config(cfg):
-    return {'npcBuilderUnlocked': False, 'npcBuilderPath': ''}
-
-def public_state(cfg):
-    return {
-        'included': False, 'npcBuilderUnlocked': False, 'npcBuilderPath': '',
-        'found': False, 'ready': False, 'running': False,
-        'detectedRoot': '', 'hasGameExtract': False,
-    }
-
-def merge_settings(cur, patch):
-    return read_config({})
-
-def stop():
-    return None
-
-def _port_open(port=8793):
-    return False
-
-def ensure_running(cfg, timeout=90.0):
-    raise RuntimeError('The Custom NPC Builder is not included in this release.')
-
-def proxy_request(subpath, *, method='GET', body=None, content_type=None, query=''):
-    return 404, 'application/json; charset=utf-8', b'{\"error\":\"not_included\"}'
-"""
 def remove_private_staged_files():
     for path in sorted(dest.rglob('*'),key=lambda p:len(p.parts),reverse=True):
         rel=path.relative_to(dest)

@@ -22,6 +22,9 @@ const defaultDownloads = packaged
 
 let selectedMacPython = null;
 
+// The bundled Python must not write caches into a signed macOS app.
+if (process.platform === 'darwin' && packaged) process.env.PYTHONDONTWRITEBYTECODE = '1';
+
 function usableMacPython(python) {
   const result = spawnSync(python, [
     '-c', 'import sys; assert sys.version_info >= (3, 10); import cryptography, psutil; from cryptography.hazmat.primitives import cmac; psutil.net_if_addrs()',

@@ -124,7 +124,7 @@ async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url
     assetName: asset?.name || '',
     assetDigest: asset?.digest || '',
     assetSize: asset?.size || 0,
-    backgroundInstall: platform === 'win32' && !portable && Boolean(asset && /\.exe$/i.test(asset.name)),
+    backgroundInstall: Boolean(asset) && ((platform === 'win32' && !portable && /\.exe$/i.test(asset.name)) || (platform === 'darwin' && /\.dmg$/i.test(asset.name))),
     systemLabel,
     downloadMatched: Boolean(asset),
   };

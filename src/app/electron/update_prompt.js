@@ -121,6 +121,7 @@
           currentVersion: String(result.currentVersion), latestVersion: String(result.latestVersion), downloadUrl: String(result.downloadUrl),
           systemLabel: String(result.systemLabel || ''), assetName: String(result.assetName || ''),
           releaseNotes: typeof result.releaseNotes === 'string' ? result.releaseNotes.trim() : '',
+          backgroundInstall: result.backgroundInstall === true,
           downloadMatched: result.downloadMatched === true && Boolean(result.assetName),
         };
         message.textContent = '';
