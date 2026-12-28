@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.1 (December 29, 2026)
+
+### Fixed
+- The sidebar still showed v1.1.0. It now always shows the installed version.
+- The v1.2.0 portable ZIP was packed with its files one folder too deep.
+
 ## v1.2.0 (December 28, 2026)
 
 ### New: InfamousJB, for jailbroken PS5 (firmware up to 14.42)

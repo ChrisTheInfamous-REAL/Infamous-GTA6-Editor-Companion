@@ -129,7 +129,11 @@ class VersionTests(unittest.TestCase):
         version=json.loads((src/'app'/'package.json').read_text())['version']
         engine=(src/'infamous'/'engine'/'app.py').read_text()
         self.assertEqual(re.search(r"^VERSION = '([^']+)'",engine,re.M)[1],version)
-        self.assertIn(f'<p>{version} ',(src/'app'/'electron'/'infamous'/'app.js').read_text())
+        # The sidebar and About box ask the app for its version; a number typed in there would go stale.
+        screen=(src/'app'/'electron'/'infamous'/'app.js').read_text()
+        self.assertIn('window.saveTransfer.version()',screen)
+        self.assertNotRegex(screen,r'\bv?\d+\.\d+\.\d+\b')
+        self.assertIn(f'## v{version} ',(ROOT/'CHANGELOG.md').read_text())
         self.assertIn(f'"ProductVersion" "{version}"',(ROOT/'setup.nsi').read_text())
 
 
