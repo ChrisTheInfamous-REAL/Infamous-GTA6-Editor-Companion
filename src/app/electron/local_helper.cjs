@@ -275,9 +275,9 @@ class LocalHelper {
       await Promise.all([...this.usedHelpers.values()].map(async identity => {
         try {
           await shutdownLocalWorker({ ...identity, timeoutMs: this.shutdownTimeoutMs });
-          this.onLog(`[local] Shutdown requested for GarlicWorker.elf at ${identity.host}; it will stop after save cleanup.`);
+          this.onLog(`[local] Shutdown requested for Infamous Helper at ${identity.host}; it will stop after save cleanup.`);
         } catch (error) {
-          this.onLog(`[local] Could not stop GarlicWorker.elf at ${identity.host}: ${error.message}`);
+          this.onLog(`[local] Could not stop Infamous Helper at ${identity.host}: ${error.message}`);
         }
       }));
       this.usedHelpers.clear();
@@ -288,4 +288,4 @@ class LocalHelper {
   }
 }
 
-module.exports = { LocalHelper };
+module.exports = { probeHelper, LocalHelper };

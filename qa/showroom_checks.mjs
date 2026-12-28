@@ -1982,7 +1982,7 @@ function openSave(garage) {
     dispatchDoc('click', el);
   };
   return {
-    api, file, press,
+    api, file, press, win: h.win,
     garageSlider(key, axis, value) { select(key); slide({}, { geStance: axis }, value); },
     modLab(key, fam, axle, value) { select(key); slide({ 'data-ga-tune': fam, 'data-axle': axle }, {}, value); },
     // what the garage sliders and 3D preview show
@@ -2056,4 +2056,40 @@ test('app.js + garage.py: the written car has the height and stance the editor s
     ed.modLab(d, 'height', 'front', -15);
     ed.press(e, { act: 'ga-tune-combo', combo: 'stock' });
   });
+});
+
+test('app.js + garage.py: an XML car with no record to copy is added from its own parts', { skip: !SAVE_FIXTURE && 'No SARC0000 save fixture available' }, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xml-save-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const first = engine([SAVE_FIXTURE]);
+  const dump = first.catalogue.find(m => m.name === 'dump');
+  assert.equal(dump.donor, null, 'the Dump has no record to copy');
+  const spot = first.spots.find(s => s.free).id;
+  assert.throws(() => engine([SAVE_FIXTURE, path.join(dir, 'no')], { add: [{ model: dump.model, spot, record: 'donor' }], experimental: true }), /no_donor/);
+
+  // The editor's own XML step, with the engine answering the check it asks for.
+  const ed = openSave(first);
+  ed.win.AbortSignal = AbortSignal;
+  ed.win.fetch = async (url, { body }) => {
+    const sent = JSON.parse(body);
+    const answer = execFileSync('python3', ['-B', '-c', `
+import json,sys
+sys.path.insert(0,sys.argv[1])
+import vehicleshare
+b=json.load(sys.stdin)
+print(json.dumps({'cars':[vehicleshare.preview(open(sys.argv[2],'rb').read(),b['car'],b['target'],b.get('plate'),None)]}))`,
+      ENGINE_DIR, SAVE_FIXTURE], { input: JSON.stringify(sent), encoding: 'utf8' });
+    return { ok: true, text: async () => answer };
+  };
+  const parts = ['0x9083343f', '0xab868429', '0xaa125966'];
+  await ed.api.gaLxmlShared(ed.file, { name: 'DumpTrack', parts, plate: '', neonName: '' }, dump, spot);
+  const request = ed.api.gaEdit(ed.api.gaDraft(ed.file));
+  assert.equal(request.shared.length, 1, 'the car is staged');
+  assert.equal(request.add, undefined);
+
+  const written = engine([SAVE_FIXTURE, path.join(dir, 'out')], structuredClone(request));
+  const added = written.vehicles.find(v => v.spotId === spot);
+  assert.equal(added.model, dump.model);
+  const words = added.recordWords.map(w => String(w).replace(/^0x/, ''));
+  for (const part of parts) assert.ok(words.includes(part.slice(2)), part);
 });

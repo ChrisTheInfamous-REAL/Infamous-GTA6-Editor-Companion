@@ -8112,6 +8112,18 @@ p, li, h1, h2, h3, h4, .task, .task-d, .task-t, .vc-boost-d, .wd3-view, .mg3-car
   font-size: 0.67rem;
   color: #8297bc;
 }
+.vc-stance-warn {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  padding: 0.08rem 0.36rem;
+  border-radius: 5px;
+}
+.vc-stance-warn[hidden] {
+  display: none;
+}
 .vc-stance-hash {
   font-size: 0.64rem;
   color: #8cc2f5;
@@ -10319,3 +10331,45 @@ details.vc-npc-mode[open] > summary { margin-bottom: 8px; }
   line-height: 1.4;
   color: #a8bddf;
 }
+
+/* Parts list and car compare (partslab.js) */
+.pl-open { display: flex; align-items: center; gap: .5rem; margin: .5rem .6rem 0; padding: .55rem .7rem; border-radius: 10px; border: 1px solid rgba(249,115,22,.45); background: rgba(127,29,29,.22); color: #ffe7d6; font: inherit; font-weight: 600; cursor: pointer; }
+.pl-open span { flex: 1; text-align: left; }
+.pl-open:hover { border-color: #f97316; background: rgba(185,28,28,.32); }
+.pl-dlg { width: min(980px, 94vw); height: min(720px, 90vh); padding: 0; border-radius: 16px; border: 1px solid rgba(249,115,22,.4); background: #120b0c; color: #f6e9e2; box-shadow: 0 24px 80px rgba(0,0,0,.7), 0 0 40px rgba(185,28,28,.25); }
+.pl-dlg[open] { display: flex; flex-direction: column; }
+.pl-dlg::backdrop { background: rgba(5,2,3,.75); }
+.pl-head, .pl-tabs, .pl-bar, .pl-foot { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.pl-head { justify-content: space-between; padding: .8rem 1rem .3rem; }
+.pl-head h3 { margin: 0; }
+.pl-tabs { padding: 0 1rem .6rem; border-bottom: 1px solid rgba(249,115,22,.22); }
+.pl-tabs [role=tablist] { flex: 1; display: flex; gap: .3rem; }
+.pl-tabs [role=tab] { background: none; border: 0; border-bottom: 2px solid transparent; color: #bfa49a; font: inherit; font-weight: 600; padding: .4rem .6rem; cursor: pointer; }
+.pl-tabs [role=tab][aria-selected=true] { color: #fff1e8; border-color: #f97316; }
+.pl-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: .7rem 1rem 0; }
+#pl-results { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pl-bar .in[type=search], .pl-bar select.in { flex: 1; min-width: 190px; }
+.pl-check { display: inline-flex; align-items: center; gap: .35rem; font-size: .82rem; }
+.pl-monster { color: #fbbf24; }
+.pl-note { margin: .45rem 0; font-size: .78rem; color: #bfa49a; }
+.pl-list { flex: 1; min-height: 0; overflow: auto; list-style: none; margin: .3rem 0; padding: 0; }
+.pl-list li { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) auto; gap: .6rem; align-items: center; padding: .45rem .2rem; border-bottom: 1px solid rgba(255,255,255,.07); }
+.pl-compare li { grid-template-columns: 7.5rem minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr); }
+.pl-compare li.is-off { opacity: .6; }
+.pl-list li.pl-empty { display: block; color: #bfa49a; }
+.pl-part, .pl-side { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-size: .82rem; }
+.pl-part small, .pl-slot small, .pl-act small { color: #a58b82; font-size: .7rem; display: block; }
+.pl-slot { font-size: .76rem; color: #e8b9a0; overflow-wrap: anywhere; }
+.pl-act { display: flex; gap: .4rem; align-items: center; font-size: .8rem; }
+.pl-acts { display: flex; gap: .3rem; justify-content: flex-end; }
+.pl-acts em { font-size: .74rem; color: #fbbf24; font-style: normal; }
+.pl-foot { justify-content: space-between; padding: .5rem 0; }
+.pl-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pl-dlg footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .3rem 1rem .7rem; font-size: .72rem; color: #a58b82; }
+.pl-status { margin: 0; color: #fdba74; font-size: .8rem; }
+@media (max-width: 640px) { .pl-list li, .pl-compare li { grid-template-columns: 1fr; gap: .2rem; } .pl-acts { justify-content: flex-start; } }
+
+.ge-move { margin: .4rem .6rem 0; border: 1px solid rgba(249,115,22,.3); border-radius: 10px; padding: .45rem .7rem; }
+.ge-move > summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; font-weight: 600; color: #ffe7d6; }
+.ge-move[open] > summary { margin-bottom: .4rem; }
+.ge-move select { width: 100%; min-width: 0; }

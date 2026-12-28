@@ -2,7 +2,7 @@
  * Multi-backend PS5 Save Crypto & Transfer-Key Failback UI (Sign in & Save Backend).
  * Supports:
  *   1. User's own GarlicSaves account (Free OAuth device sign-in OR $5/mo Priority Donor API key gsp_...)
- *   2. Local Exploited PS5 Worker (garlic-local-worker.elf on LAN, TCP ports 9022 keys / 9023 jobs)
+ *   2. Local Exploited PS5 Worker (infamous-helper.elf on LAN, TCP ports 9022 keys / 9023 jobs)
  *   3. Secondary Backup Resigning Provider (any GarlicSaves-compatible HTTPS or LAN HTTP server URL + optional API key)
  */
 (() => {
@@ -170,7 +170,7 @@
           </label>
           <label class="vc-be-radio${d.primary === 'local' ? ' is-on' : ''}${!canLocalPrim ? ' is-dis' : ''}">
             <input type="radio" name="vc-be-primary" value="local" data-be-primary="local"${d.primary === 'local' ? ' checked' : ''}${busy || !canLocalPrim ? ' disabled' : ''}>
-            <span><strong>Local Exploited PS5</strong><small>100% LAN via <code>garlic-local-worker.elf</code></small></span>
+            <span><strong>Local Exploited PS5</strong><small>100% LAN via <code>infamous-helper.elf</code></small></span>
           </label>
           <label class="vc-be-radio${d.primary === 'secondary' ? ' is-on' : ''}${!canSecPrim ? ' is-dis' : ''}">
             <input type="radio" name="vc-be-primary" value="secondary" data-be-primary="secondary"${d.primary === 'secondary' ? ' checked' : ''}${busy || !canSecPrim ? ' disabled' : ''}>
@@ -184,7 +184,7 @@
           <div class="vc-be-card-top">
             <div>
               <h3>Local Exploited PS5 Worker</h3>
-              <p class="note">Point directly to <code>garlic-local-worker.elf</code> on a jailbroken PS5 on your home network (TCP protocol <code>garlic-local-v1</code>). Zero cloud dependency.</p>
+              <p class="note">Point directly to <code>infamous-helper.elf</code> on a jailbroken PS5 on your home network (TCP protocol <code>garlic-local-v1</code>). Zero cloud dependency.</p>
             </div>
             <label class="toggle small">
               <input type="checkbox" role="switch" data-be-field="local.enabled"${d.local.enabled ? ' checked' : ''}${busy ? ' disabled' : ''}>

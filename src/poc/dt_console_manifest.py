@@ -303,7 +303,7 @@ def save_file(handle, record, item):
 
 
 # Function = Transfer Header
-def transfer_header(entry_id, source_path="", size=0, final=False):
+def transfer_header(entry_id, source_path="", size=0, final=False, modified=None):
     header = bytearray(1304)
     encoded = source_path.encode("utf-8")
     if len(encoded) >= 1024:
@@ -316,6 +316,9 @@ def transfer_header(entry_id, source_path="", size=0, final=False):
     else:
         struct.pack_into("<H", header, 0x110, 0x8180)
         header[276:276 + len(encoded)] = encoded
+        # GarlicTransfer Enhanced: file times, or the PS5 shows 1/1/1970.
+        from poc.dt_console_upload import stamp_header
+        stamp_header(header, modified)
     return header.hex()
 
 
@@ -335,7 +338,7 @@ def manifest_entry(handle, entry_id, document=None, discovered=None):
         details = selected.stat()
         size = details.st_size
         files.append({"file": name, "path": source_path, "size": size, "modifiedAt": details.st_mtime * 1000, "sha256": item.get("sha256", ""),
-                      "relativePath": item["relativePath"], "header": transfer_header(int(entry_id), source_path, size)})
+                      "relativePath": item["relativePath"], "header": transfer_header(int(entry_id), source_path, size, modified=details.st_mtime)})
     return int(entry_id), {"files": files, "final_header": transfer_header(int(entry_id), final=True),
                            "accountId": record["accountId"], "localSource": "manifest"}
 

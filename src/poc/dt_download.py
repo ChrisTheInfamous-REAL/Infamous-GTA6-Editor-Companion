@@ -252,6 +252,14 @@ def download_entry(channel, entry_id, output, package_only=False, on_progress=No
             print(f"[file] ignored non-PKG payload {source_path}")
             continue
         partial.replace(destination)
+        # GarlicTransfer Enhanced: keep the PS5 modification time (0xD0) on
+        # the file, so the Library and a later upload show the real date.
+        modified = struct.unpack_from("<Q", header, 0xD0)[0]
+        if 0 < modified < 2 ** 33:
+            try:
+                os.utime(destination, (modified, modified))
+            except OSError:
+                pass
         files.append({
             "path": source_path,
             "file": name,

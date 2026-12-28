@@ -258,7 +258,6 @@
     save_not_supported_yet: 'This version of InfamousGTA6 Editor can’t make that Garage change. Reload the page and try again.',
     save_slot_in_use: 'That part of the car is taken by another upgrade. Reload the page and try again.',
     save_spot_taken: 'That garage spot is taken. Pick another spot.',
-    save_other_garage: 'For now a car moves only within its own garage. Pick another spot in the same garage.',
     save_unknown_model: 'A vehicle in the edit isn’t one InfamousGTA6 Editor knows. Reload the page and try again.',
     save_unknown_property: 'A property in the edit isn’t one InfamousGTA6 Editor knows. Reload the page and try again.',
     save_award_condition: 'An award in this save has a condition InfamousGTA6 Editor doesn’t know yet, so the awards are left as they are.',
@@ -533,7 +532,7 @@
     garlic_unreachable: {title: 'Can’t reach GarlicSaves', why: 'InfamousGTA6 Editor needs the internet to reach GarlicSaves (or a configured Local PS5 / Secondary Backup backend). It got no answer.',
       steps: ['Check that this computer is online: open any website.', 'Turn off a VPN or proxy if you use one.', 'Or configure a Local Exploited PS5 / Secondary Backup Provider on the Sign in step.', 'Try again.'], fix: {retry: true}},
     garlic_unavailable: {title: 'GarlicSaves is down right now', why: 'GarlicSaves’ servers are down or overloaded. Nothing is wrong with your PS5 or InfamousGTA6 Editor.',
-      steps: ['Wait a few minutes and try again.', 'Or configure a Local Exploited PS5 (garlic-local-worker.elf) or Secondary Backup Provider on the Sign in step for automatic failback.'], fix: {retry: true}},
+      steps: ['Wait a few minutes and try again.', 'Or configure a Local Exploited PS5 (infamous-helper.elf) or Secondary Backup Provider on the Sign in step for automatic failback.'], fix: {retry: true}},
     free_queue_closed: {tone: 'warn', title: 'GarlicSaves’ free queue is temporarily closed', why: 'Your free GarlicSaves sign-in is still valid — GarlicSaves has paused free queue jobs right now. As soon as GarlicSaves reopens the free queue, InfamousGTA6 Editor switches to Free Queue Open automatically.',
       steps: ['Wait for GarlicSaves to reopen the free queue (InfamousGTA6 Editor checks automatically every 20 seconds).', 'Or optionally switch to your own $5/mo GarlicSaves Priority Donor API key, a Local Exploited PS5, or a Secondary Backup Provider under Sign in & Save Backend.'],
       fix: {go: {view: 'signin'}, label: 'Sign in & Save Backend'}},
@@ -667,7 +666,7 @@
       {tone: 'warn', title: 'This needs Experimental turned on', steps: ['Turn on Experimental in that section.', 'Save again.']}],
     [/^save_(unverified_garment|garment_dropped|unknown_label|bad_label|unverified_flag|slot_clash|unnamed_outfit|too_many_kits|hides_outfit|unknown_state|bad_state|slot_worn|outfit_slot_twice|bad_export|unverified_slot|not_owned|no_wardrobe_row|unknown_item|not_compatible|bad_hash|kept_elsewhere|same_slot)$/,
       {tone: 'warn', title: 'An outfit can’t be saved yet', steps: ['Open that outfit in the Outfit editor and change it.', 'Save again.'], fix: {go: {tab: 'wardrobe', wd: 'editor'}, label: 'Open the Outfit editor'}}],
-    [/^save_(vehicle_limit|no_free_spot|spot_taken|other_garage|bad_spot|vehicle_active|record_shared|remove_unsupported|no_donor|no_edition_car|slot_in_use|unknown_model|unknown_property|unknown_standout|invalid_standout|standout_call_only|model_held_back|no_police_build|no_police_variant|no_police_spec|no_armed_build|tracker_too_early|mod_.*)$/,
+    [/^save_(vehicle_limit|no_free_spot|spot_taken|bad_spot|vehicle_active|record_shared|remove_unsupported|no_donor|no_edition_car|slot_in_use|unknown_model|unknown_property|unknown_standout|invalid_standout|standout_call_only|model_held_back|no_police_build|no_police_variant|no_police_spec|no_armed_build|tracker_too_early|mod_.*)$/,
       {tone: 'warn', title: 'This garage change can’t be made', steps: ['Change or undo it in the Garage.', 'Save again.'], fix: {go: {tab: 'garage'}, label: 'Open the Garage'}}],
     [/^save_(bad_plate|plate_.*)$/, {tone: 'warn', title: 'That plate can’t be used', steps: ['Change the plate in the Garage.', 'Save again.'], fix: {go: {tab: 'garage', ga: 'mine'}, label: 'Open Your garages'}}],
     [/^save_(bad_value|out_of_range|bad_time|protected_stat|read_only|not_editable)$/, {tone: 'warn', title: 'A value can’t be used', steps: ['Change the value.', 'Save again.']}],
@@ -924,7 +923,7 @@
   // a slot left out of the download because it couldn't be read (state.skipped): its title, else its file's number
   const skippedName = s => s.subtitle ? missionName(s) : s.file.replace(/^sdimg_(SAVEDATA)?/, '');
   // shared central Priority Relay has been retired; users sign in with their own GarlicSaves account (free OAuth or $5 Priority Donor key)
-  // and/or configure a Local Exploited PS5 (garlic-local-worker.elf) or Secondary Backup Provider on the Sign in step
+  // and/or configure a Local Exploited PS5 (infamous-helper.elf) or Secondary Backup Provider on the Sign in step
   const relayPrimary = () => false;
   const backendReady = st => !!(st?.garlic?.signedIn || st?.backends?.cryptoReady);
   const stepsOf = st => xboxUI() ? window.SGXboxFlow.steps : st?.garlic ? STEPS : STEPS.filter(([id]) => id !== 'signin');
@@ -1078,6 +1077,10 @@
       S.returnSession = sig;
       returnTarget = st.slots?.find(x => x.inner === returnFile.name)?.file || null;
       if (returnTarget) S.slot = returnTarget;
+    }
+    for (const s of st.slots || []) {             // a save whose cars were added or moved is its new base: read it again
+      const was = (S.state?.slots || []).find(x => x.file === s.file);
+      if (sig === S.sig && was && (was.base || 0) !== (s.base || 0)) safely('rebase', () => forgetSaved(s));
     }
     S.state = st;
     window.VCStreamer?.syncFromServer(st.streamerMode);
@@ -3661,6 +3664,16 @@
   function sign(kind) { return `<svg aria-hidden="true"><use href="#i-sign-${kind}"/></svg>`; }
 
   // ---- drafts: what the user wants each save to look like, always relative to the original save
+  // the engine made the saved file this save's working copy (app.py GARAGE_STRUCTURE): the edits are in it, so its
+  // draft and everything read from it go
+  function forgetSaved(s) {
+    const f = s.file;
+    for (const m of [S.drafts, S.stuntSel, S.stuntKeys, S.detail, S.stats, S.comp, S.world, S.sd, S.preview, S.items, S.garage]) delete m[f];
+    eqForget(f); oeForget(f);
+    if (s.draftKey) dkDrop(s.draftKey);
+    if (S.ga?.ge) { S.ga.ge.sel = ''; S.ga.ge.paint = {}; S.ga.ge.paintSec = {}; S.ga.ge.paintTert = {}; }
+    S.mainKey = '';
+  }
   function seedDraft(s) {
     if (S.drafts[s.file]) return;
     const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, items: {}, removeItems: {}, consumables: {}, missingAmmo: {}, outfits: {}, equip: {}, outfitEditor: {}, stacksOn: {}, repairOn: {}, fromOn: {}};
@@ -11902,8 +11915,8 @@
     g.moves = gaMoveSim(file).ok;                      // a move whose car or spot another change took goes (MOVING CARS)
     g.exp = gaNeedsExp(file);
   }
-  // MOVING CARS (garage.py; pull request #171 by huoadf; experimental): a parked car into another indoor spot of its
-  // own garage, named by its record id or GUID; a car standing there takes its spot (a swap). The draft keeps
+  // MOVING CARS (garage.py; pull request #171 by huoadf; experimental): a parked car into another indoor spot of any
+  // owned garage, named by its record id or GUID; a car standing there takes its spot (a swap). The draft keeps
   // [{key, to}] in the order they were made, as garage.py runs them after Remove and Replace.
   const gaMoveKey = v => v ? v.key || (v.guid ? 'guid:' + v.guid : '') : '';
   // where the moves leave each car, as garage.py plans them: ok, the moves that still hold (a car gone, staged for
@@ -11922,10 +11935,10 @@
     for (const sh of Object.values(g.shared || {})) { if (sh.spot) blocked.add(sh.spot); if (sh.replace) blocked.add(sh.replace); }
     for (const id of Object.keys(g.replace || {})) { blocked.add(id); const v = at.get(id); if (v) where.delete(v); }
     for (const id of Object.keys(g.remove || {})) { const v = at.get(id); if (v) { at.delete(id); where.delete(v); freed.add(id); } }
-    // within the car's own garage only (garage.py other_garage): a PS5 lost a car swapped into another garage
+    // any owned garage (experimental; the page warns: in one PS5 test a pickup moved into Atlantic Court Garage went missing)
     const home = v => spots.get(v.spotId);
     const canGo = (v, sp) => sp && !sp.ambient && P.get(sp.property)?.kind !== 'impound' && !held.has(sp.id) && !blocked.has(sp.id)
-      && sp.property === home(v)?.property && !!sp.ambient === !!home(v)?.ambient
+      && !!home(v)
       && (!v.moveStandard || P.get(sp.property)?.kind === 'garage');
     const fits = (v, sp) => { const other = at.get(sp.id), from = spots.get(where.get(v));
       return canGo(v, sp) && (!other || (other.moveEdit && where.has(other) && canGo(other, from))); };
@@ -12425,11 +12438,27 @@
       return { err: `Could not parse XML: ${e?.message || e}` };
     }
   }
+  // Adds an XML car the way a shared car is added, after the engine has checked it against this save.
+  async function gaLxmlShared(file, p, mObj, spot) {
+    const car = {model: mObj.model, preset: '00000000', name: ['00000000', '00000000'], plate: 'BOB  RU ',
+      words: p.parts.map(w => w.slice(2)), rows: []};
+    const plate = p.plate ? {plate: p.plate} : {};
+    let r;
+    try { r = await api('/api/garage/import', {file, car, target: {spot}, ...plate}); }
+    catch (e) { r = {refused: e.code || 'request_failed'}; }
+    const x = r.cars?.[0], refused = r.refused || x?.refused || x?.trial?.refused;
+    if (refused || !x) { toast(vshSays(refused || 'request_failed'), 'error'); return; }
+    const g = gaDraft(file), uid = String(++g.seq), spotLbl = gaSpotWords(file, spot);
+    vshDraft(file)[uid] = {uid, car, spot, ...plate, label: mObj.label || p.name, replaceLabel: '', appName: ''};
+    LXML.spot = '';
+    gaTidy(file); gaRender();
+    toast(`Staged "${p.name}" as a ${mObj.label} into ${spotLbl}, built from the XML’s ${p.parts.length} parts.${p.neonName ? ' Its neon colour is not applied this way.' : ''} Experimental: save edits to apply.`, 'ok');
+  }
   function gaLeonidaXmlSection(s, plan) {
     const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file);
     const editCars = (G.vehicles || []).filter(v => v.mergeEdit && v.key);
     const allRecCars = (G.vehicles || []).filter(v => v.key && Array.isArray(v.recordWords) && v.recordWords.length);
-    const freeSpots = (G.spots || []).filter(sp => sp.free && !g.add?.[sp.id]);
+    const freeSpots = (G.spots || []).filter(sp => sp.free && !g.add?.[sp.id] && !vshAt(g, sp.id));
     const freeByProp = new Map();
     for (const sp of freeSpots) {
       if (!freeByProp.has(sp.property)) freeByProp.set(sp.property, []);
@@ -13328,6 +13357,12 @@
       if (S.tab === 'garage') gaRender();
     }).catch(() => { GA_HMV = {}; });
   }
+  // the game's shared off-road snorkels (cmn_snorkel_offr_01..08), offered on every car in the Mod shop's Body list; one at a time
+  const GA_SNORKELS = [
+    ['80902d1d', 'Domed'], ['70f18de0', 'Flat-capped'], ['9ec36983', 'Off-road style 3'], ['8c11441f', 'Capped Tall'],
+    ['3bb52368', 'Boxed'], ['470c3a12', 'Rugged'], ['355b16b0', 'Periscope'], ['609e6d36', 'Rounded'],
+  ];
+  const GA_SNORKEL_KIND = {words: GA_SNORKELS.map(x => x[0]), also: ['26850ea8']};   // also: the Sandking XT's own
   const GA_HMV_KINDS = [
     ['profile',  'Grip & Drag Profile',      'Lowers drag & changes grip/wheelspin using another car’s handling'],
     ['intake',   'Air Intake (Extra Torque)', '11 bike-handling intake & filter torque steps on top of Stage 4'],
@@ -15013,7 +15048,7 @@
     const groups = [...byProp.entries()].map(([pid, ds]) => `<optgroup label="${esc(gaPropText(P.get(pid)))}">${ds.sort((a, b) => a.sp.index - b.sp.index).map(opt).join('')}</optgroup>`).join('');
     return `<div class="ga3-move" id="${sid}-move"><div class="ga-owner-row"><label class="ga-siren-field" for="${sid}-mv"><span>Move to</span>
         <select id="${sid}-mv" data-ga-move="${esc(key)}"${groups ? '' : ' disabled'}><option value=""${to ? '' : ' selected'}>${esc(T('Don’t move it'))}</option>${groups}</select></label>${riskTag('experimental')}</div>
-      <p class="ga-mod-note">${esc(T(groups ? 'If another car is in that spot, the two cars swap spots.' : 'No other spot can take this car now.'))} ${esc(T('For now a car moves only within its own garage.'))}</p></div>`;
+      <p class="ga-mod-note">${esc(T(groups ? 'If another car is in that spot, the two cars swap spots.' : 'No other spot can take this car now.'))} ${esc(T('Moving to another garage is experimental: in one PS5 test, a pickup moved into Atlantic Court Garage went missing. Keep a copy of your original save.'))}</p></div>`;
   }
 
   // Quick bulk toolbar for parked-car performance upgrades
@@ -17155,6 +17190,30 @@
     const d = val < 0 ? (spec.neg || 'decrease') : (spec.pos || 'increase');
     return `${spec.prefix || ''}${d}_${String(Math.abs(val)).padStart(2, '0')}`;
   };
+  // "All 4" ride height runs to 60: one word stops at 30, so the rest is stacked on as front and rear words (the game adds
+  // them up). A front/rear difference set with the axle sliders is kept.
+  const geSignedCommon = (all, f, r) => (Math.abs(all) === 30 && Math.sign(f) === Math.sign(all) && Math.sign(r) === Math.sign(all)
+    ? Math.sign(all) * Math.min(Math.abs(f), Math.abs(r)) : 0);
+  const geSuspTotal = (all, f, r) => all + geSignedCommon(all, f, r);
+  function geSuspSplit(total, all, f, r) {
+    const clamp = n => Math.max(-30, Math.min(30, n));
+    const common = geSignedCommon(all, f, r), next = clamp(total);
+    return {suspension_all: next, suspension_front: clamp(total - next + f - common), suspension_rear: clamp(total - next + r - common)};
+  }
+  const GE_SUSP_AXES = ['suspension_all', 'suspension_front', 'suspension_rear'];
+  const geSuspWords = (specs, map) => GE_SUSP_AXES.map(k => geStanceWord(specs.find(x => x.key === k), map[k])).filter(Boolean)
+    .map(w => `${w} (0x${joaat(w)})`).join(' + ') || 'No statmod word (stock)';
+  // Single-word limits observed in LeonidaLoader v0.7.1; values beyond these may be ignored by the game.
+  const GE_STANCE_KNOWN_CAPS = [
+    ['spacing_', -8, 30],
+    ['width_', -6, 10],
+    ['camber_', -10, 10],
+    ['wheel_size_', -8, 15],
+  ];
+  const geStanceBeyondCap = (key, val) => {
+    const row = GE_STANCE_KNOWN_CAPS.find(([p]) => key.startsWith(p));
+    return !!(row && (val < row[1] || val > row[2]));
+  };
   const GE_FINISH_PRESETS = [
     ['chrome', 'Chrome', ['chrome', 'satin chrome', 'stainless steel'], '#e2e6ec'],
     ['satin_chrome', 'Satin Chrome', ['satin chrome', 'chrome', 'aluminum'], '#c5ccd4'],
@@ -17484,15 +17543,20 @@
       <span class="vc-insp-rr"><span class="vc-insp-rv">${esc(valueText)}</span>${ic('chevron-right')}</span></button>`;
 
     const stanceOf = geStanceReader(s.file, pv);
-    const stanceSliderHtml = (spec) => {
-      const val = stanceOf(spec.key);
-      const base = pv?.stance?.[spec.key] ?? 0;
-      const dirty = val !== base;
+    const stanceSliderHtml = (one) => {
+      const susp = one.key === 'suspension_all';
+      const spec = susp ? {...one, min: -60, max: 60} : one;
+      const axes = Object.fromEntries(GE_SUSP_AXES.map(k => [k, stanceOf(k)]));
+      const saved = Object.fromEntries(GE_SUSP_AXES.map(k => [k, pv?.stance?.[k] ?? 0]));
+      const val = susp ? geSuspTotal(...Object.values(axes)) : stanceOf(spec.key);
+      const base = susp ? geSuspTotal(...Object.values(saved)) : pv?.stance?.[spec.key] ?? 0;
+      const dirty = susp ? GE_SUSP_AXES.some(k => axes[k] !== saved[k]) : val !== base;
       const pct = Math.round(100 * (val - spec.min) / Math.max(1, spec.max - spec.min));
       const word = geStanceWord(spec, val);
       const valLabel = val === 0 ? 'Factory (0)' : (val > 0 ? `+${val}` : `${val}`);
       const seenSpan = `Game seen: ${spec.seenMin > 0 ? '+' + spec.seenMin : spec.seenMin} to ${spec.seenMax > 0 ? '+' + spec.seenMax : spec.seenMax}`;
-      return `<div class="vc-stance-item${dirty ? ' is-dirty' : ''}">
+      const overCap = geStanceBeyondCap(spec.key, val);
+      return `<div class="vc-stance-item${dirty ? ' is-dirty' : ''}${overCap ? ' is-over' : ''}">
         <div class="vc-stance-top">
           <label for="ge-st-${esc(spec.key)}">${esc(spec.label)}</label>
           <span class="vc-stance-val" id="ge-st-v-${esc(spec.key)}">${esc(valLabel)}</span>
@@ -17504,8 +17568,9 @@
         </div>
         <div class="vc-stance-foot">
           <span class="vc-stance-seen">${esc(seenSpan)}</span>
-          <code class="vc-stance-hash" id="ge-st-h-${esc(spec.key)}">${word ? esc(`${word} (0x${joaat(word)})`) : 'No statmod word (stock)'}</code>
-          ${base !== val && canStance ? `<button type="button" class="link vc-stance-rst" data-act="ge-stance-one" data-axis="${esc(spec.key)}" data-val="${base}">Reset</button>` : ''}
+          <span class="vc-stance-warn" id="ge-st-w-${esc(spec.key)}"${overCap ? '' : ' hidden'}>May not work in game</span>
+          <code class="vc-stance-hash" id="ge-st-h-${esc(spec.key)}">${esc(susp ? geSuspWords(geStanceSpecs(s.file), Math.abs(val) > 30 ? axes : {suspension_all: axes.suspension_all}) : word ? `${word} (0x${joaat(word)})` : 'No statmod word (stock)')}</code>
+          ${dirty && canStance ? `<button type="button" class="link vc-stance-rst" ${susp ? `data-act="ge-stance-preset" data-preset="${esc(JSON.stringify(saved))}"` : `data-act="ge-stance-one" data-axis="${esc(spec.key)}" data-val="${base}"`}>Reset</button>` : ''}
         </div>
       </div>`;
     };
@@ -17813,8 +17878,25 @@
       } else if (rail === 'body') {
         const usedOther = new Set([...GE_RAIL_SLOTS.paint, ...GE_RAIL_SLOTS.wheels, ...GE_RAIL_SLOTS.lights, ...GE_RAIL_SLOTS.interior, ...GE_RAIL_SLOTS.plate, 'engine', 'transmission', 'boost', 'intakes']);
         const bodySlots = (slots || []).filter(sl => GE_RAIL_SLOTS.body.includes(sl.slot) || !usedOther.has(sl.slot));
+        // a car whose own snorkel slot has every style keeps that row (it previews in 3D); any other car gets this list
+        const ownSnorkel = bodySlots.find(sl => sl.slot === 'snorkel');
+        const fullSnorkel = !!ownSnorkel && GA_SNORKEL_KIND.words.every(w => (ownSnorkel.options || []).includes(w));
+        const rows = bodySlots.filter(sl => sl.slot !== 'snorkel' || fullSnorkel);
+        const snOk = !!(pv?.key && pv.mergeEdit);
+        const snWords = new Set(snOk ? gaTuneEffectiveWords(pv, g.merges?.[pv.key] || {}) : []);
+        const snSaved = GA_SNORKEL_KIND.words.find(w => (pv?.recordWords || []).map(gaNormHex).includes(w)) || '';
+        const snCur = GA_SNORKEL_KIND.words.find(w => snWords.has(w)) || '';
+        const snorkelHtml = fullSnorkel ? '' : `<div class="vc-insp-grp">
+            <h5 class="vc-insp-gh">SNORKEL</h5>
+            <select data-ga-hmv="snorkel" data-ge-hmv-key="${esc(pv?.key || '')}" aria-label="Snorkel" style="width:100%;margin-top:6px" ${snOk ? '' : 'disabled'}>
+              <option value="">No snorkel</option>
+              ${GA_SNORKELS.map(([w, n]) => `<option value="${w}"${snCur === w ? ' selected' : ''}>${esc(n)} snorkel${snSaved === w ? ' (✓ In save)' : ''}</option>`).join('')}
+            </select>
+            <p class="ge-fine">${snOk ? 'Experimental, not tested on a PS5. A car with no snorkel mount may not show it.' : 'This car has no saved record to write to. A car you just added needs Save edits first.'}</p>
+          </div>`;
         inspBody = `${expHint}${why ? `<p class="ge-fine">${esc(T(why))}</p>` : ''}
-          <div class="vc-insp-rows">${!slots ? '<p class="note">Loading mod slots…</p>' : bodySlots.length ? bodySlots.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot) || !!swaps[sl.slot])).join('') : '<p class="note">No bodywork slots listed for this model.</p>'}</div>`;
+          ${snorkelHtml}
+          <div class="vc-insp-rows">${!slots ? '<p class="note">Loading mod slots…</p>' : rows.length ? rows.map(sl => drillRow(geSlotLabel(sl), partName(sl, curOf(sl)), sl.slot, Object.prototype.hasOwnProperty.call(picks, sl.slot) || !!swaps[sl.slot])).join('') : '<p class="note">No bodywork slots listed for this model.</p>'}</div>`;
       } else if (rail === 'lights') {
         const lightSlots = (slots || []).filter(sl => GE_RAIL_SLOTS.lights.includes(sl.slot));
         E.lampF ||= {}; E.lampR ||= {};
@@ -18089,6 +18171,8 @@
             ${drill ? `<button type="button" class="vc-insp-back" data-act="ge-drill-back" title="Back">${ic('chevron-left')}</button>` : `<span class="vc-insp-hic">${ic(inspIcon)}</span>`}
             <h4>${esc(inspTitle)}</h4>
           </div>
+          ${car.kind === 'car' && car.v?.key && car.v.mergeEdit ? `<button type="button" class="pl-open" data-act="ge-parts">${ic('sliders')}<span>All parts &amp; compare cars</span>${ic('chevron-right')}</button>` : ''}
+          ${car.kind === 'car' && car.v?.moveEdit && gaMoveKey(car.v) ? `<details class="ge-move"${gaMoveOf(s.file, car.v) ? ' open' : ''}><summary>${ic('pin')}<span>Move to another garage</span></summary>${gaMoveCtl(s.file, car.v, 'ge')}</details>` : ''}
           <div class="vc-insp-body">${inspBody}</div>
         </aside>
       </div>
@@ -18229,6 +18313,76 @@
     const s = slotOf(S.slot);
     return s && S.garage[s.file] ? geCars(s, gaPlan(s.file)).find(c => c.id === S.ga.ge.sel) : null;
   }
+  // Parts list and compare (partslab.js): one car's parts as they will be saved, and the edits sent back to Mod Lab's staged words
+  const GE_PARTS_UNDO = new Map();
+  function gePartsOpen() {
+    const s = slotOf(S.slot), car = geCar();
+    if (!s || car?.kind !== 'car' || !car.v?.key || !car.v.mergeEdit) return;
+    const file = s.file, key = car.v.key, id = `${file}|${key}`;
+    const live = () => (S.garage[file]?.vehicles || []).find(v => v.key === key) || car.v;
+    const X = () => gaIndex(S.garage[file]);
+    const nameOf = v => X().byId.get(v.model)?.label || X().byId.get(v.model)?.name || v.model;
+    // the car's words with its staged garage sliders, slot picks and Mod Lab changes
+    const wordsOf = v => {
+      const set = new Set(geCarWords(file, v).map(x => x.word));
+      const m = gaDraft(file).merges?.[v.key] || {}, added = new Set((m.addWords || []).map(gaNormHex)), dropped = new Set((m.dropWords || []).map(gaNormHex));
+      const picks = gaDraft(file).mods?.[v.key] || {}, swaps = gaDraft(file).swaps?.[v.key] || {};
+      const staged = {...Object.fromEntries(Object.entries(swaps).map(([k, x]) => [k, x?.part])), ...picks};
+      for (const [slot, part] of Object.entries(staged)) {
+        if (part === undefined) continue;
+        const old = gaNormHex(v.mods?.slots?.[slot]?.part), now = gaNormHex(part);
+        if (old && !added.has(old)) set.delete(old);
+        if (now && !dropped.has(now)) set.add(now);
+      }
+      return [...set];
+    };
+    const sync = () => {
+      gaTidy(file); GE.viewer?.setStance?.(geCurrentStance(file, geCar())); gaRender(); renderPending(); renderCounts();
+    };
+    const snapshot = () => JSON.stringify([gaDraft(file).merges?.[key] ?? null, gaDraft(file).stance?.[key] ?? null]);
+    window.InfPartsLab?.open({
+      title: () => `${nameOf(live())}${live().plate ? ' · ' + live().plate : ''}`,
+      model: X().byId.get(live().model)?.name || '',
+      words: () => wordsOf(live()),
+      note: () => {
+        const m = gaDraft(file).merges?.[key];
+        return m && (m.model || m.donorKey || m.donorModel || gaArmedList(m.armed).length) ? 'Mod Lab changes staged on this car also apply when you save.' : '';
+      },
+      donors: () => (S.garage[file]?.vehicles || []).filter(v => v.key && v.key !== key && v.recordWords?.length)
+        .map(v => ({id: v.key, label: `${nameOf(v)}${v.plate ? ' · ' + v.plate : ''} (${v.recordWords.length} parts)`, words: wordsOf(v)})),
+      parseXml: parseLeonidaXml,
+      edit: (add, drop) => {
+        const list = GE_PARTS_UNDO.get(id) || [], v = live();
+        list.push(snapshot()); GE_PARTS_UNDO.set(id, list);
+        if (!gaExpOn(file)) gaExpSet(true);
+        geStanceFold(file, v, new Set([...add, ...drop].map(gaNormHex)));
+        const m = gaMergeEnsure(file, key), saved = new Set((v.recordWords || []).map(gaNormHex)), now = new Set(wordsOf(v));
+        const strip = (arr, w) => (arr || []).filter(x => gaNormHex(x) !== w);
+        for (const w of drop.map(gaNormHex)) {
+          const onlyStaged = !saved.has(w) && (m.addWords || []).some(x => gaNormHex(x) === w);
+          m.addWords = strip(m.addWords, w);
+          if (!onlyStaged && !(m.dropWords || []).some(x => gaNormHex(x) === w)) m.dropWords = [...(m.dropWords || []), '0x' + w];
+        }
+        for (const w of add.map(gaNormHex)) {
+          m.dropWords = strip(m.dropWords, w);
+          if (!(saved.has(w) && now.has(w)) && !wordsOf(v).includes(w)) m.addWords = [...(m.addWords || []), '0x' + w];
+        }
+        gaMergePrune(file, key);
+        sync();
+      },
+      canUndo: () => !!GE_PARTS_UNDO.get(id)?.length,
+      undo: () => {
+        const last = GE_PARTS_UNDO.get(id)?.pop();
+        if (!last) return;
+        const [merge, stance] = JSON.parse(last), g = gaDraft(file);
+        g.merges ||= {}; g.stance ||= {};
+        if (merge) g.merges[key] = merge; else delete g.merges[key];
+        if (stance) g.stance[key] = stance; else delete g.stance[key];
+        sync();
+      },
+    });
+  }
+
   function geAct(b) {
     const E = S.ga.ge, a = b.dataset.act, v = GE.viewer, s = slotOf(S.slot);
     if (a === 'ge-load') { E.want = true; GE.fail = ''; geMount(); $('[data-ge3d-host]')?.focus({preventScroll: true}); return; }
@@ -18259,6 +18413,7 @@
       if (car?.v?.guid) { S.ga.trunkGuid = car.v.guid; S.ga.sub = 'trunks'; gaRender(); $('#ga-tab-trunks')?.scrollIntoView({block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto'}); }
       return;
     }
+    if (a === 'ge-parts') { gePartsOpen(); return; }
     if (a === 'ge-stance-one') {
       const car = geCar(), g = s && gaDraft(s.file), ax = b.dataset.axis, val = parseInt(b.dataset.val, 10);
       if (!car?.v?.key || !car.v.stanceEdit || !Number.isInteger(val)) return;
@@ -18654,17 +18809,28 @@
     if (!gaExpOn(s.file)) gaExpSet(true);
     const val = parseInt(el.value, 10);
     if (!Number.isInteger(val)) return;
-    const spec = geStanceSpecs(s.file).find(x => x.key === ax);
-    if (!spec) return;
+    const one = geStanceSpecs(s.file).find(x => x.key === ax);
+    if (!one) return;
+    const susp = ax === 'suspension_all';
+    const spec = susp ? {...one, min: -60, max: 60} : one;
+    const set = susp ? geSuspSplit(val, ...GE_SUSP_AXES.map(geStanceReader(s.file, car.v))) : {[ax]: val};
     const pct = Math.round(100 * (val - spec.min) / Math.max(1, spec.max - spec.min));
     el.style.setProperty('--p', `${pct}%`);
     const vEl = document.getElementById('ge-st-v-' + ax);
     if (vEl) vEl.textContent = val === 0 ? 'Factory (0)' : (val > 0 ? `+${val}` : `${val}`);
+    const overCap = geStanceBeyondCap(ax, val);
+    const wEl = document.getElementById('ge-st-w-' + ax);
+    if (wEl) wEl.hidden = !overCap;
+    el.closest('.vc-stance-item')?.classList.toggle('is-over', overCap);
     const hEl = document.getElementById('ge-st-h-' + ax);
-    if (hEl) { const w = geStanceWord(spec, val); hEl.textContent = w ? `${w} (0x${joaat(w)})` : 'No statmod word (stock)'; }
+    if (hEl) {
+      const w = geStanceWord(spec, val);
+      hEl.textContent = susp ? geSuspWords(geStanceSpecs(s.file), Math.abs(val) > 30 ? set : {suspension_all: set.suspension_all})
+        : w ? `${w} (0x${joaat(w)})` : 'No statmod word (stock)';
+    }
     const g = gaDraft(s.file);
-    (g.stance[car.v.key] ||= {})[ax] = val;
-    geStanceTakeOver(s.file, car.v.key, [ax]);
+    Object.assign(g.stance[car.v.key] ||= {}, set);
+    geStanceTakeOver(s.file, car.v.key, Object.keys(set));
     gaTidy(s.file);
     GE.viewer?.setStance?.(geCurrentStance(s.file, car));
     renderPending(); renderCounts();
@@ -18912,6 +19078,7 @@
       const a = g.add[d.gaArmed];
       if (a) { if (el.checked && gaExpOn(s.file) && gaArmedOk(gaIndex(G), a)) a.armed = true; else delete a.armed; }
     } else if (d.gaMove !== undefined) {             // a parked car into another spot (garage.py MOVING CARS)
+      if (el.value && !gaExpOn(s.file)) gaExpSet(true);
       g.moves = (g.moves || []).filter(m => m.key !== d.gaMove);
       if (el.value) g.moves.push({key: d.gaMove, to: el.value});
     }
@@ -23285,7 +23452,7 @@
     ['privacy', 'Privacy', 'lock', 0, [
       ['relay', 'Save Backends & Privacy: where do my saves and PSN account ID go?',
         () => para('InfamousGTA6 Editor never sends your saves, credentials, or PSN account ID through vicecustom.net. By default, PS5 save decrypt, encrypt, resign and transfer-key requests go directly from your PC to GarlicSaves using your own free OAuth sign-in or $5/mo Priority Donor API key.',
-          'For extra resilience during GarlicSaves outages, you can also configure a Local Exploited PS5 running garlic-local-worker.elf (100% on your home LAN) and/or a Secondary GarlicSaves-compatible Backup Provider on the Sign in step. InfamousGTA6 Editor fails over automatically in your chosen order.')],
+          'For extra resilience during GarlicSaves outages, you can also configure a Local Exploited PS5 running infamous-helper.elf (100% on your home LAN) and/or a Secondary GarlicSaves-compatible Backup Provider on the Sign in step. InfamousGTA6 Editor fails over automatically in your chosen order.')],
       ['models3d', '3D: where do the models come from?',
         () => para('The 3D views (View in 3D, the Mod shop showroom, and Police previews) check InfamousGTA6 Editor’s static assets at vicecustom.net/assets3d/ first and fall back to on-demand 3D vehicle and garment models from GTA VI Explorer (six.mics.dev by Mic Scripts, used with permission). When you open a 3D preview, InfamousGTA6 Editor fetches only that one allowlisted .glb file with nothing about you or your save, verifies it locally before display, and lets your browser cache it.')
           + para('You can disable GTA VI Explorer 3D fetching anytime by setting "models3d": {"six": false} in config.json. An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
@@ -23397,7 +23564,7 @@
     ['Type the PS5’s IP address instead', ['Connect'], 'ip address manual network connection status not found', {view: 'connect', open: 'ipFold'}],
     ['Open a save on this computer', ['Download'], 'victory whiplash xbox pc file folder zip decrypted memory.dat sarc import local offline earlier downloads backup', {view: 'download', open: 'localPick', find: 'Open a save on this computer'}],
     ['Sign in & Save Backend', ['Sign in'], 'garlicsaves login account code sign out donor api key priority gsp', {view: 'signin'}],
-    ['Secondary Failback & Local Exploited PS5 Worker', ['Sign in'], 'failback fallback backup provider local ps5 worker garlic-local-worker.elf lan jailbroken offline 9022 9023', {view: 'signin', find: 'Secondary Failback'}],
+    ['Secondary Failback & Local Exploited PS5 Worker', ['Sign in'], 'failback fallback backup provider local ps5 worker infamous-helper.elf lan jailbroken offline 9022 9023', {view: 'signin', find: 'Secondary Failback'}],
     ['Pair', ['Pair'], 'pairing infamous pairing data transfer ps5', {view: 'pair'}],
     ['Allow InfamousGTA6 Editor through Windows Firewall', ['Pair'], 'firewall windows ports 1004 1005 1006 ce-112025-1 private network blocked python avast', {view: 'pair', find: 'Windows Firewall'}],
     ['Download save', ['Download'], 'download get save from ps5 power button', {view: 'download'}],
@@ -27079,6 +27246,8 @@
           if (/^0x[0-9a-f]{16}$/i.test(p.modelRaw || '')) api('/api/garage/xml-learn', {code: p.modelRaw, model: LXML.model}).catch(() => {});
           const X = gaIndex(G);
           const mObj = X.byId.get(LXML.model);
+          // No save holds a record to copy for this car (the Dump): the XML's own parts become its record.
+          if (mObj && !mObj.donor) { gaLxmlShared(s.file, p, mObj, LXML.spot); return; }
           const needsSlot = mObj && ['Aircraft', 'Watercraft', 'Trains', 'Trailers'].includes(mObj.class);
           g.add ||= {};
           g.merges ||= {};
@@ -28728,13 +28897,14 @@
       const vs = (G?.vehicles || []).filter(v => v.mergeEdit && v.key);
       const selKey = el.getAttribute('data-ge-hmv-key') || (vs.some(v => v.key === S.ga.mergeKey) ? S.ga.mergeKey : vs[0]?.key);
       const tv = G && (G.vehicles || []).find(v => v.key === selKey);
-      const K = GA_HMV?.kinds?.[kind];
+      const K = kind === 'snorkel' ? GA_SNORKEL_KIND : GA_HMV?.kinds?.[kind];
       if (s && selKey && tv && K) {
         const famSet = new Set([...(K.words || []), ...(K.also || [])].map(gaNormHex));
         gaTuneStageWords(s.file, selKey, tv, pick ? [pick] : [], famSet);
         gaTidy(s.file); gaRender();
         const desc = pick && GA_HMV.words?.[pick] ? GA_HMV.words[pick][2] : 'Stock';
-        toast(`Staged handling (${kind}): ${desc} — Save edits to apply!`, 'ok');
+        const snorkel = GA_SNORKELS.find(x => x[0] === pick)?.[1];
+        toast(kind === 'snorkel' ? `Staged snorkel: ${snorkel || 'none added'}. Save edits to apply.` : `Staged handling (${kind}): ${desc} — Save edits to apply!`, 'ok');
       }
       return;
     }
@@ -29571,6 +29741,7 @@
       GA_UNDERGLOW_WORDS, GA_UNDERGLOW_SWATCHES,
       gaDraft, gaNormHex, gaNormColor, gaPaintColorFromWords, gaVehicleUnderglow,
       gaMergeEnsure, gaMergePrune,
+      gaLxmlShared,
       geResolvedUnderglow, gePickerUnderglowColor, geSyncUnderglowForKey,
       geCar, geCars, geAct, geLoad, geClose, geDrop, geRefresh,
       GA_TUNE_SLIDERS, gaTuneRead, gaTuneBuildWords, gaTuneFitPair,

@@ -479,7 +479,7 @@ OWNERS ("owners": [{"key", "owner"}] for a parked car, or "owner" on an add; pul
   An add's "owner" is written in its new row (not on an edition car). Edits of parked cars aren't copied to another save.
 
 MOVING CARS ("moves": [{"key": record id or "guid:<16 hex>", "to": "<property>:<n>"}]; pull request #171 by huoadf,
-  1.54.0; EXPERIMENTAL: only with "experimental": true; WITHIN ONE GARAGE ONLY since the PS5 test below)
+  1.54.0; EXPERIMENTAL: only with "experimental": true; between garages too, see the PS5 test below)
   Puts a car parked in a garage spot into another indoor spot of the same garage (never a safehouse's parking, where
   the game keeps story cars, either way). A car already in that spot takes the moved car's old spot (a swap). What the
   game writes when it parks a car somewhere else (A4 to A6a, the Comet S2 from the GTA+ garage to a safehouse garage):
@@ -499,16 +499,15 @@ MOVING CARS ("moves": [{"key": record id or "guid:<16 hex>", "to": "<property>:<
   inventory and the unlock sections). So nothing written tells the game to drop the car: it looks like a rule of the
   game's own for that garage and car, perhaps a size limit (Atlantic Court Garage is property_oceanbeach_garage_sb_03;
   no save on the development machine has a pickup parked in it), which a save
-  doesn't show. Until a garage's limits are known, a car stays in its own garage: a move to another garage is
-  other_garage, and read() gives a car in a one-spot garage moveEdit false (one_spot).
+  doesn't show. InfamousGTA6 Editor allows moves between garages anyway (experimental, with that warning on the page).
   Moves run after remove and replace (a car can go into a removed car's spot) and before the adds (an add can't take
   a spot a move filled: spot_taken). A car already in its spot is skipped, so the same moves again change nothing.
   Refused: stale_item (no car has that record id or GUID), record_shared (two rows have that record id), read_only
   (a car read() gives moveEdit false: not parked in a garage spot, impounded, an edition car, a story car in a
   safehouse's parking, out of its garage or at a shop (transient bits 0x400/0x800/0x1000), an aircraft or military
-  vehicle or any car whose record is another model: the ScooterBrothers slot, whose garage door must stay shut, or a
-  car in a one-spot garage), bad_spot (no such spot, a safehouse's parking, an impound lot, or a standout look outside
-  an indoor spot of a standard garage), not_owned, other_garage (a spot of another garage), spot_taken (an edition
+  vehicle or any car whose record is another model: the ScooterBrothers slot, whose garage door must stay shut),
+  bad_spot (no such spot, a safehouse's parking, an impound lot, or a standout look outside
+  an indoor spot of a standard garage), not_owned, spot_taken (an edition
   car's spot, or a car there that can't move), experimental_only.
 
 STANDOUT VEHICLES (add with "standout": "<preset>", only with "experimental": true; pull request #92 by DKSus17, 1.51.0)
@@ -2802,8 +2801,7 @@ def _move_why(v, r, main_garage, recs, rec_by_id):
     """Why a vehicle row can't be moved to another garage spot (MOVING CARS in the module notes), or None: not_parked
     (not standing in a garage spot: an edition car, a phone-list, personal or impounded car), story_parking (a story
     car in a safehouse's parking), car_out (out of its garage or at a shop: the transient bits), called_car (an
-    aircraft or military vehicle, or a car whose record is another model: the ScooterBrothers slot), one_spot (its
-    garage has no other spot, and a car moves within its own garage only)."""
+    aircraft or military vehicle, or a car whose record is another model: the ScooterBrothers slot)."""
     where, spot = _locate_vehicle(v, r, main_garage)
     if where != 'garage' or spot is None or r['cols'][V_IMPOUND]:
         return 'not_parked'
@@ -2814,9 +2812,6 @@ def _move_why(v, r, main_garage, recs, rec_by_id):
     mh, modded, _slot = _display_model(r, recs, rec_by_id)
     if modded or mh in CALLABLE or mh in AIRCRAFT:
         return 'called_car'
-    par = v['by_guid'].get(r['parent_guid'])
-    if GARAGES.get(par['item'] if par else None, 0) < 2:
-        return 'one_spot'                               # a car moves within its own garage only (MOVING CARS)
     return None
 
 
@@ -2827,7 +2822,7 @@ def _move_spot_ok(r, g):
 
 def _plan_moves(req, v, recs):
     """MOVING CARS: [(row, old spot, new spot, new garage)] for each parked car whose spot the moves change, in the
-    vehicle list's order. Each move puts one car (by record id or row GUID) into another spot of its own garage; a
+    vehicle list's order. Each move puts one car (by record id or row GUID) into a spot of any owned garage; a
     car standing there goes to the moved car's spot (a swap). A car already in its spot is skipped, so the same moves
     again change nothing."""
     if not req['moves']:
@@ -2875,8 +2870,6 @@ def _plan_moves(req, v, recs):
         if g is None or not 0 <= k < g['capacity']:
             raise fl.FeatureError('bad_spot')
         to, cur = (pid, ambient, k), where[r['guid']]
-        if to[:2] != cur[:2]:
-            raise fl.FeatureError('other_garage')       # within its own garage only: a PS5 lost a car swapped across
         if to in held:
             raise fl.FeatureError('spot_taken')         # an edition car's spot
         other = at.get(to)
@@ -6382,7 +6375,7 @@ def apply(b, choice):
     LIGHTS AND SIREN; a police add takes 'siren': {...} the same),
     'owners': [{'key': record id or 'guid:<16 hex>', 'owner': 'jason' | 'lucia' | None}] (optional, experimental only:
     OWNERS; an add takes 'owner' too), 'moves': [{'key': record id or 'guid:<16 hex>', 'to': spot id}] (optional,
-    experimental only, within a car's own garage: MOVING CARS), 'remove': [car ...], 'replace': [{'key': car,
+    experimental only: MOVING CARS), 'remove': [car ...], 'replace': [{'key': car,
     'model': hash, 'record': 'auto' | 'donor' | 'none' (optional), 'plate': text (optional), 'police': bool (optional,
     the police look), 'variant': a police variant's key (optional, as for an add)}], 'shared': [{'code': text | 'car': dict,
     'spot' | 'replace' (optional), 'plate' (optional), 'name' (optional)}] (experimental only: SHARED CARS),

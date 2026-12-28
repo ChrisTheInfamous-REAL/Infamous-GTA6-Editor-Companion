@@ -234,7 +234,6 @@ body .if-logo img{mask-image:radial-gradient(ellipse 53% 58%,black 48%,transpare
 #if-dialog .bytes-row input{color:#eadfda;font:14px/1.35 monospace;letter-spacing:.7px;flex:1;padding:4px 9px;border:1px solid transparent;background:#ffffff05;border-radius:2px}
 #if-dialog .bytes-row input:focus{outline:1px solid var(--accent)}
 #if-dialog .bytes-row input.altered{color:var(--light);background:rgb(var(--glow)/.09)}
-#consolePage .console-locator-table tr>:nth-child(7):not([colspan]),#consolePage .console-locator-table [data-role="jb"]{display:none}
 #if-dialog .if-btn.hot{min-height:38px}
 #infhub .if-record:hover .if-fileic{transform:translateY(-1px)}
 #infhub .if-inspect .if-buttons{gap:8px}
@@ -265,7 +264,7 @@ body .main>#cmpConnection,body .main .cmp-only{display:none!important}
 #consolePage .console-locator-table thead th{background:#151113;color:#9f9292;font:700 10.5px/1.2 Manrope;letter-spacing:.12em;text-transform:uppercase;padding:11px 12px;border-bottom:1px solid var(--line)}
 #consolePage .console-locator-table tbody td{padding:12px;border-bottom:1px solid rgb(239 215 206 / 7%);font-size:13px;color:#e8dcd8;vertical-align:middle}
 #consolePage .console-locator-table tbody tr.console-locator-row:hover{background:rgb(var(--glow)/.05)}
-#consolePage .console-locator-table tbody tr.ofw-selected{background:linear-gradient(90deg,rgb(var(--glow)/.15),rgb(var(--glow)/.03));box-shadow:inset 3px 0 0 var(--accent)}
+#consolePage .console-locator-table tbody tr.ofw-selected,#consolePage .console-locator-table tbody tr.jb-selected{background:linear-gradient(90deg,rgb(var(--glow)/.15),rgb(var(--glow)/.03));box-shadow:inset 3px 0 0 var(--accent)}
 #consolePage .console-locator-address,#consolePage .console-locator-id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:#d6c7c2}
 #consolePage .console-pair-button{border-radius:7px;padding:5px 12px;font-size:11.5px;font-weight:700;background:#1c1718;border:1px solid var(--line);color:#f3e5e0}
 #consolePage .console-locator-pairing[data-pairing="paired"]{box-shadow:none}

@@ -91,7 +91,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 GT_DIR = DATA / 'authorizations'
-VERSION = '1.0.19'            # the app's one version (app/package.json)
+VERSION = '1.2.0'            # the app's one version (app/package.json)
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -377,6 +377,48 @@ def _tool_slot(slot_file):
 def _pristine(slot):
     """Where the save as it was opened is kept once a tool has changed the working copy (Restore puts it back)."""
     return Path(STATE['session']) / 'pristine' / Path(slot['dir']).name / slot['inner']
+
+
+# Garage edits that add, take out or move cars. After a save with one of these, the saved file becomes the working copy,
+# so the added or moved cars are real ones the next edit can change (no new download); Undo still puts the original back.
+GARAGE_STRUCTURE = ('add', 'shared', 'bring', 'replace', 'remove', 'moves', 'properties')
+
+
+def _rebases(edits):
+    g = (edits or {}).get('garage')
+    return isinstance(g, dict) and any(g.get(k) for k in GARAGE_STRUCTURE)
+
+
+def _reread(slot):
+    """The working copy changed: its balances and size again, and a new base number so the page reads it again."""
+    fresh = read_slot(slot['file'], Path(slot['dir']), standalone=bool(STATE.get('localEdit')))
+    with LOCK:
+        slot.update({k: fresh[k] for k in ('items', 'ledger', 'ammo', 'size')})
+        slot['base'] = slot.get('base', 0) + 1
+        CACHE.clear()
+
+
+def _rebase(slot, data, plog):
+    keep = _pristine(slot)
+    if not keep.is_file():
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        keep.write_bytes(slot_bytes(slot))
+    (Path(slot['dir']) / slot['inner']).write_bytes(data)
+    tools = slot.get('tools') or []
+    with LOCK:                                  # what was saved stays listed with the next save's changes
+        slot['applied'] = None
+        slot['savedLog'] = [x for x in plog if not (x.get('what') == 'raw' and x.get('label') in tools)]
+    _reread(slot)
+
+
+def _unrebase(slot):
+    """Undo: the save as it was opened is the working copy again."""
+    keep = _pristine(slot)
+    slot['savedLog'] = []
+    if keep.is_file():
+        shutil.copyfile(keep, Path(slot['dir']) / slot['inner'])
+        keep.unlink()
+        _reread(slot)
 
 
 def _tool_commit(slot, new_base, label, action):
@@ -3437,6 +3479,7 @@ def patch_prepare(slot_file, edits):
             log('Skipped: %s' % x['label'])
     if not plog:
         raise Fail('no_change')
+    plog = (slot.get('savedLog') or []) + plog
     plog = plog + [{'what': 'raw', 'label': x} for x in slot.get('tools') or []]     # the apply-now tools' changes stay listed
     if slot['file'] == savedit.AUTOSAVE_FILE and len(data) > savedit.AUTOSAVE_MAX:
         # the Autosave goes back into a fixed 2 MiB chives.dat; past this it may not fit a re-pack without compression
@@ -3455,6 +3498,8 @@ def patch_prepare(slot_file, edits):
         with LOCK:
             slot.update(modified=True, applied=edits, changes=summarize(plog))
             enc_refresh()                       # an encrypted export made before this is out of date now
+        if _rebases(edits):
+            _rebase(slot, data, plog)
         record_recent_slot(slot, action='saved_edit', mirror_downloads=False)
         stage('local_saved')
         return None
@@ -3500,7 +3545,8 @@ def patch_finish(ready, enc=None):
     else:
         import_slot(sess, slot, enc)
     changes = summarize(ready['plog'])
-    for suffix, kept in zip(SAVED_EDITS, (edits, changes)):
+    rebase = _rebases(edits)
+    for suffix, kept in zip(SAVED_EDITS, ({} if rebase else edits, changes)):
         (sess / 'mod' / (slot['file'] + suffix)).write_text(json.dumps(kept), 'utf-8')
     edited_at = savetimes.iso(ready.get('dated'))
     date_path = sess / 'mod' / (slot['file'] + SAVED_EDIT_DATE)
@@ -3513,6 +3559,8 @@ def patch_finish(ready, enc=None):
         # the time the edited save now carries (date_edited), as the game's Load Game lists it: the Done screen names it
         slot['editedAt'] = edited_at
         STATE['readyToUpload'] = True
+    if rebase:
+        _rebase(slot, (ready['mod'] / slot['inner']).read_bytes(), ready['plog'])
     record_recent_slot(slot, action='saved_edit', platform='ps5', mirror_downloads=False)
 
 
@@ -4368,6 +4416,8 @@ def job_restore(slot_file=None):
             run_tool(['poc.dt_local_saves', 'import', str(sess / 'lib'), str(STATE['entryId']), s['file'], str(sess / 'orig' / s['file'])])
             for suffix in (*SAVED_EDITS, SAVED_EDIT_DATE):
                 (sess / 'mod' / (s['file'] + suffix)).unlink(missing_ok=True)
+            _unrebase(s)
+            s['tools'] = []
             before = sess / 'before-recovery' / s['file']
             if before.is_file():
                 shutil.copyfile(before, Path(s['dir']) / s['inner'])
@@ -4992,7 +5042,7 @@ def public_state(polling=False):
     with LOCK:
         s = json.loads(json.dumps({k: v for k, v in STATE.items()}))
         for sl in s['slots']:
-            sl.pop('dir', None); sl.pop('account', None)
+            sl.pop('dir', None); sl.pop('account', None); sl.pop('savedLog', None)
             for it in sl['items']:
                 it.pop('type', None)
         verify = (Path(s['session']), s['user']['id'], s['title'], s['entryId']) if s.get('session') and s.get('user') else None
@@ -7032,10 +7082,7 @@ class H(BaseHTTPRequestHandler):
                         if sl is None:
                             raise Fail('bad_slot')
                         (Path(STATE['session']) / 'edited' / sl['inner']).unlink(missing_ok=True)
-                        if _pristine(sl).is_file():
-                            shutil.copyfile(_pristine(sl), Path(sl['dir']) / sl['inner'])
-                            _pristine(sl).unlink()
-                            CACHE.clear()
+                        _unrebase(sl)
                         sl.update(modified=False, applied=None, changes=[], tools=[])
                         enc_refresh()
                     xbox_sync()                 # an Xbox cloud save: the download gets back the save it opened with

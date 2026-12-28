@@ -371,6 +371,39 @@ def local_link_local(sock):
     return matches[0].packed
 
 
+def ipv4_command(sock):
+    """True when the PS5 reached the command port over IPv4 (mapped or not)."""
+    try:
+        local = ipaddress.ip_address(sock.getsockname()[0].split("%")[0])
+    except (OSError, ValueError):
+        return sock.family == socket.AF_INET
+    return local.version == 4 or getattr(local, "ipv4_mapped", None) is not None
+
+
+def power_data_address(sock, hardware, prepare_ipv6):
+    """Data address and console-info format for a power request.
+
+    Hardware 3 consoles get the extended console info and an IPv6 data
+    address. When IPv6 cannot be set up and the command came over IPv4, the
+    IPv4 data address and the legacy console info still work (issue #72);
+    over IPv6 the failure stands.
+    """
+    if hardware != 3:
+        return DATA_ADDRESS, False
+    try:
+        address = local_link_local(sock)
+        if prepare_ipv6 is None:
+            raise ValueError("IPv6 data listener was not configured")
+        prepare_ipv6()
+    except (ValueError, OSError) as exc:
+        if not ipv4_command(sock):
+            raise
+        print(f"[compat] hardware 3 without IPv6 ({exc}); IPv4 data and legacy console info", flush=True)
+        return DATA_ADDRESS, False
+    print(f"[compat] hardware 3: extended console info and IPv6 data ({ipaddress.IPv6Address(address)} port {DATA_PORT})", flush=True)
+    return address, True
+
+
 def serve_command(sock, oracle_host, oracle_port, prepare_ipv6=None):
     server_value = os.urandom(16)
     sock.sendall(server_value + bytes(48))
@@ -401,15 +434,7 @@ def serve_command(sock, oracle_host, oracle_port, prepare_ipv6=None):
             product_code = struct.unpack_from("<I", body, 48)[0]
             version_a = struct.unpack_from("<I", body, 76)[0]
             version_b = struct.unpack_from("<I", body, 84)[0]
-            hardware3 = hardware == 3
-            if hardware3:
-                address = local_link_local(sock)
-                if prepare_ipv6 is None:
-                    raise ValueError("IPv6 data listener was not configured")
-                prepare_ipv6()
-                print(f"[compat] hardware 3: extended console info and IPv6 data ({ipaddress.IPv6Address(address)} port {DATA_PORT})", flush=True)
-            else:
-                address = DATA_ADDRESS
+            address, hardware3 = power_data_address(sock, hardware, prepare_ipv6)
             response_body = console_info(
                 hardware, product_code, body[56:73], version_a, version_b,
                 data_address=address, extended=hardware3,
@@ -473,6 +498,7 @@ def data_server(listener, oracle_host, oracle_port):
                 serve_data(client, oracle_host, oracle_port)
             except Exception as exc:
                 print(f"[data] connection ended: {type(exc).__name__}: {exc}", flush=True)
+        print("[data] connection closed", flush=True)
 
 
 def serve_data(client, oracle_host, oracle_port):
@@ -570,6 +596,7 @@ def serve_data(client, oracle_host, oracle_port):
             send_record(client, send_key, send_nonce, send_sequence, response)
             send_sequence += 1
             if cmd == 0xB3:
+                print(f"[data] response complete cmd={cmd:#x}", flush=True)
                 break
         else:
             log_unsupported_command(cmd, sub, version, size, "data")

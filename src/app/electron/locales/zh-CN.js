@@ -1004,7 +1004,7 @@
   "{0} file": "{0} 个文件",
   "{0} files": "{0} 个文件",
   "Could not use this ZIP: {0}": "无法使用这个 ZIP：{0}",
-  "Keys now come from GarlicWorker on your jailbroken PS5 at the local oracle IP (port 9022). Without one, or if pairing stops with \"closed the connection without keys\", turn Use remote oracle back on.": "密钥现在来自本地密钥服务 IP 上你的破解 PS5 中运行的 GarlicWorker（端口 9022）。如果没有，或者配对停在“closed the connection without keys”，请重新打开“使用远程密钥服务”。",
+  "Keys now come from Infamous Helper on your jailbroken PS5 at the local oracle IP (port 9022). Without one, or if pairing stops with \"closed the connection without keys\", turn Use remote oracle back on.": "密钥现在来自本地密钥服务 IP 上你的破解 PS5 中运行的 Infamous Helper（端口 9022）。如果没有，或者配对停在“closed the connection without keys”，请重新打开“使用远程密钥服务”。",
   "You can also drop a save file, save folder or save ZIP on this page.": "也可以把存档文件、存档文件夹或存档 ZIP 拖放到此页面。",
   "Drop the save file, save folder or save ZIP to add it": "松开存档文件、文件夹或 ZIP 即可添加",
   "Finish the current transfer first, then drop the save here.": "请先完成当前传输，再把存档拖到这里。",

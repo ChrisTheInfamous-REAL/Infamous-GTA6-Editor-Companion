@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="cmp_skin.css">
   <link rel="stylesheet" href="youtube_mode.css">
   <script src="youtube_mode.js"></script>
-<link rel="stylesheet" href="infamous/dark.css"></head>
+<link rel="stylesheet" href="infamous/dark.css">
+  <link rel="stylesheet" href="infamous/jb.css"></head>
 <body data-ui-page="console" data-hub="home">
   <aside class="sidebar"><div id="infside"></div>
     <div class="brand"><span class="classic-brand">Garlic<strong>Transfer</strong></span><span class="cmp-brand cmp-only"><img alt="Spicy Garlic mascot"><span>Spicy<br>Garlic<small>InfamousGTA6 Editor</small></span></span></div>
@@ -19,6 +20,7 @@
       <button class="nav-item" data-page="upload" type="button">Upload</button>
       <button class="nav-item" data-page="library" type="button">Library</button>
       <button class="nav-item" data-page="history" type="button">History</button>
+      <button class="nav-item" data-page="jb" type="button">InfamousJB</button>
       <button id="themeCryptoNav" class="nav-item" data-page="crypto" data-layout-theme-only type="button" hidden>Encrypt / Decrypt</button>
       <button id="cmpCryptoNav" class="cmp-nav-btn cmp-only" type="button">Encrypt / Decrypt</button>
       <div class="nav-divider"></div>
@@ -120,14 +122,14 @@
             <div class="console-locator-heading">
               <div>
                 <h3>Network Radar</h3>
-                <p class="card-hint">Select your PS5 in the Target column. Remote key derivation uses GarlicSaves.</p>
+                <p class="card-hint">Pick OFW for save transfers, or JB for a jailbroken PS5 running the helper.</p>
               </div>
               <p id="consolePairingHint" class="inf-console-hint-pill">Right-click Paired to forget</p>
             </div>
             <select id="consoleSelect" hidden aria-hidden="true" tabindex="-1"><option value="">Choose an OFW PS5</option></select>
             <div class="table-wrap console-locator-table" role="region" aria-label="PlayStations on the network" tabindex="0">
               <table>
-                <thead><tr><th scope="col">Console</th><th scope="col">Type</th><th scope="col">IPv4</th><th scope="col">Firmware</th><th scope="col">Console ID</th><th scope="col">Pairing</th><th scope="col">JB</th><th scope="col">Target</th></tr></thead>
+                <thead><tr><th scope="col">Console</th><th scope="col">Type</th><th scope="col">IPv4</th><th scope="col">Firmware</th><th scope="col">Console ID</th><th scope="col">Pairing</th><th scope="col">JB</th><th scope="col">OFW</th></tr></thead>
                 <tbody id="consoleLocatorRows"></tbody>
               </table>
             </div>
@@ -696,7 +698,7 @@
                 <div class="inf-dock-title">REMOTE KEY ORACLE</div>
                 <h3>GarlicSaves authorization</h3>
                 <label class="jb-firmware-setting">Maximum JB firmware
-                  <input id="jbFirmwareLimit" value="13.60" inputmode="decimal" spellcheck="false" placeholder="13.60" aria-describedby="jbFirmwareHint">
+                  <input id="jbFirmwareLimit" value="14.42" inputmode="decimal" spellcheck="false" placeholder="14.42" aria-describedby="jbFirmwareHint">
                 </label>
                 <p id="jbFirmwareHint" class="card-hint">PS5 firmware at or below this version can be selected as JB. Update this limit when a newer firmware is supported.</p>
                 <label class="checkbox"><input id="useRemoteOracle" type="checkbox" checked> Use remote oracle (no jailbroken console needed)</label>
@@ -707,7 +709,7 @@
                   <label>Server key<input id="workerKey" type="password" placeholder="Authorize this installation or enter your own key" spellcheck="false"></label>
                   <label>Local oracle IP (when remote is off)<input id="oracleHost" value="192.168.0.125" spellcheck="false"></label>
                 </div>
-                <p id="localOracleHint" class="card-hint local-oracle-hint" hidden>Keys now come from GarlicWorker on your jailbroken PS5 at the local oracle IP (port 9022). Without one, or if pairing stops with "closed the connection without keys", turn Use remote oracle back on.</p>
+                <p id="localOracleHint" class="card-hint local-oracle-hint" hidden>Keys now come from Infamous Helper on your jailbroken PS5 at the local oracle IP (port 9022). Without one, or if pairing stops with "closed the connection without keys", turn Use remote oracle back on.</p>
                 <input id="installationId" type="hidden">
                 <input id="authorizedUser" type="hidden">
                 <div class="settings-actions">
@@ -839,6 +841,90 @@
           <p id="historyNoMatch" class="card-hint history-empty" hidden>No transfer matches this filter.</p>
           <p id="historyEmpty" class="card-hint history-empty">No transfer yet. Downloads and uploads appear here when they end.</p>
         </div>
+      </section>
+
+      <section id="jbPage" class="page inf-jb-page" hidden>
+        <header class="jb-hero">
+          <div class="jb-sigil" id="jbSigil" data-state="off"><img src="infamous/skull.png" alt=""></div>
+          <div class="jb-title">
+            <span class="jb-kicker">Jailbroken PS5</span>
+            <h2>InfamousJB</h2>
+            <p id="jbLink">No console linked yet.</p>
+          </div>
+          <div class="jb-connect">
+            <button id="jbScan" class="jb-primary" type="button">Find my PS5</button>
+            <label><span>or enter its IP</span><input id="jbHost" inputmode="decimal" spellcheck="false" placeholder="192.168.0.125"></label>
+          </div>
+        </header>
+        <div id="jbFound" class="jb-found" hidden></div>
+        <p id="jbStatus" class="jb-status" role="status">OFW transfers stay on My console.</p>
+
+        <ul class="jb-tiles">
+          <li data-service="loader" data-state="off"><i></i><span>ELF loader</span><strong>Waiting</strong><small>Port 9021</small></li>
+          <li data-service="ftp" data-state="off"><i></i><span>FTP server</span><strong>Waiting</strong><small>Port 2121 or 1337</small></li>
+          <li data-service="helper" data-state="off"><i></i><span>Infamous Helper</span><strong>Waiting</strong><small>Ports 9023 and 9024</small></li>
+          <li data-service="keys" data-state="off"><i></i><span>Transfer keys</span><strong>Waiting</strong><small>Port 9022</small></li>
+        </ul>
+
+        <div class="jb-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="saves" aria-selected="true">Saves</button>
+          <button type="button" role="tab" data-tab="files" aria-selected="false">Files</button>
+          <button type="button" role="tab" data-tab="payloads" aria-selected="false">Payloads</button>
+        </div>
+
+        <div class="jb-panel" data-panel="saves">
+          <div class="jb-panel-head">
+            <div><h3>Save vault</h3><p>Back up, edit with Save tools, then replace. Close the game first and encrypt for the same PSN account.</p></div>
+            <div class="jb-actions"><button id="jbBackups" type="button">Open backups</button><button id="jbList" class="jb-primary" type="button">Load saves</button></div>
+          </div>
+          <div class="jb-filters">
+            <input id="jbFilter" type="search" placeholder="Search game, title ID or save name" aria-label="Search saves" spellcheck="false">
+            <select id="jbUser" aria-label="PS5 user"><option value="">All users</option></select>
+            <select id="jbPlatform" aria-label="Save type"><option value="">PS5 and PS4</option><option value="ps5">PS5 only</option><option value="ps4">PS4 only</option></select>
+          </div>
+          <div id="jbRows" class="jb-list jb-games"></div>
+        </div>
+
+        <div class="jb-panel" data-panel="files" hidden>
+          <div class="jb-panel-head">
+            <div><h3>Files</h3><p>Browse the PS5. System folders are read-only.</p></div>
+            <div class="jb-actions">
+              <button id="jbUpload" class="jb-primary" type="button">Add files</button>
+              <button id="jbUploadFolder" type="button">Add folder</button>
+              <button id="jbNewFolder" type="button">New folder</button>
+              <button id="jbRefresh" type="button">Refresh</button>
+            </div>
+          </div>
+          <div id="jbDrives" class="jb-actions"></div>
+          <form id="jbPathForm" class="jb-filters"><button id="jbUp" type="button" aria-label="Up one folder">↑</button><input id="jbPath" spellcheck="false" aria-label="PS5 folder" value="/data"><button type="submit">Go</button></form>
+          <form id="jbNameForm" class="jb-filters" hidden><input id="jbName" spellcheck="false" aria-label="Name"><button id="jbNameOk" class="jb-primary" type="submit">Save</button><button id="jbNameCancel" type="button">Cancel</button></form>
+          <div class="jb-filters jb-selection"><label><input id="jbAll" type="checkbox"> <span id="jbCount">Items: 0</span></label><input id="jbFileFilter" type="search" placeholder="Filter this folder" aria-label="Filter this folder"><button id="jbDownload" type="button" disabled>Download</button><button id="jbRename" type="button" disabled>Rename</button><button id="jbDelete" type="button" disabled>Delete</button></div>
+          <div id="jbFiles" class="jb-list"></div>
+          <dialog id="jbEditor" class="jb-editor" aria-labelledby="jbEditorName">
+            <h3 id="jbEditorName">File</h3>
+            <p id="jbEditorNote" role="status"></p>
+            <div class="jb-pager">
+              <form id="jbFindForm"><input id="jbFind" spellcheck="false" placeholder="Find in the whole file" aria-label="Find in the whole file"><button type="submit">Find next</button></form>
+              <div id="jbPages"><button id="jbFirst" type="button" aria-label="First page">⏮</button><button id="jbPrev" type="button">Previous</button><span id="jbWhere"></span><button id="jbNext" type="button">Next</button><button id="jbLast" type="button" aria-label="Last page">⏭</button></div>
+            </div>
+            <textarea id="jbEditorText" spellcheck="false" wrap="off" aria-label="File contents"></textarea>
+            <div class="jb-actions"><button id="jbEditorSave" class="jb-primary" type="button">Save to PS5</button><button id="jbEditorClose" type="button">Close</button></div>
+          </dialog>
+        </div>
+
+        <div class="jb-panel" data-panel="payloads" hidden>
+          <div class="jb-panel-head">
+            <div><h3>Payloads</h3><p>Start the ELF loader on your PS5 first. Tick “Startup” to include a payload in your one-click set.</p></div>
+            <div class="jb-actions"><button id="jbStartup" class="jb-primary" type="button">Run startup set</button><button id="jbCheckUpdates" type="button">Check for updates</button><button id="jbAdd" type="button">Add a file…</button></div>
+          </div>
+          <label class="jb-switch"><input id="jbUseHelper" type="checkbox"><i></i><span>Use Infamous Helper<small>For decrypt, encrypt and transfer keys, instead of GarlicSaves online</small></span></label>
+          <div id="jbLibrary" class="jb-list"></div>
+          <h3>Running on the PS5</h3>
+          <div id="jbRunning" class="jb-list"></div>
+          <p>nanoDNS blocks PlayStation servers on the PS5. It does not affect this app’s connection.</p>
+        </div>
+
+        <details class="jb-panel jb-activity"><summary>Live feed</summary><ol id="jbFeed" class="jb-feed"><li class="empty">Changes on your PS5 appear here.</li></ol></details>
       </section>
 
       <section id="helpPage" class="page help-page inf-xfer-page inf-deck-page inf-help-page" hidden>
@@ -1329,6 +1415,8 @@
   <script src="private_text.js"></script>
   <script src="help.js"></script>
   <script src="history.js"></script>
+  <script src="jb_ui.js"></script>
+  <script src="jb_manage.js"></script>
 <a class="inf-donate-fab" href="https://www.buymeacoffee.com/christheinfamous" target="_blank" rel="noopener noreferrer" aria-label="Donations on Buy Me a Coffee" title="Support InfamousGTA6 Editor"><span class="inf-donate-fab-ico" aria-hidden="true">😏</span><span class="inf-donate-fab-txt">DONATIONS</span></a>
 <script src="infamous/icons.js"></script><script src="infamous/app.js"></script></body>
 </html>

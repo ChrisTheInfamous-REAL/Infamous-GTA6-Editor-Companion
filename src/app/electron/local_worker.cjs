@@ -168,13 +168,13 @@ async function runLocalWorkerJob({
     const reader = new WorkerReader(socket);
     const hello = await reader.message();
     if (!isWorkerGreeting(hello)) {
-      throw new Error('The PS5 is not running the compatible Garlic local save helper');
+      throw new Error('The PS5 is not running the compatible Infamous Helper');
     }
     if (platform === 'ps4' && (!Array.isArray(hello.capabilities) || !hello.capabilities.includes('ps4'))) {
-      throw new Error('Restart the local PS5 helper with the updated GarlicWorker.elf payload to process PS4 saves.');
+      throw new Error('Restart the local PS5 helper with the updated Infamous Helper payload to process PS4 saves.');
     }
     if (targetTitleId && (!Array.isArray(hello.capabilities) || !hello.capabilities.includes('target_title_id'))) {
-      throw new Error('Restart the local PS5 helper with the updated GarlicWorker.elf payload to change the PPSA.');
+      throw new Error('Restart the local PS5 helper with the updated Infamous Helper payload to change the PPSA.');
     }
     clearTimeout(connectTimer);
     await sendMessage(socket, { type: 'job', id: jobId, operation, platform, params });

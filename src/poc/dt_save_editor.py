@@ -193,6 +193,14 @@ def extract_archive(archive, workspace, portable=False):
     return workspace
 
 
+def extract_community_archive(archive, workspace):
+    with ZipFile(archive) as source:
+        files = [item for item in source.infolist() if not item.is_dir()]
+        if not files or len(files) > 200 or sum(item.file_size for item in files) > 512 * 1024 * 1024:
+            raise ValueError("Community save exceeds the file count or size limit.")
+    return extract_archive(archive, workspace, portable=True)
+
+
 def pack_workspace(workspace, archive):
     workspace = Path(workspace).expanduser()
     archive = Path(archive).expanduser()
@@ -406,11 +414,15 @@ def pack_local_inputs(archive, inputs, expand_archives=True):
 def hosted_batch(command, manifest, archive, result=None):
     document = json.loads(Path(manifest).read_text(encoding="utf-8"))
     archive = Path(archive)
-    cap = 1024 ** 3
+    # A large save goes alone and has no limit here: GarlicSaves has its own.
+    # It is compressed like the save of "pack".
+    alone = len(document.get("saves", [])) == 1
+    cap = float("inf") if alone else 1024 ** 3
     temporary = archive.with_name(archive.name + ".tmp")
     try:
         with ExitStack() as stack:
-            output = stack.enter_context(ZipFile(temporary, "w", compression=ZIP_STORED))
+            output = stack.enter_context(ZipFile(temporary, "w", compression=ZIP_DEFLATED if alone and command == "hosted-pack" else ZIP_STORED,
+                                                 compresslevel=6))
             if command == "hosted-pack":
                 saves = document["saves"]
                 if not 1 <= len(saves) <= 20:
@@ -435,7 +447,7 @@ def hosted_batch(command, manifest, archive, result=None):
                             total += info.st_size + 128 + 2 * len(entry.encode("utf-8"))
                             if total > cap or len(output.filelist) >= 9999:
                                 raise ValueError("hosted archive exceeds limit")
-                            with open_local_file(source, info.st_size) as stream, output.open(entry, "w") as dest:
+                            with open_local_file(source, info.st_size) as stream, output.open(entry, "w", force_zip64=info.st_size >= 2 ** 31) as dest:
                                 while chunk := stream.read(2 ** 20):
                                     dest.write(chunk)
             else:
@@ -575,12 +587,20 @@ def bundle_results(manifest, archive):
 
 
 def main():
+    try:
+        from poc.dt_stdio import utf8_stdio
+    except ImportError:  # run as a plain script
+        from dt_stdio import utf8_stdio
+    utf8_stdio()
     parser = argparse.ArgumentParser(description="Safely unpack and repack GarlicTransfer save workspaces")
     subparsers = parser.add_subparsers(dest="command", required=True)
     extract = subparsers.add_parser("extract")
     extract.add_argument("archive")
     extract.add_argument("workspace")
     extract.add_argument("--portable", action="store_true")
+    community = subparsers.add_parser("extract-community")
+    community.add_argument("archive")
+    community.add_argument("workspace")
     pack = subparsers.add_parser("pack")
     pack.add_argument("workspace")
     pack.add_argument("archive")
@@ -623,6 +643,9 @@ def main():
                 if not args.archive:
                     raise ValueError("Choose a save ZIP to inspect.")
                 output = inspect_inputs(args.archive)
+        elif args.command == "extract-community":
+            result = extract_community_archive(args.archive, args.workspace)
+            output = {"workspace": str(result)}
         elif args.command == "extract":
             result = extract_archive(args.archive, args.workspace, portable=args.portable)
             output = {"workspace": str(result)}

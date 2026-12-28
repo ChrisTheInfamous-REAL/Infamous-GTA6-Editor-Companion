@@ -1,5 +1,38 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Function Jailbroken PS5 Bridge
+contextBridge.exposeInMainWorld('jbTools', {
+  status: (...args) => ipcRenderer.invoke('jb:status', ...args),
+  scan: (...args) => ipcRenderer.invoke('jb:scan', ...args),
+  saves: (...args) => ipcRenderer.invoke('jb:saves', ...args),
+  backup: (...args) => ipcRenderer.invoke('jb:backup', ...args),
+  replace: (...args) => ipcRenderer.invoke('jb:replace', ...args),
+  openBackups: (...args) => ipcRenderer.invoke('jb:open-backups', ...args),
+  files: (...args) => ipcRenderer.invoke('jb:files-list', ...args),
+  download: (...args) => ipcRenderer.invoke('jb:files-download', ...args),
+  upload: (...args) => ipcRenderer.invoke('jb:files-upload', ...args),
+  replaceFile: (...args) => ipcRenderer.invoke('jb:files-replace', ...args),
+  openFile: (...args) => ipcRenderer.invoke('jb:files-open', ...args),
+  editPage: (...args) => ipcRenderer.invoke('jb:edit-page', ...args),
+  editWrite: (...args) => ipcRenderer.invoke('jb:edit-write', ...args),
+  editFind: (...args) => ipcRenderer.invoke('jb:edit-find', ...args),
+  editSave: (...args) => ipcRenderer.invoke('jb:edit-save', ...args),
+  editClose: (...args) => ipcRenderer.invoke('jb:edit-close', ...args),
+  mkdir: (...args) => ipcRenderer.invoke('jb:files-mkdir', ...args),
+  rename: (...args) => ipcRenderer.invoke('jb:files-rename', ...args),
+  remove: (...args) => ipcRenderer.invoke('jb:files-delete', ...args),
+  library: (...args) => ipcRenderer.invoke('jb:library', ...args),
+  updates: (...args) => ipcRenderer.invoke('jb:updates', ...args),
+  update: (...args) => ipcRenderer.invoke('jb:update', ...args),
+  libraryAdd: (...args) => ipcRenderer.invoke('jb:library-add', ...args),
+  libraryRemove: (...args) => ipcRenderer.invoke('jb:library-remove', ...args),
+  libraryStartup: (...args) => ipcRenderer.invoke('jb:library-startup', ...args),
+  launch: (...args) => ipcRenderer.invoke('jb:launch', ...args),
+  startup: (...args) => ipcRenderer.invoke('jb:startup', ...args),
+  processes: (...args) => ipcRenderer.invoke('jb:processes', ...args),
+  stop: (...args) => ipcRenderer.invoke('jb:stop', ...args),
+});
+
 // Function Account Bridge
 contextBridge.exposeInMainWorld('saveAccounts', {
   getState: () => ipcRenderer.invoke('accounts:get'),

@@ -34,13 +34,16 @@ const { inspectInputs, inspectArchives } = require('./save_platform.cjs');
 const { AccountStore } = require('./account_store.cjs');
 const { registerAccountClose } = require('./account_close.cjs');
 const { createStartup } = require('./window_startup.cjs');
-const { LocalHelper } = require('./local_helper.cjs');
+const { LocalHelper, probeHelper } = require('./local_helper.cjs');
+const jb = require('./jb.cjs');
+const { createUpdateChecker } = require('./jb_updates.cjs');
+const { shutdownLocalWorker } = require('./local_worker.cjs');
 const { recordConsoleNames } = require('./console_names.cjs');
 const { classifyDroppedItem } = require('./dropped_item.cjs');
 const { createHistoryStore, createTransferWatch } = require('./transfer_watch.cjs');
 const networkCheck = require('./network_check.cjs');
 const ps5Errors = require('./ps5_errors.js');
-const { resourceRoot, localWorkerElf, workDir, pythonBin } = require('./paths.cjs');
+const { resourceRoot, localWorkerElf, payloadDir, dataDir, workDir, pythonBin } = require('./paths.cjs');
 registerSkinScheme(protocol);
 let window;
 let interfaceLanguage = 'en';
@@ -216,6 +219,8 @@ async function ensureOracle(options, session) {
       velocity,
       address: options.host || options.consoleHost || '192.168.1.50',
       onLog: (message) => { if (!session || active === session) send('log', { message }); },
+      // end the transfer: asking again would only be refused again
+      onRefused: (error) => { if (session) finish(error, session); },
     });
     if (session && active !== session) { stopRemoteOracle(relay); return; }
     oracleRelay = relay;
@@ -249,7 +254,8 @@ function stopActive() {
   active = null;
   if (session) session.canceled = true;
   if (session && session.powerTimer) clearTimeout(session.powerTimer);
-  if (session && session.finishTimer) clearTimeout(session.finishTimer);
+  if (session?.disconnectTimer) clearTimeout(session.disconnectTimer);
+  if (session?.closeTimer) clearTimeout(session.closeTimer);
   if (session && session.metadataProcess && !session.metadataClosed) session.metadataProcess.kill();
   if (session && session.process && session.process.exitCode === null) {
     if (session.kind === 'upload' && session.process.stdin.writable) session.process.stdin.end();
@@ -446,7 +452,7 @@ function startPairing(options) {
       oracleHost: options.oracleHost,
       oraclePort: Number(options.oraclePort || 9022),
       prefixPath,
-      duration: 300,
+      duration: 600,   // the GarlicSaves keys can wait this long in the queue
     })}\n`);
     let buffer = '';
     child.stdout.on('data', (chunk) => {
@@ -801,60 +807,75 @@ function startUpload(options) {
     }
     const child = spawn(command, args, { cwd: workDir, env: environment });
     session.process = child;
-    const scheduleUploadComplete = (message) => {
-      if (session.completed || active !== session) return;
-      if (session.finishTimer) clearTimeout(session.finishTimer);
-      session.finishTimer = setTimeout(() => {
-        if (active !== session || session.completed) return;
-        session.completed = true;
-        send('done', { message: message || 'Save upload completed. The console is restarting to finish.' });
-        stopActive();
-      }, 5000);
+    // A finished upload stays open a little longer, so the console can get to its restart.
+    let doneMessage = '';
+    const announceDone = () => {
+      if (active !== session) return;
+      send('done', { message: doneMessage });
+      stopActive();
+    };
+    const complete = (message) => {
+      session.completed = true;
+      doneMessage = message;
+      if (session.disconnectTimer) clearTimeout(session.disconnectTimer);
+      session.closeTimer = setTimeout(announceDone, 3000);
     };
     let buffer = '';
     child.stdout.on('data', (chunk) => {
       buffer += chunk;
       while (active === session && buffer.includes('\n')) {
         const index = buffer.indexOf('\n');
-        const line = buffer.slice(0, index);
+        // Windows ends Python's lines with CR LF; the CR would break the exact matches below.
+        const line = buffer.slice(0, index).replace(/\r$/, '');
         buffer = buffer.slice(index + 1);
         if (!line) continue;
         send('log', { message: line });
-        if (session.transferFinished && !session.completed) {
-          scheduleUploadComplete(session.rebootAuthenticated
-            ? 'Save upload and reboot authentication completed.'
-            : 'Save upload completed. The console is restarting to finish.');
-        }
+        if (session.completed) continue;
         if (line.includes("type 'power'")) {
           send('status', { step: 3, message: 'Sending the source power signal automatically in 1 second.' });
         }
-        if (line.toLowerCase().includes('cmd=0xb3')) {
+        const command = line.toLowerCase();
+        if (/^\[(?:cmd|data)\] response complete cmd=0xb3$/.test(command)) {
           session.transferFinished = true;
           send('status', { step: 3, message: 'Save data sent. Waiting for the console to disconnect.' });
-          scheduleUploadComplete('Save upload completed. The console is restarting to finish.');
         }
-        if (line.toLowerCase().includes('response complete cmd=0xb0')) {
+        const commandClosed = line.startsWith('[tcp] waiting for the next command connection on ');
+        if (line.startsWith('[tcp] connection from ')) session.commandWaiting = false;
+        if (commandClosed) session.commandWaiting = true;
+        if (line.startsWith('[data] connection from ')) session.dataClosed = false;
+        if (line === '[data] connection closed' || line === '[data] session ended: connection closed after 0/24 bytes'
+            || command === '[data] response complete cmd=0xb3') session.dataClosed = true;
+        // The PS5 can send B0/93 as a handshake before it acknowledges the upload.
+        if (session.transferFinished && command === '[cmd] response complete cmd=0xb0') {
           session.rebootRequested = true;
           send('status', { step: 3, message: 'Reboot requested. Waiting for the console to reconnect for reboot authentication.' });
         }
         if (session.rebootRequested && line.toLowerCase().includes('response complete cmd=0x93')) {
           session.rebootAuthenticated = true;
-          if (session.transferFinished) {
-            send('status', { step: 3, message: 'Reboot authentication acknowledged. Finishing the transfer.' });
-            scheduleUploadComplete('Save upload and reboot authentication completed.');
-          } else {
-            send('status', { step: 3, message: 'Console reconnected after reboot. Waiting for PS5 to pull save data…' });
-          }
+          send('status', { step: 3, message: 'Reboot authentication acknowledged. Finishing the transfer.' });
         }
-        if (session.transferFinished && line.toLowerCase().includes('response complete cmd=0x94')) {
-          send('status', { step: 3, message: 'Save data sent. Finishing transfer in 5 seconds…' });
-          scheduleUploadComplete('Save upload completed. The console is restarting to finish.');
+        if (session.transferFinished && !session.rebootRequested && line.toLowerCase().includes('response complete cmd=0x94')) {
+          complete('Save upload completed. The client may reboot to finish.');
+          continue;
         }
-        if (session.transferFinished && (line.includes('[data] session ended:') || line.includes('[cmd] session ended:') || line.includes('[tcp] waiting for the next command connection'))) {
-          send('status', { step: 3, message: 'Console disconnected. Completing transfer in 5 seconds…' });
-          scheduleUploadComplete(session.rebootAuthenticated
-            ? 'Save upload and reboot authentication completed.'
-            : 'Save upload completed. The console is restarting to finish.');
+        if (session.rebootAuthenticated && (commandClosed || line.includes('[cmd] session ended:'))) {
+          complete('Save upload and reboot authentication completed.');
+          continue;
+        }
+        // Some consoles close both channels after acknowledging B3 and never send
+        // 0x94. Give them time to reconnect for the normal disconnect/reboot path.
+        const disconnectedAfterTransfer = session.transferFinished && session.commandWaiting
+          && session.dataClosed && !session.rebootRequested;
+        if (disconnectedAfterTransfer && !session.disconnectTimer) {
+          session.disconnectTimer = setTimeout(() => {
+            if (active !== session || session.completed) return;
+            session.completed = true;
+            send('done', { message: 'Save upload completed. The console closed the transfer session.' });
+            stopActive();
+          }, 8000);
+        } else if (!disconnectedAfterTransfer && session.disconnectTimer) {
+          clearTimeout(session.disconnectTimer);
+          session.disconnectTimer = null;
         }
         if (line.includes('[dt] power-button simulation signalled')) session.powerSignalled = true;
         if (line.includes('[data] connection from')) session.dataConnected = true;
@@ -877,6 +898,7 @@ function startUpload(options) {
       session.processClosed = true;
       releaseUploadSession(session);
       if (active !== session) return;
+      if (session.closeTimer) return announceDone();
       if (active === session && session.transferFinished && !session.completed && code === 0) {
         session.completed = true;
         send('done', { message: 'Save upload completed. The console closed the transfer session.' });
@@ -1074,6 +1096,174 @@ function runExportZip(args) {
     });
   });
 }
+
+// Function = Jailbroken PS5 Tools
+let jbBusy = false;
+async function jbTask(action) {
+  if (jbBusy) throw new Error('Wait for the current JB task to finish.');
+  jbBusy = true;
+  try { return await action(); } finally { jbBusy = false; }
+}
+async function jbConfirm(message, detail, action) {
+  const answer = await dialog.showMessageBox(window, { type: 'warning', buttons: ['Cancel', action], defaultId: 0, cancelId: 0, message, detail });
+  return answer.response === 1;
+}
+const jbBackups = () => path.join(app.getPath('documents'), 'InfamousGTA6 PS5 Backups');
+async function jbFtpPort(host) {
+  const port = await jb.findFtp(host);
+  if (!port) throw new Error('No FTP server found on port 2121 or 1337. Click Send InfamousFTP first.');
+  return port;
+}
+ipcMain.handle('jb:status', (_event, host, full) => jb.consoleStatus(host, full === true));
+let jbScan = null;
+ipcMain.handle('jb:scan', () => jbScan ||= jb.scanNetwork().finally(() => { jbScan = null; }));
+ipcMain.handle('jb:saves', (_event, host) => jbTask(async () => jb.listSaves(host, await jbFtpPort(host), dataDir)));
+ipcMain.handle('jb:backup', (_event, host, save) => jbTask(async () => jb.backupSave(host, await jbFtpPort(host), save, jbBackups())));
+ipcMain.handle('jb:replace', (_event, host, save) => jbTask(async () => {
+  const chosen = await dialog.showOpenDialog(window, {
+    title: save?.platform === 'ps4' ? `Choose the edited sdimg_${save?.name} (its .bin must be beside it)` : `Choose the edited save image for ${save?.name}`,
+    properties: ['openFile'],
+  });
+  if (chosen.canceled || !chosen.filePaths[0]) return null;
+  const size = fs.statSync(chosen.filePaths[0]).size;
+  const answer = await dialog.showMessageBox(window, {
+    type: 'warning', buttons: ['Cancel', 'Replace save'], defaultId: 0, cancelId: 0,
+    message: `Replace ${save.name} (${save.title}) on the PS5?`,
+    detail: `The current save is backed up to this PC first. Close the game on the PS5.${size === save.size ? '' : '\n\nThe file you chose is a different size from the save on the PS5.'}`,
+  });
+  if (answer.response !== 1) return null;
+  return jb.replaceSave(host, await jbFtpPort(host), save, chosen.filePaths[0], jbBackups());
+}));
+// File manager
+ipcMain.handle('jb:files-list', async (_event, host, directory) => jb.listDirectory(host, await jbFtpPort(host), directory));
+ipcMain.handle('jb:files-download', (_event, host, entries) => jbTask(async () => {
+  const chosen = await dialog.showOpenDialog(window, { title: 'Save to which folder?', properties: ['openDirectory', 'createDirectory'] });
+  if (chosen.canceled || !chosen.filePaths[0]) return null;
+  await jb.downloadEntries(host, await jbFtpPort(host), entries, chosen.filePaths[0]);
+  return chosen.filePaths[0];
+}));
+ipcMain.handle('jb:files-upload', (_event, host, directory, folder) => jbTask(async () => {
+  const chosen = await dialog.showOpenDialog(window, { properties: [folder === true ? 'openDirectory' : 'openFile', 'multiSelections'] });
+  if (chosen.canceled || !chosen.filePaths.length) return null;
+  const port = await jbFtpPort(host);
+  const present = new Set((await jb.listDirectory(host, port, directory)).entries.map(entry => entry.name));
+  const clashes = chosen.filePaths.map(file => path.basename(file)).filter(name => present.has(name));
+  if (clashes.length && !await jbConfirm('Replace what is already on the PS5?', clashes.slice(0, 12).join('\n'), 'Replace')) return null;
+  await jb.uploadEntries(host, port, chosen.filePaths, directory);
+  return chosen.filePaths.length;
+}));
+ipcMain.handle('jb:files-replace', (_event, host, target) => jbTask(async () => {
+  const name = path.posix.basename(String(target));
+  const chosen = await dialog.showOpenDialog(window, { title: `Choose the file that replaces ${name}`, properties: ['openFile'] });
+  if (chosen.canceled || !chosen.filePaths[0]) return null;
+  const source = chosen.filePaths[0];
+  if (!await jbConfirm(`Replace ${name} on the PS5?`, `${target}\n\nNew contents: ${path.basename(source)}. The name on the PS5 stays the same.\nOriginals up to 256 MB are copied to this PC first; larger ones are not.`, 'Replace')) return null;
+  return jb.replaceFile(host, await jbFtpPort(host), target, source, path.join(jbBackups(), 'files'));
+}));
+ipcMain.handle('jb:files-open', (_event, host, target) => jbTask(async () => jb.openFile(host, await jbFtpPort(host), target)));
+ipcMain.handle('jb:edit-page', (_event, id, where) => jbTask(() => jb.readPage(id, where)));
+ipcMain.handle('jb:edit-write', (_event, id, page) => jbTask(() => jb.writePage(id, page)));
+ipcMain.handle('jb:edit-find', (_event, id, query, from) => jbTask(() => jb.findInFile(id, query, from)));
+ipcMain.handle('jb:edit-save', (_event, id) => jbTask(async () => jb.saveFile(id, await jbFtpPort(jb.editHost(id)), path.join(jbBackups(), 'files'))));
+ipcMain.handle('jb:edit-close', (_event, id) => jbTask(() => jb.closeFile(id)));
+app.on('will-quit', () => jb.discardEdits());
+ipcMain.handle('jb:files-mkdir', (_event, host, directory, name) => jbTask(async () => { await jb.makeDirectory(host, await jbFtpPort(host), directory, name); }));
+ipcMain.handle('jb:files-rename', (_event, host, target, name) => jbTask(async () => { await jb.renameEntry(host, await jbFtpPort(host), target, name); }));
+ipcMain.handle('jb:files-delete', (_event, host, entries) => jbTask(async () => {
+  if (!Array.isArray(entries) || !entries.length) return false;
+  const names = entries.slice(0, 12).map(entry => entry.path).join('\n');
+  if (!await jbConfirm(`Delete ${entries.length} item(s) from the PS5?`, `${names}\n\nFolders are deleted with everything inside. This cannot be undone.`, 'Delete')) return false;
+  await jb.removeEntries(host, await jbFtpPort(host), entries);
+  return true;
+}));
+ipcMain.handle('jb:open-backups', async () => {
+  fs.mkdirSync(jbBackups(), { recursive: true });
+  const problem = await shell.openPath(jbBackups());
+  if (problem) throw new Error(problem);
+});
+
+// Payloads. Infamous Helper, InfamousFTP and nanoDNS ship with the app.
+const jbLibrary = () => path.join(app.getPath('userData'), 'jb-payloads');
+const jbBundled = {
+  'builtin:nanodns': { name: 'nanodns.elf', file: () => path.join(payloadDir, 'nanodns', 'nanodns.elf') },
+  'builtin:ftp': { name: 'InfamousFTP.elf', file: () => path.join(payloadDir, 'infamous_ftp', 'InfamousFTP.elf') },
+  'builtin:helper': { name: 'InfamousHelper.elf', file: () => localWorkerElf },
+};
+function jbPayloadList() {
+  const startup = new Set(jb.startupIds(jbLibrary()));
+  return [...Object.entries(jbBundled).map(([id, item]) => ({ id, name: item.name, size: fs.statSync(item.file()).size, bundled: true })),
+    ...jb.listLibrary(jbLibrary()).map(item => ({ ...item, id: `file:${item.name}`, bundled: false }))]
+    .map(item => ({ ...item, startup: startup.has(item.id) }));
+}
+async function jbLaunch(host, id) {
+  if (id === 'builtin:helper') { await localHelper.ensure(host); return true; }
+  if (typeof id !== 'string') throw new Error('Choose a payload from the list.');
+  const file = Object.hasOwn(jbBundled, id) ? jbBundled[id].file() : jb.libraryFile(jbLibrary(), id.replace(/^file:/, ''));
+  await jb.sendPayload(host, file);
+  if (id !== 'builtin:ftp') return true;
+  // Report success only once the server answers.
+  for (let attempt = 0; attempt < 16; attempt++) {
+    if (await jb.findFtp(host, 500)) return true;
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  return false;
+}
+const jbUpdates = createUpdateChecker((url, options) => fetchRemote(url, options, loadSettings().proxyUrl));
+const jbUpdateItem = item => item.bundled ? item : { ...item, file: jb.libraryFile(jbLibrary(), item.name) };
+ipcMain.handle('jb:updates', () => jbUpdates.check(jbPayloadList().map(jbUpdateItem)));
+ipcMain.handle('jb:update', (_event, id) => jbTask(async () => {
+  const item = jbPayloadList().find(entry => entry.id === id && !entry.bundled);
+  if (!item) throw new Error('Choose a payload from the list.');
+  if (!await jbConfirm(`Download the latest ${item.name}?`, 'It comes from the project’s official GitHub releases and replaces the copy kept by this app. The old file is kept next to it.', 'Download')) return false;
+  await jbUpdates.update(jbUpdateItem(item));
+  return true;
+}));
+ipcMain.handle('jb:library', () => jbPayloadList());
+ipcMain.handle('jb:library-add', async () => {
+  const chosen = await dialog.showOpenDialog(window, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'PS5 payload', extensions: ['elf'] }] });
+  for (const file of chosen.canceled ? [] : chosen.filePaths) jb.addToLibrary(jbLibrary(), file);
+  return jbPayloadList();
+});
+ipcMain.handle('jb:library-remove', async (_event, name) => {
+  const file = jb.libraryFile(jbLibrary(), name);
+  if (await jbConfirm(`Remove ${name} from your payload library?`, 'Only the copy kept by this app is removed.', 'Remove')) {
+    fs.rmSync(file, { force: true });
+    jb.setStartup(jbLibrary(), `file:${name}`, false);
+  }
+  return jbPayloadList();
+});
+ipcMain.handle('jb:library-startup', (_event, id, enabled) => {
+  if (!jbPayloadList().some(item => item.id === id)) throw new Error('Choose a payload from the list.');
+  jb.setStartup(jbLibrary(), id, enabled === true);
+});
+ipcMain.handle('jb:launch', (_event, host, id) => jbTask(() => jbLaunch(host, id)));
+ipcMain.handle('jb:startup', (_event, host) => jbTask(async () => {
+  const chosen = jbPayloadList().filter(item => item.startup);
+  for (const item of chosen) {
+    try { await jbLaunch(host, item.id); }
+    catch (error) { throw new Error(`${item.name}: ${error.message}`); }
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+  return chosen.length;
+}));
+ipcMain.handle('jb:processes', async (_event, host) => {
+  const port = await jb.findFtp(host);
+  return port ? jb.payloadProcesses(host, port) : null;
+});
+ipcMain.handle('jb:stop', (_event, host, pid, name) => jbTask(async () => {
+  // Infamous Helper is asked to exit so it can unmount saves first.
+  if (name === 'InfamousHelper.elf') {
+    await shutdownLocalWorker({ host, instanceId: await jb.helperInstance(host) });
+    return true;
+  }
+  const ftp = name === 'InfamousFTP.elf';
+  if (!await jbConfirm(`Stop ${name}?`, ftp ? 'Saves, files and running status stop working until you launch it again.'
+    : 'Stopping some payloads, such as kernel patches, can crash the PS5.', 'Stop')) return false;
+  const port = await jbFtpPort(host);
+  if (ftp) await jb.withFtp(host, port, async client => { await client.command('KILL', [200, 221]).catch(() => {}); });
+  else await jb.stopProcess(host, port, pid);
+  return true;
+}));
 
 ipcMain.handle('dialog:export-zip', async (_event, { output, entryId, suggestedName, storage = false }) => {
   const result = await dialog.showSaveDialog(window, {

@@ -1,0 +1,4 @@
+parts.json.gz: the part names, slots and uncertain-slot list from CMP Garage v0.7.2 by Skiller.
+Skiller sent the source to the InfamousGTA6 Editor author with the words "use it for whatever you want" (December 2026).
+The list compare and safety rules in ../partslab.js follow CMP Garage's ideas.
+A listed part is not proof that it works in game.

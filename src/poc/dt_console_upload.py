@@ -109,8 +109,25 @@ def external_group(image_path, title_id, account_id):
             "files": [(item, save_suffix(item.name)) for item in images]}
 
 
+# Times of a GFP5 file record, as the PS5 sends them (seconds since 1970,
+# read from real downloads): 0xC0 access, 0xD0 modification, 0xE0 change,
+# 0xF8 creation. Left at zero, the PS5 shows the save as 1/1/1970 00:00.
+HEADER_TIMES = {"accessed": 0xC0, "modified": 0xD0, "changed": 0xE0, "created": 0xF8}
+
+
+# Function = Stamp Header
+# Writes the file times into a GFP5 file record: modified and created from
+# the save file, accessed and changed now.
+def stamp_header(header, modified, now=None):
+    now = int(time.time() if now is None else now)
+    modified = int(modified) if modified and 0 < int(modified) <= now + 86400 else now
+    for name, offset in HEADER_TIMES.items():
+        struct.pack_into("<Q", header, offset, modified if name in ("modified", "created") else now)
+    return header
+
+
 # Function = File Header
-def file_header(entry_id, path, size):
+def file_header(entry_id, path, size, modified=None):
     encoded = path.encode("utf-8")
     if len(encoded) >= 1024:
         raise ValueError("The encrypted save path is too long.")
@@ -120,6 +137,7 @@ def file_header(entry_id, path, size):
     struct.pack_into("<Q", header, 0xF0, size)
     struct.pack_into("<H", header, 0x110, 0x8180)
     header[276:276 + len(encoded)] = encoded
+    stamp_header(header, modified)
     return header.hex()
 
 
@@ -251,7 +269,7 @@ def create_console_metadata(output, user_id, assets, console_manifest, entry_ids
                     raise ValueError("A save changed while preparing the upload. Refresh and try again.")
                 snapshots.append((source, before.st_size, before.st_mtime_ns))
                 files.append({"file": PurePosixPath(suffix).name, "path": path, "size": before.st_size,
-                              "sha256": file_sha256(destination), "header": file_header(entry_id, path, before.st_size)})
+                              "sha256": file_sha256(destination), "header": file_header(entry_id, path, before.st_size, before.st_mtime)})
             final = bytearray(1304)
             struct.pack_into("<II", final, 0, 0x35504647, entry_id)
             final[274] = 1

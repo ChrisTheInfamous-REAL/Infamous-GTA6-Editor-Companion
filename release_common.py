@@ -1,7 +1,8 @@
 """What no release may contain, shared by the Windows (stage.py) and macOS (mac.py) builds."""
 from pathlib import Path
 private_parts={'Custom-Build','Custom NPC Builder','gta6-extract'}
-private_files={Path('infamous/engine/npcbuilder.py'),Path('infamous/npc_standalone.py')}
+private_files={Path('infamous/engine/npcbuilder.py'),Path('infamous/npc_standalone.py'),
+               Path('infamous/data/config.json')}  # written by running the app from source
 builder_stub="""\"\"\"Release stub: the local-only Custom NPC Builder is not distributed.\"\"\"
 SETTING = 'infamousFeatures'
 

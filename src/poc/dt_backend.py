@@ -19,6 +19,7 @@ from poc.dt_layout import metadata_file, profile_root, manifest_paths, root_mani
 from poc.dt_download import ACCOUNT_REGISTRY, DtChannel, discovery_versions, download_entry, download_metadata, launch_console, read_user_registry
 from poc.dt_metadata import optional_save_identity
 from poc.dt_ppr_power import CAPTURED_BODY
+from poc.dt_stdio import utf8_stdio
 
 # The legacy captured identity carries its own console's account hash and host ID,
 # so only that console can ever accept it.  Derived from the template rather than
@@ -683,12 +684,22 @@ def approval_rejection(result, prefix, options):
         else:
             hint = (" Check that the decimal PSN account ID belongs to a user"
                     " logged in on this console.")
+    elif result == 0x6:
+        # Issues #41 (14.00) and #95 (14.10): the PS5 answers 0x6 about 20 s
+        # after the request, without a power prompt, with either product code
+        # (0x282 or 0x284). Tested on 14.10: the PS5 user was not signed in to
+        # PSN, and signing in there now asks for a system update.
+        hint = (" The PS5 refused without asking for the power button. This"
+                " happens when the PS5 user is not signed in to PSN (on 14.00"
+                " to 14.21, signing in asks for a system update). Sign the user"
+                " in to PSN on the PS5, then browse again.")
     elif stored:
         hint = " The saved pairing was not accepted; pair this PS5 again."
     return f"client rejected Data Transfer with result {result:#x}.{hint}", stored
 
 
 def main():
+    utf8_stdio()
     if len(sys.argv) == 3 and sys.argv[1] == "users":
         list_users(sys.argv[2])
         return

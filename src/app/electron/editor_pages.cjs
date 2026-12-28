@@ -148,4 +148,4 @@ async function applyWorkspacePages({ root, path, version, edits }) {
   return fileVersion(published);
 }
 
-module.exports = { readInlineFile, readWorkspacePage, applyWorkspacePages };
+module.exports = { fileVersion, readInlineFile, readWorkspacePage, applyWorkspacePages };

@@ -323,17 +323,17 @@ def find_downloaded_user(source_metadata, user_id):
 
 
 def create_metadata(output, user_id, title_id, entry_id, assets, user_name="user", manifest_output=None, source_metadata=None,
-                    server_url=None, worker_key=None):
+                    server_url=None, worker_key=None, local_worker=False):
     """Build save catalogue."""
     user_id = validate_user(user_id, user_name)
-    if server_url and worker_key and entry_id is not None and source_metadata:
+    if (local_worker or server_url and worker_key) and entry_id is not None and source_metadata:
         from poc.dt_resign import auto_resign_entry_if_needed
         try:
             entry_id = auto_resign_entry_if_needed(
                 assets, source_metadata, entry_id, user_id, server_url, worker_key
             )
         except Exception as exc:
-            raise ValueError(f"auto-resign to {user_id} failed: {exc}") from exc
+            raise ValueError(str(exc) if local_worker else f"auto-resign to {user_id} failed: {exc}") from exc
     target_user = find_downloaded_user(source_metadata, user_id)
     entry_id, upload_entry = load_manifest(assets, entry_id, expected_user_id=user_id)
     persist_manifest_entry(assets, entry_id, upload_entry)
@@ -376,7 +376,9 @@ def create_metadata(output, user_id, title_id, entry_id, assets, user_name="user
             "INSERT INTO users_savedata_tbl VALUES (?, ?, ?, ?, ?, 1, 1, 0, ?)",
             (int(user_id, 16), title_id, title_id, total_size, bu_size, int(time.time())),
         )
-        save_path = f"/user/home/{user_id}/savedata_prospero/{title_id}/"
+        # A PS4 save (CUSA) lives in savedata/, a PS5 save in savedata_prospero/.
+        save_type = "savedata" if any("/savedata/" in str(item.get("path", "")) for item in files) else "savedata_prospero"
+        save_path = f"/user/home/{user_id}/{save_type}/{title_id}/"
         db.execute(
             "INSERT INTO dir_entry_info_tbl VALUES (?, ?, 1, 3, 0, '', '', ?, ?, ?, 0)",
             (entry_id, save_path, total_size, total_size, total_size),
@@ -415,7 +417,9 @@ def create_external_save(output, user_id, title_id, image_path, assets, user_nam
     items = []
     for image in images:
         destination = entry_directory / image.name
-        source_path = f"/user/home/{user_id}/savedata_prospero/{title_id}/{image.name}"
+        # GarlicTransfer Enhanced: a PS4 save (CUSA) goes to savedata/.
+        save_type = "savedata" if title_id.startswith("CUSA") else "savedata_prospero"
+        source_path = f"/user/home/{user_id}/{save_type}/{title_id}/{image.name}"
         encoded_path = source_path.encode()
         if len(encoded_path) >= 1024:
             raise ValueError("external save filename is too long")
@@ -429,6 +433,9 @@ def create_external_save(output, user_id, title_id, image_path, assets, user_nam
         struct.pack_into("<Q", header, 0xF0, size)
         struct.pack_into("<H", header, 0x110, 0x8180)
         header[276:276 + len(encoded_path)] = encoded_path
+        # GarlicTransfer Enhanced: the file times, or the PS5 dates the save 1/1/1970.
+        from poc.dt_console_upload import stamp_header
+        stamp_header(header, image.stat().st_mtime)
         items.append({"path": source_path, "file": image.name, "size": size,
                       "sha256": "", "header": header.hex()})
     final_header = bytearray(1304)
@@ -545,7 +552,7 @@ def load_selected_manifest(assets, entry_id, source_metadata, user_id):
 
 def create_filtered_metadata(
     output, source_metadata, user_id, user_name, entry_ids, assets, manifest_output=None,
-    server_url=None, worker_key=None,
+    server_url=None, worker_key=None, local_worker=False,
 ):
     """Build selected upload catalogue."""
     user_id = validate_user(user_id, user_name)
@@ -553,14 +560,14 @@ def create_filtered_metadata(
         entry_ids = [None]
     upload_entries = {}
     for entry_id in entry_ids:
-        if server_url and worker_key and entry_id is not None:
+        if (local_worker or server_url and worker_key) and entry_id is not None:
             from poc.dt_resign import auto_resign_entry_if_needed
             try:
                 entry_id = auto_resign_entry_if_needed(
                     assets, source_metadata, entry_id, user_id, server_url, worker_key
                 )
             except Exception as exc:
-                raise ValueError(f"auto-resign to {user_id} failed: {exc}") from exc
+                raise ValueError(str(exc) if local_worker else f"auto-resign to {user_id} failed: {exc}") from exc
         actual_id, entry = load_selected_manifest(assets, entry_id, source_metadata, user_id)
         persist_manifest_entry(assets, actual_id, entry)
         upload_entries[actual_id] = entry
@@ -695,6 +702,7 @@ def main():
     parser.add_argument("--external-image", type=Path, help="encrypted save container to import")
     parser.add_argument("--server-url", default=None, help="GarlicSaves server URL, for auto-resign on upload")
     parser.add_argument("--worker-key", default=None, help="GarlicSaves worker key, for auto-resign on upload")
+    parser.add_argument("--local-worker", action="store_true", help="never send a save to GarlicSaves for auto-resign")
     args = parser.parse_args()
     storage_entries = args.storage_entry
     if args.storage_selection:
@@ -733,7 +741,7 @@ def main():
         path = create_filtered_metadata(
             args.output, args.source, args.user_id, args.user_name,
             args.entry_id, args.assets, args.manifest_output,
-            server_url=args.server_url, worker_key=args.worker_key,
+            server_url=args.server_url, worker_key=args.worker_key, local_worker=args.local_worker,
         )
     else:
         if len(args.entry_id) > 1:
@@ -742,7 +750,7 @@ def main():
             args.output, args.user_id, args.title_id,
             args.entry_id[0] if args.entry_id else None, args.assets,
             args.user_name, args.manifest_output,
-            server_url=args.server_url, worker_key=args.worker_key,
+            server_url=args.server_url, worker_key=args.worker_key, local_worker=args.local_worker,
         )
     print(path)
 

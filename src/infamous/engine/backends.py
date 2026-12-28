@@ -3,7 +3,7 @@
 
 Replaces reliance on a single central relay with a user-controlled, hot-reconfigurable failover chain:
   1. 'garlic'    : User's own GarlicSaves account (free OAuth device sign-in OR $5/mo Priority Donor API key).
-  2. 'local'     : User's own exploited PS5 running garlic-local-worker.elf on LAN (TCP ports 9022 keys / 9023 jobs).
+  2. 'local'     : User's own exploited PS5 running infamous-helper.elf on LAN (TCP ports 9022 keys / 9023 jobs).
   3. 'secondary' : Optional secondary backup resigning provider (any GarlicSaves-compatible HTTPS or LAN HTTP server
                    URL + optional X-Worker-Key).
 

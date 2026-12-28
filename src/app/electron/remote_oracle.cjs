@@ -2,6 +2,19 @@ const net = require('node:net');
 const { fetchRemote } = require('./proxy.cjs');
 const { deriveKeys: velocityDeriveKeys } = require('./velocity_bridge.cjs');
 
+// GarlicSaves answers that retrying cannot fix (from GarlicTransfer's free_queue.cjs, GPL-3.0).
+const CLOSED_WORDS = /\bsuspend(?:ed|s)?\b|until further notice|free (?:queue|tier|jobs|submissions)[^.]{0,40}\b(?:paused|disabled|unavailable|not available|stopped)\b|(?:priority|supporters?|paid|subscribers?)(?: members)? only|only (?:for )?(?:priority|supporters?|paid|subscribers?)/i;
+const DAILY_WORDS = /\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\b[^\n]{0,60}\b(?:limit|quota|jobs?)\b|\b(?:limit|quota)\b[^\n]{0,60}\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\b/i;
+
+function refusal(text) {
+  const message = DAILY_WORDS.test(text || '')
+    ? 'You have used your free GarlicSaves jobs for today (50 a day per user). Try again tomorrow, or use a Priority Queue subscription or a jailbroken PS5 as local oracle.'
+    : CLOSED_WORDS.test(text || '')
+      ? 'GarlicSaves has closed its free queue for now. Transfers need a Priority Queue subscription or a jailbroken PS5 as local oracle.'
+      : '';
+  return message ? Object.assign(new Error(message), { final: true }) : null;
+}
+
 function apiBase(serverUrl) {
   return serverUrl.replace(/\/+$/, '');
 }
@@ -26,7 +39,7 @@ async function submitDerivation(serverUrl, workerKey, clientValue, serverValue, 
     body: form,
   }, proxyUrl);
   const data = await responseJson(response);
-  if (!response.ok) throw new Error(data.error || `HTOS rejected the derivation (${response.status})`);
+  if (!response.ok) throw refusal(data.error) || new Error(data.error || `HTOS rejected the derivation (${response.status})`);
   if (!data.job_id) throw new Error('HTOS did not return a job ID');
   return { jobId: data.job_id, jobToken: data.job_token || '' };
 }
@@ -51,7 +64,7 @@ async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, pr
       onLog(`[oracle] Queue position ${queuePosition} of ${data.queue_total}`);
     }
     if (data.status === 'done') break;
-    if (data.status === 'failed') throw new Error(data.error || 'The volunteer worker failed');
+    if (data.status === 'failed') throw refusal(data.error) || new Error(data.error || 'The volunteer worker failed');
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}/result`, {
@@ -74,7 +87,7 @@ async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, pr
   ]);
 }
 
-async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, velocity, address, onLog }) {
+async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, velocity, address, onLog, onRefused }) {
   const sockets = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     sockets.add(socket);
@@ -107,6 +120,7 @@ async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, velocity, add
       })().catch((error) => {
         onLog(`[oracle] ${error.message}`);
         socket.destroy();
+        if (error.final) onRefused?.(error);
       });
     });
     socket.on('close', () => sockets.delete(socket));

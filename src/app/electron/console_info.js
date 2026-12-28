@@ -3,7 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ConsoleInfo = api;
 })(typeof window === 'object' ? window : globalThis, function build() {
-  const DEFAULT_JB_FIRMWARE = '13.60';
+  const DEFAULT_JB_FIRMWARE = '14.42';
   // Function Firmware Parsing
   function normalizeFirmware(value) {
     let major, minor;

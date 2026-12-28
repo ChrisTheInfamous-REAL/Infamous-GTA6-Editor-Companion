@@ -93,7 +93,8 @@ function loadSettings() {
     preferIpv6: defaults.preferIpv6,
     rememberPairing: stored.rememberPairing !== 'false',
     youtubeMode: stored.youtubeMode === 'true',
-    jbFirmwareLimit: normalizeFirmwareLimit(stored.jbFirmwareLimit) || defaults.jbFirmwareLimit,
+    // 13.60 was the old default; settings saved with it move to the new one.
+    jbFirmwareLimit: (stored.jbFirmwareLimit !== '13.60' && normalizeFirmwareLimit(stored.jbFirmwareLimit)) || defaults.jbFirmwareLimit,
   };
 }
 
