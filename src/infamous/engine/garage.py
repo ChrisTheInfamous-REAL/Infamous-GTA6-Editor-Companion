@@ -5325,7 +5325,7 @@ def _plan_plates(req, s, v):
         cont = v['by_guid'][v['by_guid'][r['parent_guid']]['parent_guid']]
         plan.append({'guid': g, 'key': e['key'], 'index': car['index'], 'offset': car['offset'], 'old': car['old'],
                      'new': e['new'], 'from': car['plate'], 'to': e['to'], 'property': v['by_guid'][cont['parent_guid']]['item'],
-                     'spot': SPOT_INDEX[r['slot']]})
+                     'spot': SPOT_INDEX.get(r['slot'])})   # None: a personal vehicle outside the garage spots
     return plan
 
 
@@ -5369,7 +5369,7 @@ def _plan_upgrades(req, s, v):
         r = v['by_guid'][g]
         cont = v['by_guid'][v['by_guid'][r['parent_guid']]['parent_guid']]
         plan.append({'guid': g, 'key': e['key'], 'index': up['index'], 'model': up['model'],
-                     'property': v['by_guid'][cont['parent_guid']]['item'], 'spot': SPOT_INDEX[r['slot']],
+                     'property': v['by_guid'][cont['parent_guid']]['item'], 'spot': SPOT_INDEX.get(r['slot']),
                      'add': add, 'rows_spec': rows_spec, 'words': words})
     return plan
 
@@ -7599,7 +7599,7 @@ def _apply_main(b, req):
             mh = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
             log.append({'what': 'garage', 'step': 'untag', 'model': fl.hexid(mh) if mh is not None else None,
                         'key': fl.hexid(r['cols'][V_KEY]), 'from': old, 'to': new, 'experimental': True,
-                        'label': 'Red tag cleared: %s (%s, spot %d)' % (model_label(mh) if mh is not None else fl.hexid(r['item']),
+                        'label': 'Red tag cleared: %s (%s)' % (model_label(mh) if mh is not None else fl.hexid(r['item']),
                                                                        property_label(v['by_guid'][cont['parent_guid']]['item']),
                                                                        SPOT_INDEX[r['slot']] + 1)})
     owners_plan = _plan_owners(req, v)
@@ -7682,15 +7682,15 @@ def _apply_main(b, req):
             r = v['by_guid'][p['guid']]
             mh = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
             log.append({'what': 'garage', 'step': 'plate', 'model': fl.hexid(mh) if mh is not None else None, 'key': fl.hexid(p['key']),
-                        'label': 'Plate: %s (%s, spot %d)' % (model_label(mh) if mh is not None else fl.hexid(r['item']),
-                                                              property_label(p['property']), p['spot'] + 1),
+                        'label': 'Plate: %s (%s)' % (model_label(mh) if mh is not None else fl.hexid(r['item']),
+                                                              'personal vehicle' if p['spot'] is None else '%s, spot %d' % (property_label(p['property']), p['spot'] + 1)),
                         'from': p['from'], 'to': p['to'], 'plateWordDropped': p['word']})
         for u in upgrades:
             r = v['by_guid'][u['guid']]
             mh = next((m['hash'] for m in MODELS.values() if m['item'] == r['item']), None)
             log.append({'what': 'garage', 'step': 'upgrade', 'model': fl.hexid(mh) if mh is not None else None, 'key': fl.hexid(u['key']),
-                        'label': 'Upgrades: %s (%s, spot %d)' % (model_label(mh) if mh is not None else fl.hexid(r['item']),
-                                                                 property_label(u['property']), u['spot'] + 1),
+                        'label': 'Upgrades: %s (%s)' % (model_label(mh) if mh is not None else fl.hexid(r['item']),
+                                                                 'personal vehicle' if u['spot'] is None else '%s, spot %d' % (property_label(u['property']), u['spot'] + 1)),
                         'from': '', 'to': ', '.join(UPGRADES[k]['label'] for k in u['add']),
                         'upgrades': list(u['add']), 'experimental': True})
     # unlock lists, stats, ledger for the properties

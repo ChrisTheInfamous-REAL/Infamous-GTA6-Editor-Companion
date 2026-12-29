@@ -2114,3 +2114,21 @@ test('app.js + garage.py: a community car is written into an empty spot with its
   const words = added.recordWords.map(w => String(w).replace(/^0x/, ''));
   for (const part of car.parts) assert.ok(words.includes(part.slice(2)), part);
 });
+
+test('app.js: the 3D preview shows parts added, swapped and removed under All parts & compare cars', () => {
+  const { api } = bootAppHarness();
+  const gv = (mods, slots, parts) => ({ tiers: { web: { pieces: {} } }, decals: {}, mods, configs: { 0: { slots, parts, implied: [] } } });
+  const spoiler = 'aaaaaaaa', wing = 'bbbbbbbb', hood = 'cccccccc', hull = 'dddddddd';
+  api.S.models3d = { manifest: { garage: {} } };
+  const garage = api.S.models3d.manifest.garage;
+  garage['11111111'] = gv({ [wing]: { slot: '0000000a' }, [spoiler]: { slot: '0000000a' }, [hood]: { slot: '0000000b' } },
+    { '0000000a': spoiler, '0000000b': hood }, [spoiler, hood]);
+  garage['22222222'] = gv({ [hull]: { slot: '0000000c' } }, {}, []);
+  const car = { kind: 'car', model: '11111111', v: { key: 'k', recordWords: [spoiler, hood], mods: { slots: {} }, modEdit: true } };
+  api.S.garage.SARC0000 = { vehicles: [car.v], catalogue: [], spots: [], properties: [], items: [] };
+  api.gaDraft('SARC0000').merges = { k: { addWords: ['0x' + wing, '0x' + hull], dropWords: ['0x' + spoiler, '0x' + hood] } };
+  const view = api.geView('SARC0000', car, []);
+  assert.equal(view['0000000a'], wing, 'the swapped spoiler');
+  assert.equal(view['0000000b'], null, 'the removed hood');
+  assert.deepEqual(Object.values(api.geForeignShown('SARC0000', car)).map(x => [x.part, x.from]), [[hull, '22222222']]);
+});

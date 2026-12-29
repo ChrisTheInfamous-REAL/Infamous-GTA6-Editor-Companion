@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.0 (December 29, 2026)
+
+### Fixed
+- The 3D preview now shows parts added, swapped or removed under **All parts & compare cars**, including parts from other cars.
+- Changing the plate or upgrades of a personal vehicle that isn’t in a numbered garage spot no longer fails.
+
 ## v1.4.0 (December 29, 2026)
 
 ### New

@@ -17106,6 +17106,44 @@
       const h = /^[0-9a-f]{8}$/.test(k) ? k : joaat(k);
       out[h] = p || null;
     }
+    geViewStaged(file, car, out);
+    return out;
+  }
+  // Parts added, swapped or removed under All parts & compare cars (staged words) shown on the 3D car, slot by slot.
+  // They are written after the slot picks (garage.py _apply_merges), so they win here too.
+  function geViewStaged(file, car, out) {
+    const m = car.kind === 'car' ? gaDraft(file).merges?.[car.v.key] : null;
+    if (!m?.addWords?.length && !m?.dropWords?.length) return;
+    const src = geSource(car), gv = src.gv;
+    if (!gv) return;
+    const own = gv.configs[src.cfg]?.slots || {};
+    const slotOfPart = w => gv.mods?.[w]?.slot || (gv.decals?.[w] ? '805d8f10' : '');
+    for (const w of (m.dropWords || []).map(gaNormHex)) {
+      const sl = slotOfPart(w);
+      if (sl && (out[sl] === undefined ? own[sl] : out[sl]) === w) out[sl] = null;
+    }
+    for (const w of (m.addWords || []).map(gaNormHex)) {
+      if (slotOfPart(w)) { out[slotOfPart(w)] = w; continue; }
+      // another model's part takes over its slot (geForeignShown draws it)
+      const from = geDonorOf(w), sl = from ? m3dFor('vehicle', from)?.garage?.mods?.[w]?.slot : '';
+      if (sl && own[sl]) out[sl] = null;
+    }
+  }
+  // The parts from other cars to draw: the slot picks, plus every part on the car (saved or staged) that only
+  // another model has, such as a boat hull put on a plane under All parts & compare cars.
+  function geForeignShown(file, car) {
+    const picked = geForeign(file, car), gv = car.kind === 'car' ? geSource(car).gv : null;
+    if (!gv) return picked;
+    const m = gaDraft(file).merges?.[car.v.key], dropped = new Set((m?.dropWords || []).map(gaNormHex));
+    const out = Object.fromEntries(Object.entries(picked).filter(([, x]) => !dropped.has(x.part)));
+    const have = new Set(Object.values(out).map(x => x.part));
+    const stock = new Set(Object.values(gv.configs).flatMap(c => [...(c.parts || []), ...(c.implied || [])]));
+    const mine = w => gv.mods?.[w] || gv.decals?.[w] || stock.has(w) || Object.values(gv.tiers?.web?.pieces || {}).some(x => x.part === w);
+    for (const {word} of geCarWords(file, car.v)) {
+      if (have.has(word) || mine(word)) continue;
+      const from = geDonorOf(word);
+      if (from && from !== car.model) out['add:' + word] = {part: word, from};
+    }
     return out;
   }
   function geSource(car) {
@@ -17510,7 +17548,7 @@
     const paintSec = E.paintSec?.[car.id] || '#1c1e22';
     const paintTert = E.paintTert?.[car.id] || '#a8adb5';
     const activePaint = paintMode === 'secondary' ? paintSec : paintMode === 'tertiary' ? paintTert : paintPrimary;
-    const asm = src.gv && G3D_MOD_SYNC ? geAsm(src, view, slots ? geForeign(s.file, car) : {}, tier) : null;
+    const asm = src.gv && G3D_MOD_SYNC ? geAsm(src, view, slots ? geForeignShown(s.file, car) : {}, tier) : null;
     const srcNote = src.gv ? `<span>${esc(T('InfamousGTA6 Editor 3D Showroom'))}</span>.`
       : src.one ? (src.from === 'six' ? `<span data-no-i18n>Model from GTA VI Explorer (${outLink('https://six.mics.dev', 'six.mics.dev')} by Mic Scripts, used with permission).</span>` : `<span>${esc(T('InfamousGTA6 Editor 3D Showroom'))}</span>.`)
       : src.wait ? '<span>Looking for a 3D model…</span>' : '<span>No 3D model yet.</span>';
@@ -18239,7 +18277,7 @@
     const src = geSource(car);
     if (src.wait || src.none) return;
     const slots = geSlots(s.file, car.model) || [];
-    const view = geView(s.file, car, slots), foreign = geForeign(s.file, car);
+    const view = geView(s.file, car, slots), foreign = geForeignShown(s.file, car);
     const q = m3dQuality(), key = `${car.id}|${src.cfg}:${JSON.stringify(view)}:${JSON.stringify(foreign)}|${q}`;
     if (key === GE.key || key === GE.fail) return;   // a failed load waits for Load or another car: no retry loop
     if (GE.busy && key === GE.loadingKey) return;
@@ -29790,7 +29828,7 @@
       geResolvedUnderglow, gePickerUnderglowColor, geSyncUnderglowForKey,
       geCar, geCars, geAct, geLoad, geClose, geDrop, geRefresh,
       GA_TUNE_SLIDERS, gaTuneRead, gaTuneBuildWords, gaTuneFitPair,
-      geCurrentStance, gaEdit, gaTuneCarWords, gaTuneLastWords,
+      geCurrentStance, gaEdit, gaTuneCarWords, gaTuneLastWords, geView, geForeignShown,
     });
   }
   poll();
