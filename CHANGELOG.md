@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.3.0 (December 29, 2026)
+
+### New
+- **Cloud Vault:** private GarlicSaves cloud backups (up to 25 GB and 500 backups, depending on your GarlicSaves account). Upload a file or ZIP, send a copy from your Save Vault, pull it back, add notes and delete.
+- **Save DB:** its own tab for community saves on GarlicSaves. Search by game name or Title ID, then **Pull to Vault** or **Save ZIP**.
+- **GarlicWorker** tab in InfamousJB: see whether it is running, start and stop it, keep it running, and read its log, with a live log that refreshes every 5 seconds.
+
+### Safety fix
+- A PS5 upload now stops at once if the console asks for a global registry change (the GarlicTransfer 0.4.33 fix).
+
+### Good to know
+- Cloud Vault and Save DB need GarlicSaves connected.
+- GarlicWorker and the safety fix have not been tried on a PS5.
+- The Mac downloads have not been tried on a Mac.
+
 ## v1.2.1 (December 29, 2026)
 
 ### Fixed
