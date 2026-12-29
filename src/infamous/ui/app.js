@@ -10662,7 +10662,7 @@
     yellow_hi_vis: '(yellow hi-vis)', cream_suit: '(cream suit)', bandana: '(bandana)', chapter_2_jacket: '(Chapter 2 jacket)',
     cap_vest_jeans: '(cap, vest, jeans)', blacked_out: '(blacked-out biker)', hospital_gown: '(hospital gown)',
     waitress: '(waitress)', bunny_pyjamas: '(bunny pyjamas)', blue_crop_jeans: '(blue crop top, jeans)', blue_crop_shorts: '(blue crop top, shorts)'};
-  const OF_DISCORD = 'https://discord.gg/NN2HZtgbdX';   // the InfamousGTA6 Editor Discord
+  const OF_DISCORD = 'https://discord.gg/pXhDRbVYPw';   // the InfamousGTA6 Editor Discord
   const ofLimit = file => ofData(file)?.limit || 10;   // the most saved outfits the game lists a character
   const ofData = file => { const R = S.items[file]; return R && !R.failed ? R.outfits || null : null; };
   // the outfit slot the character wears directly (outfits.py THE OUTFIT BEING WORN): never removed or replaced
@@ -23503,9 +23503,9 @@
           + para('You can disable GTA VI Explorer 3D fetching anytime by setting "models3d": {"six": false} in config.json. An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')]]],
     ['support', 'Discord Support & Tips', 'heart', 0, [
       ['discord', 'Where do I get help or report a problem?',
-        `<p data-no-i18n>InfamousGTA6 Editor support is provided through our official Discord server: ${outLink('https://discord.gg/NN2HZtgbdX', 'discord.gg/NN2HZtgbdX')}.</p>`
+        `<p data-no-i18n>InfamousGTA6 Editor support is provided through our official Discord server: ${outLink('https://discord.gg/pXhDRbVYPw', 'discord.gg/pXhDRbVYPw')}.</p>`
         + `<p data-no-i18n>Join Discord for troubleshooting, console transfer help, outfit sharing, and release announcements. Never attach a save file publicly.</p>`
-        + `<div class="row"><a class="btn small primary" href="https://discord.gg/NN2HZtgbdX" target="_blank" rel="noopener noreferrer" data-no-i18n>${ic('external')}Join discord.gg/NN2HZtgbdX</a></div>`],
+        + `<div class="row"><a class="btn small primary" href="https://discord.gg/pXhDRbVYPw" target="_blank" rel="noopener noreferrer" data-no-i18n>${ic('external')}Join discord.gg/pXhDRbVYPw</a></div>`],
       ['tips', 'How can I support InfamousGTA6 Editor?',
         para('InfamousGTA6 Editor is 100% free and open source, maintained by ChrisTheInfamous. Voluntary tips support updates after GTA VI patches and new features.',
           'Click Support InfamousGTA6 Editor at the top of the page or below to leave a tip on Buy Me a Coffee (buymeacoffee.com/christheinfamous).')
