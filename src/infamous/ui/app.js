@@ -14444,6 +14444,48 @@
     document.body.appendChild(wrap);
   }
   // Dedicated Garage -> Modded Vehicles tab (5 Confirmed Working on PS5 builds, no experimental toggle required)
+  // Puts a community car into the open save, the same way an XML build goes in.
+  async function gaStageRecipe(file, car, mode, {id, name}) {
+    const G = S.garage[file], g = gaDraft(file), mObj = gaIndex(G).byId.get(car.model);
+    if (!mObj) { toast('This version of the editor doesn’t know that car.', 'bad'); return false; }
+    const staged = {
+      _flyId: id, specModel: car.model, donorModel: '', armed: '', mode: 'exact', categories: GA_MERGE_CATS.map(([c]) => c),
+      addWords: [...car.parts], dropWords: [], plate: car.plate || '', copyPlate: false, ...(car.neon ? {underglow: car.neon} : {}),
+    };
+    if (mode === 'spot') {
+      const spot = S.ga.flySpot || '';
+      if (!spot || g.add?.[spot] || vshAt(g, spot)) { toast('Choose an empty garage or parking spot above.', 'bad'); return false; }
+      g.exp = true;
+      // No record of this model to copy: the engine builds one from the car's own parts, after its checks.
+      if (!mObj.donor) { await gaLxmlShared(file, {name, parts: car.parts, plate: car.plate, neonName: ''}, mObj, spot); S.ga.flySpot = ''; return true; }
+      g.add ||= {};
+      g.merges ||= {};
+      g.add[spot] = {model: car.model, spot, record: 'donor', ...(['Aircraft', 'Watercraft', 'Trains', 'Trailers'].includes(mObj.class) ? {slotModel: 'c1e908d2'} : {})};
+      g.merges['spot:' + spot] = staged;
+      S.ga.flySpot = '';
+    } else {
+      const target = S.ga.flyTarget || '';
+      if (!target) { toast('Choose a garage car to replace above.', 'bad'); return false; }
+      Object.assign(gaMergeEnsure(file, target), staged, {model: car.model, syncSpec: false, donorKey: ''});
+    }
+    gaTidy(file); gaRender();
+    toast(`Staged "${name}". Save edits to write it into your garage.`, 'ok');
+    return true;
+  }
+  function gaCommunityCars(s, G, X, g, pickers) {
+    const nameOf = v => `${v.appName || X.byId.get(v.model)?.label || v.label || v.model} (${v.spotId ? gaSpotWords(s.file, v.spotId) : 'Garage'})`;
+    return window.InfCommunityCars?.html({
+      render: gaRender,
+      pickers,
+      models: [...X.byId.values()].filter(m => m.model && m.tag !== 'edition').sort((a, b) => String(a.label || a.name).localeCompare(String(b.label || b.name))),
+      cars: (G.vehicles || []).filter(v => v.key && v.recordWords?.length).map(v => ({key: v.key, name: nameOf(v), model: v.model, parts: v.recordWords, plate: v.plate || ''})),
+      staged: new Set(Object.values(g.merges || {}).map(m => m?._flyId).filter(Boolean)),
+      canSpot: Boolean(S.ga.flySpot), canReplace: Boolean(S.ga.flyTarget),
+      parseXml: parseLeonidaXml,
+      resolveModel: p => api('/api/garage/xml-resolve', {model: p.modelRaw || '', parts: p.parts}).then(r => (r?.ok ? r.model : '')),
+      stage: (car, mode, info) => gaStageRecipe(s.file, car, mode, info),
+    }) || '';
+  }
   function gaFlyingVehicles(s, plan) {
     const G = S.garage[s.file], X = gaIndex(G), g = gaDraft(s.file);
     const freeSpots = (G.spots || []).filter(sp => sp.free && !g.add?.[sp.id]);
@@ -14488,15 +14530,7 @@
         </div>
       </div>`;
     }).join('');
-    return `<section class="group" style="display:flex;flex-direction:column;gap:14px">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(34,197,94,.08);border:1px solid rgba(74,222,128,.28)">
-        <div>
-          <strong style="font-size:15px;color:#fff">Modded Vehicles · Working on PS5</strong>
-          <p class="note" style="margin:3px 0 0">Confirmed working on PS5 (Flying Boats, Invisible Car, APC &amp; Monster Buggy). Click <strong>Preview</strong> to see the in-game PS5 photo, pick any empty spot (or replace an existing car), click Add, and save.</p>
-        </div>
-        <span style="font-size:12px;font-weight:700;color:#86efac">${GA_FLYING_VEHICLES.length} PS5-Confirmed · ${freeSpots.length} Empty Spots</span>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+    const pickers = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
         <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)">
           <span><strong>Destination Garage / Parking Spot</strong> (for + Add to Garage / Spot)</span>
           <select class="select" data-ga-fly-spot>${flySpotOpts || '<option value="" disabled selected>No empty garage or parking spots — free up a spot or unlock a garage</option>'}</select>
@@ -14505,7 +14539,18 @@
           <span><strong>Or Replace Existing Garage Vehicle</strong> (for Replace Chosen Car)</span>
           <select class="select" data-ga-fly-target>${flyTargetOpts || '<option value="" disabled selected>No replaceable vehicles found</option>'}</select>
         </label>
+      </div>`;
+    const community = gaCommunityCars(s, G, X, g, pickers);
+    return `<section class="group" style="display:flex;flex-direction:column;gap:14px">
+      ${community}
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(34,197,94,.08);border:1px solid rgba(74,222,128,.28)">
+        <div>
+          <strong style="font-size:15px;color:#fff">Modded Vehicles · Working on PS5</strong>
+          <p class="note" style="margin:3px 0 0">Confirmed working on PS5 (Flying Boats, Invisible Car, APC &amp; Monster Buggy). Click <strong>Preview</strong> to see the in-game PS5 photo, pick any empty spot (or replace an existing car), click Add, and save.</p>
+        </div>
+        <span style="font-size:12px;font-weight:700;color:#86efac">${GA_FLYING_VEHICLES.length} PS5-Confirmed · ${freeSpots.length} Empty Spots</span>
       </div>
+      ${community ? '' : pickers}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px">${cardsHtml}</div>
     </section>`;
   }
@@ -14678,8 +14723,8 @@
       ['special', 'Edition & Special', 'trophy', nf.format(edSpecCount), specPicks],
       ['extras', 'Vault & Rims', 'sparkles', '569 Rims · 122 Builds', 0],
       ['props', 'Garages and properties', 'grid', `${nf.format(ownedProps)}/${nf.format(normProps.length)}`, propStaged],
-      ['share', 'Share & import', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
-      ['flying', 'Modded Vehicles', 'send', `${nf.format(GA_FLYING_VEHICLES.length)} · Working on PS5`, Object.values(g.merges || {}).filter(m => m?._flyId).length],
+      ['share', 'Import/Export', 'send', nf.format((G.vehicles || []).filter(v => v.shareable).length), Object.keys(g.shared || {}).length],
+      ['flying', 'Modded/Community Vehicles', 'send', `${nf.format(GA_FLYING_VEHICLES.length)} · Working on PS5`, Object.values(g.merges || {}).filter(m => m?._flyId).length],
     ];
     return `<nav class="ga-tabs vc-ga-tabs" role="tablist" aria-label="Garage sections">${tabs.map(([id, label, icon, count, staged, pulse]) => `
       <button type="button" class="ga-tab vc-ga-tab vc-ga-tab--${id}${sub === id ? ' is-on' : ''}${pulse ? ' is-pulse' : ''}" role="tab" id="ga-tab-${id}" aria-selected="${sub === id}" aria-controls="ga-stage" tabindex="${sub === id ? 0 : -1}" data-act="ga-sub" data-sub="${id}">
@@ -29739,7 +29784,7 @@
     window.__INFAMOUS_TEST_HOOK__({
       S, GE,
       GA_UNDERGLOW_WORDS, GA_UNDERGLOW_SWATCHES,
-      gaDraft, gaNormHex, gaNormColor, gaPaintColorFromWords, gaVehicleUnderglow,
+      gaDraft, gaNormHex, gaNormColor, gaPaintColorFromWords, gaVehicleUnderglow, gaStageRecipe,
       gaMergeEnsure, gaMergePrune,
       gaLxmlShared,
       geResolvedUnderglow, gePickerUnderglowColor, geSyncUnderglowForKey,

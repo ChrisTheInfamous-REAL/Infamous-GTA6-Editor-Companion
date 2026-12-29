@@ -11,6 +11,7 @@ const editorBytes = require('./editor_bytes.js');
 
 const LOADER_PORT = 9021;
 const CONTROL_PORT = 9024;
+const SAVEMGR_PORT = 8082;
 const FTP_PORTS = [2121, 1337];
 const MAX_PAYLOAD = 64 * 1024 * 1024;
 const PFS_KEY_OFFSET = 0x800;
@@ -116,6 +117,17 @@ class Ftp {
       }
     }
     return entries;
+  }
+
+  // The last part of a text file, or '' when the file is not there.
+  async tail(remote, limit) {
+    let size;
+    try { size = Number((await this.command(`SIZE ${remote}`, [213])).text.slice(4)); }
+    catch (error) { if (/answered: 5\d\d/.test(error.message)) return ''; throw error; }
+    if (size > limit) await this.command(`REST ${size - limit}`, [350]);
+    const chunks = [];
+    await this.transfer(`RETR ${remote}`, async data => { for await (const chunk of data) chunks.push(chunk); });
+    return Buffer.concat(chunks).toString('utf8');
   }
 
   download(remote, local) {
@@ -273,9 +285,26 @@ function backupFolder(root, save) {
   return path.join(root, save.user, save.title, `${save.name}-${stamp}`);
 }
 
-function backupSave(host, port, save, root) {
+// A folder picked by the user gets one new subfolder, so nothing in it is overwritten.
+function downloadFolder(root, save) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return path.join(root, `${save.title}-${save.name}-${stamp}`);
+}
+
+function backupSave(host, port, save, root, layout = backupFolder) {
   const files = saveFiles(save);
-  const directory = backupFolder(root, save);
+  const directory = layout(root, save);
+  return withFtp(host, port, async ftp => { await downloadFiles(ftp, files, directory); return directory; });
+}
+
+// Every save of one game, side by side in a single folder, over one connection.
+function backupSaves(host, port, saves, root, layout = backupFolder) {
+  const [first] = Array.isArray(saves) ? saves : [];
+  if (!first || !saves.every(save => ['user', 'platform', 'title'].every(key => save?.[key] === first[key]))) {
+    throw new Error('Choose a game from the list.');
+  }
+  const files = saves.flatMap(saveFiles);
+  const directory = layout(root, { ...first, name: 'all-saves' });
   return withFtp(host, port, async ftp => { await downloadFiles(ftp, files, directory); return directory; });
 }
 
@@ -384,11 +413,11 @@ async function helperAlive(host, port = CONTROL_PORT, timeoutMs = 2000) {
 // Quick checks by default; "full" also touches the loader and key ports.
 async function consoleStatus(host, full) {
   checkHost(host);
-  const [ftpPort, helper, loader, keys] = await Promise.all([
-    findFtp(host), helperAlive(host),
+  const [ftpPort, helper, savemgr, loader, keys] = await Promise.all([
+    findFtp(host), helperAlive(host), portOpen(host, SAVEMGR_PORT, 1200),
     full ? portOpen(host, LOADER_PORT) : undefined, full ? portOpen(host, 9022) : undefined,
   ]);
-  return { ftpPort, helper, ...(full ? { loader, keys } : {}) };
+  return { ftpPort, helper, savemgr, ...(full ? { loader, keys } : {}) };
 }
 
 // Every address in the /24 around each home-network adapter.
@@ -837,6 +866,6 @@ function addToLibrary(directory, file) {
   fs.copyFileSync(file, libraryFile(directory, path.basename(file)));
 }
 
-module.exports = { Ftp, FTP_PORTS, listSaves, backupSave, replaceSave, sendPayload, findFtp, helperAlive, consoleStatus, scanTargets, scanNetwork,
+module.exports = { Ftp, FTP_PORTS, listSaves, backupSave, backupSaves, downloadFolder, replaceSave, sendPayload, findFtp, helperAlive, consoleStatus, scanTargets, scanNetwork,
   listDirectory, downloadEntries, uploadEntries, makeDirectory, renameEntry, removeEntries, replaceFile, openFile, readPage, writePage, findInFile, saveFile, closeFile, discardEdits, editHost,
-  withFtp, payloadProcesses, stopProcess, helperInstance, startupIds, setStartup, libraryFile, listLibrary, addToLibrary };
+  portOpen, withFtp, payloadProcesses, stopProcess, helperInstance, startupIds, setStartup, libraryFile, listLibrary, addToLibrary };

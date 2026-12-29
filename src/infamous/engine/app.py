@@ -91,7 +91,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 GT_DIR = DATA / 'authorizations'
-VERSION = '1.2.1'            # the app's one version (app/package.json)
+VERSION = '1.4.0'            # the app's one version (app/package.json)
 PORT = int(os.environ.get('SAVEGARAGE_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless SAVEGARAGE_HOST says otherwise. SAVEGARAGE_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -7026,6 +7026,11 @@ class H(BaseHTTPRequestHandler):
                     dl.mkdir(parents=True, exist_ok=True)
                     open_folder_in_os(dl)
                 return self._send(200, {'ok': True})
+            if path == '/api/recent-saves/delete-all':
+                ids = body.get('ids') if isinstance(body, dict) else None
+                for entry_id in ids if isinstance(ids, list) else []:
+                    recentsaves.delete_entry(DATA, entry_id)
+                return self._send(200, {'ok': True, 'count': len(recentsaves.list_entries(DATA))})
             if path == '/api/recent-saves/delete':
                 ok = recentsaves.delete_entry(DATA, body.get('id') if isinstance(body, dict) else None)
                 if not ok:

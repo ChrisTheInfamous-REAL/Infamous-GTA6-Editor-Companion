@@ -162,6 +162,10 @@ def run(root,req):
     action=req['action']
     if action=='list':return listing(root)
     if action=='import':return ingest(root,[Path(p) for p in req['paths']],title=req.get('title'))
+    if action=='remove_all':
+        found=[read(root,key) for key in req['ids']]
+        for d in found:shutil.rmtree(root/d['id'])
+        return True
     d=read(root,req['id'])
     if action=='info':return d
     idx=req.get('index')
@@ -187,6 +191,13 @@ def run(root,req):
             shutil.copyfile(p,out)
             with out.open('r+b') as f:f.seek(offset);f.write(bytes.fromhex(value))
             return ingest(root,[out],d,idx)
+    if action=='share':
+        # Only the game's own save data: console metadata, which holds account details, is left out.
+        keep=[(f['path'],i) for i,f in enumerate(d['files']) if f['kind'] in ('GTA VI','GTA VI (ASAV)','GTA V slot') and 'sce_sys/' not in f['path'].lower()]
+        if not keep:raise ValueError('There is no decrypted GTA save in this backup to share.')
+        with zipfile.ZipFile(req['dest'],'x',compression=zipfile.ZIP_DEFLATED) as z:
+            for name,i in keep:z.write(target(root,d,i),name.rsplit('/',1)[-1] if len(keep)==1 else name)
+        return len(keep)
     if action=='path':
         if idx is not None:return str(target(root,d,idx))
         for i in range(len(d['files'])):target(root,d,i)

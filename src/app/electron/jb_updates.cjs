@@ -1,6 +1,7 @@
 // Checks InfamousJB payloads against the official GitHub releases.
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const path = require('node:path');
 
 const MAX_PAYLOAD = 64 * 1024 * 1024;
 const CACHE_MS = 60 * 60 * 1000;
@@ -8,6 +9,7 @@ const CACHE_MS = 60 * 60 * 1000;
 // Payloads recognised by file name. "asset" is the release file that "Get latest" downloads.
 const KNOWN = [
   { match: /^garlic[-_ ]?worker(?!.*ps4)/i, sources: [['earthonion/garlic-worker', /^garlic-worker-ps5\.elf$/]] },
+  { match: /^garlic[-_ ]?savemgr/i, sources: [['earthonion/garlic-savemgr', /^garlic-savemgr\.elf$/]] },
   { match: /^ftpsrv(?!.*ps4)/i, sources: [['ps5-payload-dev/ftpsrv', /^ftpsrv-ps5\.elf$/]] },
   { match: /^nanodns(?!.*ps4)/i, sources: [['drakmor/nanoDNS', /^nanodns\.elf$/]] },
   { match: /^kstuff/i, sources: [['EchoStretch/kstuff-lite', /^kstuff\.elf$/], ['EchoStretch/kstuff', /^kstuff\.elf$/]] },
@@ -15,13 +17,6 @@ const KNOWN = [
   { match: /^elfldr(?!.*ps4)/i, sources: [['ps5-payload-dev/elfldr', /^elfldr-ps5\.elf$/]] },
   { match: /^klogsrv(?!.*ps4)/i, sources: [['ps5-payload-dev/klogsrv', /^klogsrv-ps5\.elf$/]] },
 ];
-
-// The upstream release each included payload was built from.
-const BUNDLED = {
-  'builtin:helper': ['earthonion/GarlicTransfer', 'v0.4.32'],
-  'builtin:ftp': ['ps5-payload-dev/ftpsrv', 'v0.23'],
-  'builtin:nanodns': ['drakmor/nanoDNS', '0.4a'],
-};
 
 function createUpdateChecker(fetcher) {
   const cache = new Map();
@@ -66,27 +61,18 @@ function createUpdateChecker(fetcher) {
       download: only && only.asset ? { repo: only.repo, url: only.asset.browser_download_url, digest: only.asset.digest } : undefined };
   }
 
-  async function bundled(id) {
-    const [repo, built] = BUNDLED[id];
-    const latest = latestOf(await releases(repo))?.tag_name;
-    return !latest || latest === built ? { state: 'current', note: `Up to date (based on ${built})` }
-      : { state: 'app', note: `Based on ${built}; ${repo.split('/')[1]} ${latest} is out. Needs an app update.` };
-  }
-
   // One failed source must not hide the results for the others.
   async function check(items) {
     const results = {};
-    for (const item of items) {
-      try { results[item.id] = item.bundled ? await bundled(item.id) : await identify(item.name, item.file); }
+    // Payloads included with the app are updated by app updates, so they get no note.
+    for (const item of items.filter(entry => !entry.bundled)) {
+      try { results[item.id] = await identify(item.name, item.file); }
       catch (error) { results[item.id] = { state: 'error', note: `Could not check: ${error.message}` }; }
     }
     return results;
   }
 
-  // Replaces a library file with the official release, keeping the old one beside it.
-  async function update(item) {
-    const { download } = await identify(item.name, item.file);
-    if (!download) throw new Error('There is no download for this payload.');
+  async function fetchAsset(download) {
     if (!download.url.startsWith(`https://github.com/${download.repo}/releases/download/`)) throw new Error('Unexpected download address.');
     const response = await fetcher(download.url, { signal: AbortSignal.timeout(120000) });
     if (!response.ok) throw new Error(`The download failed (${response.status}).`);
@@ -95,12 +81,40 @@ function createUpdateChecker(fetcher) {
     if (`sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}` !== download.digest) {
       throw new Error('The download does not match the checksum GitHub lists for it.');
     }
+    return bytes;
+  }
+
+  // First copy of the worker, when the library has none.
+  async function fetchGarlicWorker(file) {
+    const [repo, pattern] = KNOWN[0].sources[0];
+    const asset = assetOf(latestOf(await releases(repo)), pattern);
+    if (!asset) throw new Error('There is no download for GarlicWorker.');
+    const bytes = await fetchAsset({ repo, url: asset.browser_download_url, digest: asset.digest });
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file, bytes);
+  }
+
+  // First copy of Garlic SaveMgr, when the library has none.
+  async function fetchGarlicSaveMgr(file) {
+    const [repo, pattern] = KNOWN[1].sources[0];
+    const asset = assetOf(latestOf(await releases(repo)), pattern);
+    if (!asset) throw new Error('There is no download for Garlic SaveMgr.');
+    const bytes = await fetchAsset({ repo, url: asset.browser_download_url, digest: asset.digest });
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file, bytes);
+  }
+
+  // Replaces a library file with the official release, keeping the old one beside it.
+  async function update(item) {
+    const { download } = await identify(item.name, item.file);
+    if (!download) throw new Error('There is no download for this payload.');
+    const bytes = await fetchAsset(download);
     await fs.promises.writeFile(`${item.file}.new`, bytes);
     await fs.promises.copyFile(item.file, `${item.file}.old`);
     await fs.promises.rename(`${item.file}.new`, item.file);
   }
 
-  return { check, update };
+  return { check, update, fetchGarlicWorker, fetchGarlicSaveMgr };
 }
 
 module.exports = { createUpdateChecker };

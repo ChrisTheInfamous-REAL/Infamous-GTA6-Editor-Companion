@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.4.0 (December 29, 2026)
+
+### New
+- **The Infernal Circle** (first stage): Discord sign-in, your own username, a profile, roles, announcements and a member admin panel.
+- **The Forge** in The Infernal Circle: share GTA saves and car, outfit, handling and garage codes, with screenshots, likes, reports and staff approval. Shared saves carry the game data only.
+- A **Support Discord** button in Help & support, on the Infernal Circle page and in Settings.
+- GTA VI Studio's tabs are now **Import/Export** and **Modded/Community Vehicles**, with community cars at the top. Modded cars can also be posted from the Infernal Circle page, and both lists refresh by themselves.
+- **Community Modded Vehicles** in GTA VI Studio: post a car from a garage, a parking spot or pasted XML, and add members' cars straight into your open save.
+- **Sign out** always shows in the Discord settings card.
+- Discord sign-in now uses TheInfamousBot.
+- InfamousJB saves now **download to a folder you choose**. **Download all** puts all of a game's saves together.
+- **Delete all** in the Save vault, on the GTA VI Studio page and in Studio's Recent Saves, with a confirmation first.
+- **InfamousJB Save Manager (Garlic SaveMgr integration):** one-click download and launch of `garlic-savemgr.elf` (port 8082) with full save reading (`param.sfo`, users, PS5/PS4/USB/backup saves), **Add whole save** (decrypted folder, decrypted single/multi-slot ZIP, encrypted PS5 save, encrypted PS4 `sdimg_*` + `.bin` with Account ID resign prompt, registered into `savedata.db`), **Mount & Browse** file inspector inside any save, **Pull to Save Vault** (1-click decrypt into InfamousGTA6's local Save Vault), whole-title encrypted/decrypted backups, USB dump/import, and single-save or whole-title deletion (disk + `savedata.db`). Keeps FTP fallback when SaveMgr is not running.
+
+### Fixed
+- InfamousJB no longer shows update notices for payloads included with the app. They update when the app does.
+
+### Good to know
+- Community features need the community server to be online.
+- Cars you post or add from the community have not all been tried on a PS5. Back up your save first.
+- The Mac downloads have not been tried on a Mac.
+
 ## v1.3.0 (December 29, 2026)
 
 ### New

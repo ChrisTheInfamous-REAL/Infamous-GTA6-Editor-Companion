@@ -21,7 +21,7 @@
       const label = document.createElement('strong');
       label.textContent = t(link.label);
       const detail = document.createElement('small');
-      detail.textContent = link.id === 'repository' ? link.detail : t(link.detail);
+      detail.textContent = link.id === 'repository' || link.id === 'discord' ? link.detail : t(link.detail);
       button.append(label, detail);
       button.addEventListener('click', async () => {
         button.disabled = true;
@@ -34,6 +34,8 @@
     }));
     return true;
   }
+
+  document.getElementById('helpDiscordBtn')?.addEventListener('click', () => { api?.openSupport('discord'); });
 
   // Function = Priority Queue Card
   // The status is read when Settings opens (at most once a minute) and after

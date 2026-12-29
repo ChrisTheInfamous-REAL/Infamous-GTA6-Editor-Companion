@@ -93,3 +93,24 @@
 #jbPage #jbPages[hidden]{display:none}
 #jbPage #jbWhere{font:12px ui-monospace,Consolas,monospace;color:#b9a9a4}
 #jbPage .jb-editor textarea{flex:1;min-height:0;width:100%;resize:none;margin:0;background:#070606;color:#eadfda;border:1px solid var(--line);border-radius:4px;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre;tab-size:4}
+#jbPage .jb-log{margin:0;max-height:320px;overflow:auto;background:#070606;color:#eadfda;border:1px solid var(--line);border-radius:4px;padding:12px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#jbPage .jb-mode-pill{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:10px;font:700 11px Manrope;letter-spacing:.05em;text-transform:uppercase;vertical-align:middle;border:1px solid var(--line);color:var(--dim);background:#161011}
+#jbPage .jb-mode-pill.is-savemgr{border-color:#ff7138;color:#ffd0bc;background:rgb(var(--glow)/.2)}
+#jbPage .jb-mode-pill.is-ftp{border-color:#6b5a58;color:#d6c7c2}
+#jbPage .jb-addbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#0b0809;border:1px solid rgb(var(--glow)/.25);border-radius:4px}
+#jbPage .jb-addbar-lbl{font:700 11px Manrope;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-right:4px}
+#jbPage .jb-addbar button{padding:7px 12px;font-size:12px}
+#jbPage .jb-game-head-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+#jbPage .jb-game-head-info{display:flex;align-items:center;gap:12px;flex:1;min-width:200px}
+#jbPage .jb-game-actions{display:flex;gap:6px;flex-wrap:wrap}
+#jbPage .jb-game-actions button{padding:5px 10px;font-size:11px}
+#jbPage button.jb-danger{border-color:rgb(229 62 62/.45);color:#feb2b2}
+#jbPage button.jb-danger:hover:not(:disabled){border-color:#fc8181;background:#2b1111}
+#jbPage .jb-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;font:700 10px Manrope;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);color:var(--dim)}
+#jbPage .jb-tag.is-usb{border-color:#63b3ed;color:#90cdf4}
+#jbPage .jb-tag.is-bak{border-color:#d69e2e;color:#fbd38d}
+#jbPage .jb-mount-dlg{width:min(860px,92vw);height:min(640px,86vh)}
+#jbPage .jb-mount-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#jbPage .jb-mount-head img{width:56px;height:56px;border-radius:6px;object-fit:cover;flex:none;border:1px solid var(--line)}
+#jbPage .jb-mount-head>div:nth-child(2){flex:1;min-width:200px}
+#jbPage .jb-mount-files{flex:1;min-height:0;overflow:auto}

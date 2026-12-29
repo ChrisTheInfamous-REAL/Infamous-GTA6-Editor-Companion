@@ -260,7 +260,7 @@
   }
   async function checkUpdates() {
     updates = await api.updates(); checked = true; renderPayloads();
-    const old = library.filter(item => ['outdated', 'app'].includes(updates[item.id]?.state));
+    const old = library.filter(item => updates[item.id]?.state === 'outdated');
     const failed = Object.values(updates).some(result => result.state === 'error');
     if (old.length) return `Newer versions exist for: ${old.map(item => item.name).join(', ')}.`;
     return failed ? 'Some payloads could not be checked.' : 'No newer versions found.';

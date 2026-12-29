@@ -123,6 +123,7 @@
       </div>
       <div class="vc-rs-scroll">${rows}</div>
       <div class="dialog-actions">
+        <button type="button" class="btn small quiet vc-rs-del" data-vc-rs-delete-all ${loading || !list.length ? 'disabled' : ''}>Delete all</button>
         <button type="button" class="btn small quiet" data-vc-rs-refresh>Refresh</button>
         <button type="button" class="btn primary" data-vc-rs-close>Close</button>
       </div>
@@ -180,6 +181,19 @@
           await bridge.api('/api/recent-saves/open-folder', fld.dataset.vcRsFolder ? {id: fld.dataset.vcRsFolder} : {});
         } catch (err) {
           bridge?.toast?.(err?.detail || 'Could not open folder on this computer.', 'bad');
+        }
+        return;
+      }
+      if (e.target.closest?.('[data-vc-rs-delete-all]')) {
+        const ids = filteredEntries().map(x => x.id);
+        if (!ids.length || !window.confirm(`Delete all ${ids.length} saves shown here from Recent Saves? This cannot be undone. (Copies in your Downloads folder are kept.)`)) return;
+        try {
+          const r = await bridge.api('/api/recent-saves/delete-all', {ids});
+          updatePill(r?.count);
+          await refresh();
+          bridge?.toast?.('Removed from Recent Saves.', 'ok');
+        } catch {
+          bridge?.toast?.('Could not remove the saves.', 'bad');
         }
         return;
       }

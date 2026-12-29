@@ -81,8 +81,14 @@ test('lists, backs up and replaces a PS5 save', async () => {
   assert.strictEqual(listed.games.PPSA12345.name, 'Test Game');
   const copy = await jb.backupSave('127.0.0.1', ps5.port, save, root);
   assert.ok(fs.readFileSync(path.join(copy, 'SLOT1')).equals(image(1)));
+  const all = await jb.backupSaves('127.0.0.1', ps5.port, [save], root);
+  assert.match(path.basename(all), /^all-saves-/);
+  assert.ok(fs.readFileSync(path.join(all, 'SLOT1')).equals(image(1)));
+  assert.throws(() => jb.backupSaves('127.0.0.1', ps5.port, [save, { ...save, title: 'PPSA99999' }], root), /Choose a game/);
   const edited = path.join(root, 'edited');
   fs.writeFileSync(edited, image(2));
+  const picked = await jb.backupSave('127.0.0.1', ps5.port, save, root, jb.downloadFolder);
+  assert.strictEqual(path.dirname(picked), root);
   const original = await jb.replaceSave('127.0.0.1', ps5.port, save, edited, root);
   assert.ok(files[remote].equals(image(2)));
   assert.ok(fs.readFileSync(path.join(original, 'SLOT1')).equals(image(1)));
@@ -251,4 +257,14 @@ test('edits large binary files as hex, one page at a time', async () => {
   assert.throws(() => jb.editHost('gone'), /Open the file again/);
   await assert.rejects(jb.openFile('127.0.0.1', edit.ps5.port, '/system/x.txt'), /protected/);
   await done(edit);
+});
+
+test('reads the end of a file over FTP', async () => {
+  const ps5 = await fakePs5({ '/data/garlic/log.txt': Buffer.from('one\ntwo\n') });
+  try {
+    await jb.withFtp('127.0.0.1', ps5.port, async ftp => {
+      assert.equal(await ftp.tail('/data/garlic/log.txt', 64), 'one\ntwo\n');
+      assert.equal(await ftp.tail('/data/garlic/missing', 64), '');
+    });
+  } finally { ps5.close(); }
 });

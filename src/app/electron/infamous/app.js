@@ -11,7 +11,7 @@ const hub=$('infhub'),side=$('infside'),bar=$('infbar');
 const btn=(a,label,icon,cls='')=>`<button class="if-btn ${cls}" data-do="${a}" type="button">${ic(icon)}${label}</button>`;
 const ib=(a,label,icon)=>`<button type="button" class="if-icon" title="${label}" aria-label="${label}" data-do="${a}">${ic(icon)}</button>`;
 const links=[
- ['Workspace'],['home','Overview','layout-dashboard'],['vault','Save vault','archive'],['npcBuilder',"Infamous's NPC Builder",'user-round'],
+ ['Workspace'],['home','Overview','layout-dashboard'],['vault','Save vault','archive'],['cloud','Cloud vault','cloud-upload'],['savedb','Save DB','cloud-download'],['community','Infernal Circle','flame'],['npcBuilder',"Infamous's NPC Builder",'user-round'],
  ['Games'],['vi','GTA VI Studio','car-front'],['v','GTA V','car'],
  ['PS5 transfer'],['console','My console','gamepad-2'],['download','Pull saves','arrow-down-to-line'],['upload','Return saves','arrow-up-from-line'],['library','Save library','library-big'],['cryptoTools','Save tools','key-round'],['history','Activity','history'],
  ['Jailbroken PS5'],['jb','InfamousJB','flame'],
@@ -20,6 +20,9 @@ const links=[
 const actions=[...links.filter(x=>x.length>1),['files','Open a file or ZIP','file-up'],['folder','Import a folder','folder-open'],['auth','Authorize GarlicSaves','user-round'],['decrypt','Decrypt an encrypted save','lock-open'],['encrypt','Encrypt an edited folder or ZIP','lock-keyhole'],['resign','Resign a save to your account','fingerprint'],['launch','GTA VI editor • garage • wardrobe • money • 3D • map • NPC','flame'],['about','About & licenses','shield-check']];
 const label=k=>actions.find(x=>x[0]===k)?.[1]||'Overview';
 let active='home',rows=[],detail=null,selected=0,paused=localStorage.getItem('infMotion')==='off'||(!localStorage.getItem('infMotion')&&matchMedia('(prefers-reduced-motion: reduce)').matches),busy=false;
+let cloudData=null,cloudLoading=false,cloudError='',cloudQuery='',cloudFilter='all',cloudProgress=null;
+let savedbTitle=localStorage.getItem('infSaveDbTitle')||'PPSA38500',savedbInput=savedbTitle,savedbPage=1,savedbData=null,savedbLoading=false,savedbError='',savedbSuggestions=[];
+const SAVEDB_QUICK=[['PPSA38500','GTA VI (PSN)'],['PPSA01547','GTA VI (US)'],['PPSA29660','GTA VI (JP)'],['PPSA03420','GTA V (PS5)'],['CUSA00419','GTA V (PS4)']];
 side.innerHTML=`<button type="button" class="if-logo" data-do="home"><img alt="" src="infamous/skull.png"><span>Infamous<small>GTA6 EDITOR</small></span></button>
 <nav aria-label="Workspace navigation">${links.map(([k,t,i])=>t?`<button type="button" class="if-link" data-go="${k}"${k==='npcBuilder'?' hidden':''}>${ic(i)}${t}</button>`:`<div class="if-group">${k}</div>`).join('')}</nav>`;
 doc.querySelector('.sidebar').insertAdjacentHTML('beforeend',`<button type="button" class="if-about" data-do="about">${ic('flame')} Infamous <span></span></button>`);
@@ -60,9 +63,11 @@ function signed(){
   const on=!!$('installationId')?.value;
   $('if-live').innerHTML=`<i></i>${on?'Authorized':'Local mode'}`;
   bar.querySelector('[data-do="auth"]').innerHTML=ic(on?'badge-check':'fingerprint')+(on?'GarlicSaves':'Connect GarlicSaves');
+  if(on&&active==='cloud'&&!cloudData&&!cloudLoading&&!cloudError)refreshCloud(true);
+  if(on&&active==='savedb'&&!savedbData&&!savedbLoading&&!savedbError)loadSaveDb(savedbTitle,1,true);
 }
-function heading(t,a='',button=''){
-  return `<div class="if-row-head"><h2>${t}</h2>${a?`<button data-do="${a}" type="button" class="if-action">${button} ${ic('arrow-right')}</button>`:''}</div>`
+function heading(t,a='',button='',extra=''){
+  return `<div class="if-row-head"><h2>${t}</h2>${extra}${a?`<button data-do="${a}" type="button" class="if-action">${button} ${ic('arrow-right')}</button>`:''}</div>`
 }
 function tools(k,t,sub,n){
   return `<button type="button" data-go="${k}" class="if-tile t${n}"><span class="if-art"></span><span class="if-tile-box">${ic('arrow-up-right')}</span><strong>${t}</strong><span class="if-sub">${sub}</span></button>`
@@ -109,7 +114,7 @@ function render(){
       (five?tools('files','Open slots','Files or ZIP archives',1):tools('launch','Edit a save','Garage, money & outfits',0))+
       tools('folder','Import folder','Keep every file',five?0:1)+tools('download','Pull from PS5','Choose a title',2)+tools('cryptoTools','Save tools','Encrypt or decrypt',3)}</div>
     ${!home?`<p class="if-note">${ic('shield-check')}${five?'Open a GTA V story slot and choose Inspect bytes to edit a copy. Keep the original folder and metadata for encryption.':'Import a decrypted JSAV to edit directly. For an encrypted save, decrypt in Save library, then choose Copy to vault.'}</p>`:''}
-    ${heading('Recent saves','vault','View vault')}<div class="if-list">${list.length?list.slice(0,4).map(item).join(''):drop()}</div>`;
+    ${heading('Recent saves','vault','View vault',k==='vi'&&list.length?btn('removeAll','Delete all','trash-2'):'')}<div class="if-list">${list.length?list.slice(0,4).map(item).join(''):drop()}</div>`;
   }else if(k==='vault'){
     content=`<div class="if-banner"><div><h1>Save vault</h1><p>Local copies and revisions · ${rows.length} stored</p></div><div class="if-buttons">${btn('files','Open save','file-up','hot')}${btn('folder','Import folder','folder-up')}</div></div>`;
     if(detail){
@@ -121,9 +126,15 @@ function render(){
           ${f.size?btn('bytes','Inspect bytes','file-code-2'):''}${btn('replace','Replace in copy','refresh-cw')}${btn('exportfile','Export file','arrow-down-to-line')}</div>
         <p>${f.kind==='GTA VI'?'Apply your edits in Studio and choose Save to vault to keep the rest of the folder intact.':f.kind==='GTA VI (ASAV)'?'PS5 PFS-decrypted GTA VI save (inner ASAV container). Opens directly in Studio when your GTA VI ASAV keys are loaded, or use GarlicSaves to unpack to JSAV.':f.kind==='Encrypted image'?'Decrypt creates a workspace in Save library. Your encrypted copy stays here.':'Unknown formats stay intact. Encryption requires the complete supported save structure.'}</p>
         </div></div>
-       <div class="if-buttons if-bottom">${btn('export','Export ZIP','file-archive','hot') }${d.encrypted?btn('return','Prepare return','monitor-up'):btn('encfolder','Prepare encryption','lock-keyhole') }${ib('remove','Remove this copy','trash-2')}</div></div>`;
+       <div class="if-buttons if-bottom">${btn('export','Export ZIP','file-archive','hot') }${btn('vaultToCloud','Back up to Cloud','cloud-upload')}${d.encrypted?btn('return','Prepare return','monitor-up'):btn('encfolder','Prepare encryption','lock-keyhole') }${ib('remove','Remove this copy','trash-2')}</div></div>`;
     }
-    content+=`${heading('All backups')}<div class="if-list">${rows.length?rows.map(item).join(''):drop()}</div>`;
+    content+=`${heading('All backups','','',rows.length?btn('removeAll','Delete all','trash-2'):'')}<div class="if-list">${rows.length?rows.map(item).join(''):drop()}</div>`;
+  }else if(k==='cloud'){
+    content=renderCloudPage();
+  }else if(k==='savedb'){
+    content=renderSaveDbPage();
+  }else if(k==='community'){
+    content='<div id="inf-community"></div>';
   }else if(k==='cryptoTools'){
     content=`<header class="inf-cmd-head inf-hub-cmd-head"><div class="inf-cmd-copy"><div class="inf-console-kicker">PS5 TRANSFER · CRYPTOGRAPHY</div><h2>Save Tools</h2><p class="inf-cmd-sub">Decrypt, re-seal, and resign PlayStation saves using authorized GarlicSaves keys.</p></div><div class="inf-cmd-actions">${btn('auth',$('installationId').value?'Manage connection':'Connect GarlicSaves','fingerprint','hot')}</div></header>
     <div class="if-op-grid inf-tools-grid">${[['decrypt','lock-open','Decrypt','Open an encrypted save in the file editor.'],['encrypt','lock-keyhole','Encrypt','Prepare a complete decrypted folder or ZIP.'],['resign','fingerprint','Resign','Select a library save and choose the receiving account.']].map(([a,i,t,p])=>`<button type="button" class="if-op" data-do="${a}">${ic(i)}<strong>${t}</strong><span>${p}</span>${ic('arrow-up-right')}</button>`).join('')}</div>
@@ -131,8 +142,389 @@ function render(){
   }
   hub.innerHTML=`<div class="if-in">${content}${foot()}</div>`;
   if($('if-fire'))fire($('if-fire'));
+  if($('inf-community'))window.infCommunity.mount($('inf-community'));
   const filter=$('if-filter');
   if(filter)filter.addEventListener('input',()=>doc.querySelectorAll('[data-index]').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(filter.value.toLowerCase())));
+  const cq=$('inf-cloud-search');
+  if(cq)cq.addEventListener('input',()=>{cloudQuery=cq.value;updateCloudListOnly()});
+  const sdb=$('inf-savedb-input');
+  if(sdb){
+    let sdbTimer;
+    sdb.addEventListener('input',()=>{
+      savedbInput=sdb.value;
+      clearTimeout(sdbTimer);
+      const q=savedbInput.trim();
+      if(/^(PPSA|CUSA)\d{5}$/i.test(q)||q.length<2){
+        savedbSuggestions=[];
+        const box=$('inf-savedb-sugg');if(box)box.innerHTML='';
+        return;
+      }
+      sdbTimer=setTimeout(async()=>{
+        if(typeof api.savedbSearchTitles!=='function')return;
+        try{
+          savedbSuggestions=await api.savedbSearchTitles(q);
+          const box=$('inf-savedb-sugg');
+          if(box)box.innerHTML=savedbSuggestionsHtml();
+        }catch{}
+      },160);
+    });
+    sdb.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        e.preventDefault();
+        const q=sdb.value.trim().toUpperCase();
+        if(/^(PPSA|CUSA)\d{5}$/.test(q)){loadSaveDb(q,1)}
+        else if(savedbSuggestions.length){loadSaveDb(savedbSuggestions[0].title_id,1)}
+        else{say('Enter a Title ID like PPSA38500 or pick a game from the suggestions.',true)}
+      }
+    });
+  }
+}
+function savedbSuggestionsHtml(){
+  if(!savedbSuggestions.length)return '';
+  return savedbSuggestions.map(s=>`<button type="button" class="inf-sdb-sugg" data-sdb-pick="${clean(s.title_id)}"><span class="inf-cloud-tid">${clean(s.title_id)}</span><strong>${clean(s.name)}</strong><small>${clean(s.platform.toUpperCase())}</small></button>`).join('');
+}
+function savedbRowsHtml(){
+  const list=savedbData?.entries||[];
+  if(!list.length){
+    return `<div class="inf-cloud-empty">${ic('inbox')}<div><strong>No community saves found for ${clean(savedbData?.title_id||savedbTitle)}</strong><small>Try another region Title ID (for example PPSA38500 vs PPSA01547) or search by game name above.</small></div></div>`;
+  }
+  return list.map(e=>{
+    const sc=Number(e.score||0);
+    const scClass=sc>0?'is-pos':sc<0?'is-neg':'';
+    const scText=sc>0?`+${sc}`:String(sc);
+    const plat=(e.platform||'ps5').toUpperCase();
+    return `<article class="inf-cloud-row" data-sdb-id="${e.id}">
+      <div class="inf-cloud-main">
+        <span class="if-fileic">${ic('file-archive')}</span>
+        <div class="inf-cloud-meta">
+          <div class="inf-cloud-name-line">
+            <strong>${clean(e.title||'Community Save')}</strong>
+            <span class="inf-cloud-tid">${clean(e.title_id)}</span>
+            <span class="inf-sdb-plat">${clean(plat)}</span>
+            <span class="inf-sdb-score ${scClass}">Score ${scText}</span>
+          </div>
+          <small>Save DB #${e.id}</small>
+          ${e.description?`<p class="inf-cloud-desc">${clean(e.description)}</p>`:''}
+        </div>
+      </div>
+      <div class="inf-cloud-actions">
+        <button type="button" class="if-btn hot" data-sdb-act="pull" data-sdb-id="${e.id}" title="Download and import straight into your local Save Vault">${ic('archive')}Pull to Vault</button>
+        <button type="button" class="if-btn" data-sdb-act="disk" data-sdb-id="${e.id}" title="Download ZIP to your PC">${ic('cloud-download')}Save ZIP</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+async function loadSaveDb(titleId=savedbTitle,page=1,silent=false){
+  const tid=String(titleId||'').trim().toUpperCase();
+  if(!/^(PPSA|CUSA)\d{5}$/.test(tid)){
+    if(!silent)say('Enter a valid Title ID (PPSA or CUSA followed by 5 digits).',true);
+    return;
+  }
+  savedbTitle=tid;savedbInput=tid;savedbPage=page;savedbSuggestions=[];
+  try{localStorage.setItem('infSaveDbTitle',tid)}catch{}
+  if(!isCloudConnected()){savedbData=null;savedbError='';if(active==='savedb')render();return}
+  savedbLoading=true;savedbError='';
+  if(active==='savedb'&&!silent)render();
+  try{
+    savedbData=await api.savedbList({titleId:tid,page});
+  }catch(err){
+    savedbError=String(err?.message||err).replace(/^Error invoking remote method .*?: (?:Error: )?/,'');
+    if(!silent)say(savedbError,true);
+  }finally{
+    savedbLoading=false;
+    if(active==='savedb')render();
+  }
+}
+function renderSaveDbPage(){
+  const connected=isCloudConnected();
+  const statusPill=connected?'<span class="inf-cloud-pill is-ok">GarlicSaves Save DB</span>':'<span class="inf-cloud-pill is-off">Not connected</span>';
+  let body=`<header class="inf-cmd-head inf-hub-cmd-head">
+    <div class="inf-cmd-copy">
+      <div class="inf-console-kicker">INFAMOUS · COMMUNITY SAVES</div>
+      <h2>Save DB</h2>
+      <p class="inf-cmd-sub">Browse community saves by Title ID or game name and pull them straight into your local Save Vault.</p>
+    </div>
+    <div class="inf-cmd-actions">
+      ${statusPill}
+      ${connected?btn('savedbRefresh','Refresh','refresh-cw'):btn('auth','Connect GarlicSaves','fingerprint','hot')}
+    </div>
+  </header>
+  <div id="inf-cloud-prog-host">${cloudProgressHtml(cloudProgress)}</div>`;
+  if(!connected){
+    return body+`<div class="if-panel inf-cloud-gate">
+      <div class="inf-dock-title">AUTHORIZATION REQUIRED</div>
+      <h3>Connect GarlicSaves to browse Save DB</h3>
+      <p>Authorize this installation once in your browser to search and download community saves from GarlicSaves Save DB.</p>
+      <div class="if-buttons">${btn('auth','Connect GarlicSaves','fingerprint','hot')}${btn('vault','Open Local Vault','archive')}</div>
+    </div>`;
+  }
+  body+=`<section class="inf-sdb-bar">
+    <div class="inf-sdb-search-wrap">
+      <div class="if-filter">${ic('search')}<input id="inf-savedb-input" autocomplete="off" value="${clean(savedbInput)}" placeholder="Enter Title ID (e.g. PPSA38500) or type a game name…" aria-label="Search Save DB by Title ID or game name"></div>
+      <button type="button" class="if-btn hot" data-do="savedbGo">${ic('search')}Browse</button>
+    </div>
+    <div class="inf-sdb-sugg-list" id="inf-savedb-sugg">${savedbSuggestionsHtml()}</div>
+    <div class="inf-sdb-quick">
+      <span>Quick picks:</span>
+      ${SAVEDB_QUICK.map(([tid,lbl])=>`<button type="button" class="inf-cfilt ${savedbTitle===tid?'active':''}" data-sdb-pick="${tid}">${lbl} · ${tid}</button>`).join('')}
+    </div>
+  </section>`;
+  if(savedbError){
+    body+=`<div class="if-panel inf-cloud-alert">
+      <div class="inf-dock-title">SAVE DB NOTICE</div>
+      <h3>Could not load Save DB</h3>
+      <p>${clean(savedbError)}</p>
+      <div class="if-buttons">${btn('savedbRefresh','Try again','refresh-cw','hot')}${btn('auth','Manage connection','fingerprint')}</div>
+    </div>`;
+  }else if(savedbLoading&&!savedbData){
+    body+=`<div class="if-panel inf-cloud-loading">${ic('loader-circle')}<span>Loading Save DB for ${clean(savedbTitle)}…</span></div>`;
+  }else if(savedbData){
+    const count=(savedbData.entries||[]).length;
+    body+=`<div class="inf-sdb-meta">
+      <span>Showing <strong>${count}</strong> save${count===1?'':'s'} for <strong>${clean(savedbData.title_id)}</strong> · Page ${savedbData.page} (sorted by score, newest first)</span>
+      <div class="inf-sdb-pager">
+        <button type="button" class="if-btn" data-sdb-page="${savedbData.page-1}" ${savedbData.page<=1?'disabled':''}>${ic('chevron-left')}Prev</button>
+        <button type="button" class="if-btn" data-sdb-page="${savedbData.page+1}" ${savedbData.has_next?'':'disabled'}>Next${ic('chevron-right')}</button>
+      </div>
+    </div>
+    <div class="inf-cloud-list" id="inf-savedb-list">${savedbRowsHtml()}</div>`;
+  }
+  return body;
+}
+function isCloudConnected(){return !!($('installationId')?.value||$('workerKey')?.value)}
+function cloudProgressHtml(p){
+  if(!p||p.phase==='done')return '';
+  const pct=p.total>0?Math.min(100,Math.round((p.loaded/p.total)*100)):0;
+  const phaseMap={packaging:'Packaging local vault ZIP…',starting:'Preparing secure transfer…',uploading:p.parts>1?`Uploading part ${p.part}/${p.parts}…`:'Uploading to Cloud Vault…',finishing:'Verifying parts on server…',downloading:'Downloading from Cloud Vault…',importing:'Importing into local Save Vault…'};
+  const labelText=phaseMap[p.phase]||'Transferring…';
+  const nameText=privacy()?'Private backup':clean(p.name||'');
+  const sizeText=p.total>0?`${bytes(p.loaded)} / ${bytes(p.total)} (${pct}%)`:'';
+  return `<div class="inf-cloud-progress" id="inf-cloud-progress"><div class="inf-cloud-prog-top"><span>${ic('loader-circle')}<strong>${labelText}</strong> ${nameText}</span><small>${sizeText}</small></div><div class="inf-cloud-prog-track"><div class="inf-cloud-prog-fill" style="width:${pct}%"></div></div></div>`;
+}
+function filteredCloudBackups(){
+  const list=cloudData?.backups||[];
+  const q=cloudQuery.trim().toLowerCase();
+  return list.filter(b=>{
+    if(cloudFilter==='ready'&&b.state!=='ready')return false;
+    if(cloudFilter==='uploading'&&b.state==='ready')return false;
+    if(!q)return true;
+    const hay=[b.name,b.title_id||'',b.state,b.description||''].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+}
+function cloudRowsHtml(){
+  const list=filteredCloudBackups();
+  const canWrite=!!cloudData?.write;
+  if(!list.length){
+    return `<div class="inf-cloud-empty">${ic('cloud-upload')}<div><strong>${(cloudData?.backups||[]).length?'No matching cloud backups':'Your Cloud Vault is empty'}</strong><small>${(cloudData?.backups||[]).length?'Clear your search or filter to see all backups.':'Upload a save file, ZIP, or send a copy straight from your local Save Vault.'}</small></div></div>`;
+  }
+  return list.map(b=>{
+    const ready=b.state==='ready';
+    const bName=privacy()?'Private cloud backup':clean(b.name);
+    const tid=b.title_id?`<span class="inf-cloud-tid">${clean(b.title_id)}</span>`:'<span class="inf-cloud-tid is-none">No Title ID</span>';
+    const st=ready?'<span class="inf-cloud-state is-ready">Ready</span>':'<span class="inf-cloud-state is-up">Uploading</span>';
+    const noteHtml=b.description&&!privacy()?`<p class="inf-cloud-desc">${clean(b.description)}</p>`:'';
+    return `<article class="inf-cloud-row" data-cloud-id="${clean(b.id)}">
+      <div class="inf-cloud-main">
+        <span class="if-fileic">${ic(ready?'file-archive':'loader-circle')}</span>
+        <div class="inf-cloud-meta">
+          <div class="inf-cloud-name-line"><strong>${bName}</strong>${tid}${st}</div>
+          <small>${bytes(b.size_bytes)} · ${b.created_at?time(b.created_at):'Pending'}</small>
+          ${noteHtml}
+        </div>
+      </div>
+      <div class="inf-cloud-actions">
+        ${ready?`<button type="button" class="if-btn hot" data-cloud-act="pull" data-cloud-id="${clean(b.id)}" title="Download directly into your local Save Vault">${ic('archive')}Pull to Vault</button>`:''}
+        ${ready?`<button type="button" class="if-btn" data-cloud-act="disk" data-cloud-id="${clean(b.id)}" title="Save a copy to your PC">${ic('cloud-download')}Save to PC</button>`:''}
+        <button type="button" class="if-btn" data-cloud-act="note" data-cloud-id="${clean(b.id)}" ${canWrite?'':'disabled'} title="${canWrite?'Edit backup note':'Plan is read-only'}">${ic('file-code-2')}Note</button>
+        <button type="button" class="if-icon" data-cloud-act="delete" data-cloud-id="${clean(b.id)}" title="${ready?'Delete cloud backup':'Cancel unfinished upload'}" aria-label="${ready?'Delete cloud backup':'Cancel unfinished upload'}">${ic('trash-2')}</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+function updateCloudListOnly(){
+  const wrap=$('inf-cloud-list');
+  if(wrap)wrap.innerHTML=cloudRowsHtml();
+}
+function renderCloudPage(){
+  const connected=isCloudConnected();
+  const canWrite=!!cloudData?.write;
+  const userLabel=cloudData?.authorizedUser?(privacy()?'Private account':'@'+clean(cloudData.authorizedUser)):'';
+  const statusPill=!connected?'<span class="inf-cloud-pill is-off">Not connected</span>'
+    :cloudData?.write?'<span class="inf-cloud-pill is-ok">Read &amp; Write</span>'
+    :cloudData?.read?'<span class="inf-cloud-pill is-warn">Read-only grace period</span>'
+    :'<span class="inf-cloud-pill is-off">Unavailable</span>';
+  let body=`<header class="inf-cmd-head inf-hub-cmd-head">
+    <div class="inf-cmd-copy">
+      <div class="inf-console-kicker">INFAMOUS · CLOUD STORAGE</div>
+      <h2>Cloud Vault</h2>
+      <p class="inf-cmd-sub">Offsite GarlicSaves cloud backups with direct Local Vault sync, 32 MiB multi-part transfers, and size verification. ${userLabel?`Signed in as <strong>${userLabel}</strong>.`:''}</p>
+    </div>
+    <div class="inf-cmd-actions">
+      ${statusPill}
+      ${connected?`<button type="button" class="if-btn hot" data-do="cloudUploadFile" ${canWrite?'':'disabled'}>${ic('cloud-upload')}Upload file / ZIP</button>`:''}
+      ${connected?`<button type="button" class="if-btn" data-do="cloudUploadVault" ${canWrite&&rows.length?'':'disabled'}>${ic('archive')}Send from Vault</button>`:''}
+      ${connected?btn('cloudRefresh','Refresh','refresh-cw'):btn('auth','Connect GarlicSaves','fingerprint','hot')}
+    </div>
+  </header>`;
+  body+=`<div id="inf-cloud-prog-host">${cloudProgressHtml(cloudProgress)}</div>`;
+  if(!connected){
+    return body+`<div class="if-panel inf-cloud-gate">
+      <div class="inf-dock-title">AUTHORIZATION REQUIRED</div>
+      <h3>Connect GarlicSaves to unlock Cloud Vault</h3>
+      <p>Cloud Vault stores up to 25 GB and 500 private backups on your GarlicSaves account. Authorize this installation once in your browser — your device credential stays encrypted on this PC.</p>
+      <div class="if-buttons">${btn('auth','Connect GarlicSaves','fingerprint','hot')}${btn('vault','Open Local Vault','archive')}</div>
+    </div>`;
+  }
+  if(cloudError){
+    body+=`<div class="if-panel inf-cloud-alert">
+      <div class="inf-dock-title">CLOUD VAULT NOTICE</div>
+      <h3>Could not reach Cloud Vault</h3>
+      <p>${clean(cloudError)}</p>
+      <div class="if-buttons">${btn('cloudRefresh','Try again','refresh-cw','hot')}${btn('auth','Manage connection','fingerprint')}</div>
+    </div>`;
+  }
+  if(cloudLoading&&!cloudData){
+    return body+`<div class="if-panel inf-cloud-loading">${ic('loader-circle')}<span>Connecting to GarlicSaves Cloud Vault…</span></div>`;
+  }
+  if(cloudData){
+    const quota=cloudData.quota||25000000000, used=cloudData.used||0, rem=Math.max(0,quota-used);
+    const pct=quota>0?Math.min(100,(used/quota)*100):0;
+    const hot=pct>=85;
+    const slots=cloudData.count||0, maxSlots=cloudData.maxBackups||500;
+    body+=`<section class="inf-cloud-telemetry">
+      <div class="inf-cloud-stat">
+        <div class="inf-cloud-stat-top"><span>Storage Forge</span><strong>${bytes(used)} <small>/ ${bytes(quota)}</small></strong></div>
+        <div class="inf-cloud-gauge"><div class="inf-cloud-gauge-fill ${hot?'is-hot':''}" style="width:${pct.toFixed(1)}%"></div></div>
+        <div class="inf-cloud-stat-foot"><span>${bytes(rem)} remaining</span><span>${pct.toFixed(1)}% used</span></div>
+      </div>
+      <div class="inf-cloud-stat">
+        <div class="inf-cloud-stat-top"><span>Backup Slots</span><strong>${slots} <small>/ ${maxSlots}</small></strong></div>
+        <div class="inf-cloud-gauge"><div class="inf-cloud-gauge-fill ${slots>=maxSlots*0.85?'is-hot':''}" style="width:${Math.min(100,(slots/maxSlots)*100).toFixed(1)}%"></div></div>
+        <div class="inf-cloud-stat-foot"><span>${Math.max(0,maxSlots-slots)} slots open</span><span>${cloudData.expiry?'Plan until '+clean(cloudData.expiry):'No expiry listed'}</span></div>
+      </div>
+    </section>`;
+    if(!cloudData.write&&cloudData.read){
+      body+=`<div class="inf-cloud-grace">${ic('triangle-alert')}<span><strong>Read-only grace period:</strong> Your plan expired, so uploads and note edits are paused. You can still pull, download, or delete existing backups during the 30-day window.</span></div>`;
+    }
+    const readyCount=(cloudData.backups||[]).filter(b=>b.state==='ready').length;
+    const upCount=(cloudData.backups||[]).length-readyCount;
+    body+=`<div class="inf-cloud-toolbar">
+      <div class="if-filter">${ic('search')}<input id="inf-cloud-search" autocomplete="off" value="${clean(cloudQuery)}" placeholder="Filter by filename, Title ID (PPSA / CUSA) or note…" aria-label="Filter cloud backups"></div>
+      <div class="inf-cloud-filters">
+        <button type="button" class="inf-cfilt ${cloudFilter==='all'?'active':''}" data-cloud-filter="all">All (${(cloudData.backups||[]).length})</button>
+        <button type="button" class="inf-cfilt ${cloudFilter==='ready'?'active':''}" data-cloud-filter="ready">Ready (${readyCount})</button>
+        <button type="button" class="inf-cfilt ${cloudFilter==='uploading'?'active':''}" data-cloud-filter="uploading">Uploading (${upCount})</button>
+      </div>
+    </div>
+    <div class="inf-cloud-list" id="inf-cloud-list">${cloudRowsHtml()}</div>`;
+  }
+  return body;
+}
+async function refreshCloud(silent=false){
+  if(!isCloudConnected()){cloudData=null;cloudError='';if(active==='cloud')render();return}
+  cloudLoading=true;cloudError='';
+  if(active==='cloud'&&!silent)render();
+  try{
+    cloudData=await api.cloudList();
+  }catch(err){
+    cloudError=String(err?.message||err).replace(/^Error invoking remote method .*?: (?:Error: )?/,'');
+    if(!silent)say(cloudError,true);
+  }finally{
+    cloudLoading=false;
+    if(active==='cloud')render();
+  }
+}
+function openCloudUploadFileModal(){
+  if(!isCloudConnected())return auth();
+  task('Choosing file',async()=>{
+    const picked=await api.cloudPickFile();
+    if(!picked)return;
+    modal('Upload to Cloud Vault',`<p>Selected <strong>${clean(picked.name)}</strong> (${bytes(picked.size)}). Uploads stream in 32 MiB parts straight to storage with no credentials sent to storage.</p>
+      <div class="inf-cloud-form">
+        <label>Backup filename<input id="inf-cu-name" value="${clean(picked.name)}" maxlength="200"></label>
+        <label>Title ID (optional, e.g. PPSA38500 or CUSA00419)<input id="inf-cu-tid" value="${clean((picked.name.match(/(PPSA|CUSA)\d{5}/i)||[''])[0].toUpperCase())}" placeholder="PPSA38500" maxlength="9"></label>
+      </div>
+      <div class="if-buttons"><button type="button" class="if-btn hot" id="inf-cu-go">${ic('cloud-upload')}Upload now</button>${btn('close','Cancel')}</div>`);
+    $('inf-cu-go').onclick=()=>{
+      const name=$('inf-cu-name').value.trim(), titleId=$('inf-cu-tid').value.trim().toUpperCase();
+      if(titleId&&!/^(PPSA|CUSA)\d{5}$/.test(titleId)){say('Title ID must be PPSA or CUSA plus 5 digits.',true);return}
+      dialog.close();
+      task('Uploading to Cloud Vault',async()=>{
+        try{
+          await api.cloudUploadFile({filePath:picked.filePath,name,titleId});
+          say('Uploaded to Cloud Vault.');
+          await refreshCloud(true);
+        }finally{cloudProgress=null;const h=$('inf-cloud-prog-host');if(h)h.innerHTML=''}
+      });
+    };
+  });
+}
+function openCloudUploadVaultModal(preselectId=''){
+  if(!isCloudConnected())return auth();
+  if(!rows.length){say('Your local Save Vault is empty. Import a save first.',true);return}
+  const initial=rows.find(r=>r.id===preselectId)||rows[0];
+  const defaultName=initial.name.replace(/\.zip$/i,'')+'.zip';
+  const defaultTid=/^(PPSA|CUSA)\d{5}$/i.test(String(initial.titleId||''))?String(initial.titleId).toUpperCase():'';
+  modal('Send from Local Vault to Cloud',`<p>Packages the chosen local vault backup into a ZIP and uploads it to your GarlicSaves Cloud Vault.</p>
+    <div class="inf-cloud-form">
+      <label>Local vault backup<select id="inf-cv-id">${rows.map(r=>`<option value="${clean(r.id)}" ${r.id===initial.id?'selected':''}>${title(r)} (${bytes(r.size)})</option>`).join('')}</select></label>
+      <label>Cloud filename (.zip)<input id="inf-cv-name" value="${clean(defaultName)}" maxlength="200"></label>
+      <label>Title ID (optional)<input id="inf-cv-tid" value="${clean(defaultTid)}" placeholder="PPSA38500" maxlength="9"></label>
+    </div>
+    <div class="if-buttons"><button type="button" class="if-btn hot" id="inf-cv-go">${ic('cloud-upload')}Package &amp; Upload</button>${btn('close','Cancel')}</div>`);
+  $('inf-cv-id').onchange=()=>{
+    const r=rows.find(x=>x.id===$('inf-cv-id').value);
+    if(!r)return;
+    $('inf-cv-name').value=r.name.replace(/\.zip$/i,'')+'.zip';
+    $('inf-cv-tid').value=/^(PPSA|CUSA)\d{5}$/i.test(String(r.titleId||''))?String(r.titleId).toUpperCase():'';
+  };
+  $('inf-cv-go').onclick=()=>{
+    const vaultId=$('inf-cv-id').value, name=$('inf-cv-name').value.trim(), titleId=$('inf-cv-tid').value.trim().toUpperCase();
+    if(titleId&&!/^(PPSA|CUSA)\d{5}$/.test(titleId)){say('Title ID must be PPSA or CUSA plus 5 digits.',true);return}
+    dialog.close();
+    task('Uploading Vault backup to Cloud',async()=>{
+      try{
+        await api.cloudUploadVault({vaultId,name,titleId});
+        say('Local Vault backup uploaded to Cloud Vault.');
+        if(active==='cloud')await refreshCloud(true);
+      }finally{cloudProgress=null;const h=$('inf-cloud-prog-host');if(h)h.innerHTML=''}
+    });
+  };
+}
+function openCloudNoteModal(b){
+  modal('Cloud Backup Note',`<p>Add or clear a note for <strong>${privacy()?'Private backup':clean(b.name)}</strong> (up to 1,500 characters).</p>
+    <div class="inf-cloud-form">
+      <label>Note<textarea id="inf-cn-text" rows="5" maxlength="1500" placeholder="Story progress, slot notes, mod setup…">${clean(b.description||'')}</textarea></label>
+      <small id="inf-cn-count">${(b.description||'').length} / 1500</small>
+    </div>
+    <div class="if-buttons"><button type="button" class="if-btn hot" id="inf-cn-save">${ic('save')}Save note</button><button type="button" class="if-btn" id="inf-cn-clear">Clear</button>${btn('close','Cancel')}</div>`);
+  const ta=$('inf-cn-text'), cnt=$('inf-cn-count');
+  ta.oninput=()=>{cnt.textContent=`${ta.value.length} / 1500`};
+  $('inf-cn-clear').onclick=()=>{ta.value='';cnt.textContent='0 / 1500'};
+  $('inf-cn-save').onclick=()=>{
+    const description=ta.value;
+    dialog.close();
+    task('Saving backup note',async()=>{
+      await api.cloudDescribe({id:b.id,description});
+      b.description=description;
+      say(description?'Backup note saved.':'Backup note cleared.');
+      if(active==='cloud')render();
+    });
+  };
+}
+function openCloudDeleteModal(b){
+  const ready=b.state==='ready';
+  modal(ready?'Delete cloud backup?':'Cancel unfinished upload?',`<p>${ready?'Permanently remove':'Cancel and remove'} <strong>${privacy()?'Private backup':clean(b.name)}</strong> (${bytes(b.size_bytes)}) from your GarlicSaves Cloud Vault? This cannot be undone.</p>
+    <div class="if-buttons"><button type="button" class="if-btn hot" id="inf-cd-yes">${ic('trash-2')}${ready?'Delete permanently':'Cancel upload'}</button>${btn('close','Keep')}</div>`);
+  $('inf-cd-yes').onclick=()=>{
+    dialog.close();
+    task(ready?'Deleting cloud backup':'Cancelling upload',async()=>{
+      await api.cloudDelete({id:b.id});
+      say(ready?'Cloud backup deleted.':'Unfinished upload cancelled.');
+      await refreshCloud(true);
+    });
+  };
 }
 function fire(canvas){
   if(paused)return;
@@ -214,7 +606,7 @@ window.infNav={leave,syncPipeline,setSettingsTab,openFixer};
 function go(k){
   if(k==='npcBuilder'){task("Starting Infamous's NPC Builder…",()=>api.npcBuilder());return}
   if(k==='checkUpdates'){go('settings');setSettingsTab('general');requestAnimationFrame(()=>{$('updateCheckBtn')?.scrollIntoView({block:'center'});$('updateCheckBtn')?.click()});return}
-  if(['home','vi','v','vault','cryptoTools'].includes(k)){open(k);return}
+  if(['home','vi','v','vault','cloud','savedb','community','cryptoTools'].includes(k)){open(k);if(k==='cloud')refreshCloud();if(k==='savedb')loadSaveDb(savedbTitle,savedbPage);return}
   if(['download','console','upload','library','settings','help','history','jb'].includes(k)){
     doc.querySelector(`.nav-item[data-page="${k}"]`)?.click();
     if(k==='library')showLibraryWorkspace();
@@ -290,8 +682,20 @@ function run(k){
   if(k==='dismiss'){detail=null;return render()}
   if(k==='launch'||k==='edit')return task('Starting Studio',()=>k==='launch'?api.studio():api.studio(d.id,n));
   if(k==='export'||k==='exportfile')return task('Verifying copy',async()=>{if(await api.exportCopy(d.id,k==='export'?null:n))say('Copy exported.')});
+  if(k==='vaultToCloud')return openCloudUploadVaultModal(d?.id||'');
+  if(k==='cloudRefresh')return refreshCloud();
+  if(k==='savedbRefresh')return loadSaveDb(savedbTitle,savedbPage);
+  if(k==='savedbGo'){
+    const q=($('inf-savedb-input')?.value||savedbInput||'').trim().toUpperCase();
+    if(/^(PPSA|CUSA)\d{5}$/.test(q))return loadSaveDb(q,1);
+    if(savedbSuggestions.length)return loadSaveDb(savedbSuggestions[0].title_id,1);
+    return say('Enter a Title ID like PPSA38500 or pick a game from the suggestions.',true);
+  }
+  if(k==='cloudUploadFile')return openCloudUploadFileModal();
+  if(k==='cloudUploadVault')return openCloudUploadVaultModal();
   if(k==='replace')return task('Making revision',async()=>view(await api.replace(d.id,n)));
   if(k==='remove')return task('Checking backup',async()=>{if(await api.remove(d.id)){detail=null;rows=await api.list();open('vault')}});
+  if(k==='removeAll')return task('Deleting saves',async()=>{if(await api.removeAll(active==='vi'?'Grand Theft Auto VI':'')){detail=null;rows=await api.list();render();say('Saves deleted.')}});
   if(k==='return')return modal('Prepare a return',`<p>First check the destination console, title and account. Returning a save can overwrite existing data. This step prepares your encrypted selection for review.</p><div class="if-buttons">${btn('stage','Prepare selection','monitor-up','hot')}${btn('close','Cancel')}</div>`);
   if(k==='stage')return task('Checking save',async()=>{
     const entries=d.files.map((f,i)=>[f,i]).filter(([f])=>f.kind==='Encrypted image');
@@ -317,6 +721,45 @@ function run(k){
   if(actions.some(([id])=>id===k))go(k);
 }
 doc.addEventListener('click',e=>{
+  const sp=e.target.closest('[data-sdb-pick]');
+  if(sp&&sp.closest('#infhub')){loadSaveDb(sp.dataset.sdbPick,1);return}
+  const spg=e.target.closest('[data-sdb-page]');
+  if(spg&&spg.closest('#infhub')){const p=Number(spg.dataset.sdbPage);if(p>=1)loadSaveDb(savedbTitle,p);return}
+  const sa=e.target.closest('[data-sdb-act]');
+  if(sa&&sa.closest('#infhub')){
+    const act=sa.dataset.sdbAct, eid=Number(sa.dataset.sdbId);
+    const entry=(savedbData?.entries||[]).find(x=>x.id===eid);
+    if(!entry)return;
+    return task(act==='pull'?'Pulling Save DB archive to Vault':'Downloading Save DB ZIP',async()=>{
+      try{
+        const res=await api.savedbDownload({entryId:entry.id,titleId:entry.title_id,title:entry.title,mode:act==='pull'?'vault':'disk'});
+        if(res?.canceled)return;
+        if(act==='pull'&&res?.record){await view(res.record);say('Community save pulled into your local Save Vault. Remember to resign for your PSN account before returning.')}
+        else if(res?.ok){say('Save DB ZIP downloaded to your PC.')}
+      }finally{cloudProgress=null;const h=$('inf-cloud-prog-host');if(h)h.innerHTML=''}
+    });
+  }
+  const cf=e.target.closest('[data-cloud-filter]');
+  if(cf&&cf.closest('#infhub')){cloudFilter=cf.dataset.cloudFilter;render();return}
+  const ca=e.target.closest('[data-cloud-act]');
+  if(ca&&ca.closest('#infhub')){
+    const act=ca.dataset.cloudAct, cid=ca.dataset.cloudId;
+    const b=(cloudData?.backups||[]).find(x=>x.id===cid);
+    if(!b)return;
+    if(act==='note')return openCloudNoteModal(b);
+    if(act==='delete')return openCloudDeleteModal(b);
+    if(act==='pull'||act==='disk'){
+      return task(act==='pull'?'Pulling to Local Vault':'Saving to PC',async()=>{
+        try{
+          const res=await api.cloudDownload({id:b.id,name:b.name,size_bytes:b.size_bytes,mode:act==='pull'?'vault':'disk'});
+          if(res?.canceled)return;
+          if(act==='pull'&&res?.record){await view(res.record);say('Cloud backup pulled into your local Save Vault.')}
+          else if(res?.ok){say('Cloud backup saved to your PC.')}
+        }finally{cloudProgress=null;const h=$('inf-cloud-prog-host');if(h)h.innerHTML=''}
+      });
+    }
+    return;
+  }
   const b=e.target.closest('[data-do],[data-go],[data-open],[data-index]');
   if(!b||!b.closest('#infhub,#infside,#infbar,#if-dialog,.if-about'))return;
   if(dialog.open&&dialog.contains(b))dialog.close();
@@ -470,19 +913,20 @@ function renderOwnerAllowlist(){
   }).join('');
 }
 function renderDiscordState(user){
+  window.infCommunity?.setUser(user&&user.id?user:null);
   const badge=$('discordUserBadge'), inBtn=$('discordSignInBtn'), refBtn=$('discordRefreshBtn'), outBtn=$('discordSignOutBtn'), adminCard=$('ownerAdminCard');
   if(!badge)return;
   if(user&&user.id){
     badge.textContent=`Signed in as ${user.displayName||user.username} (@${user.username} · ID ${user.id})`;
     if(inBtn)inBtn.hidden=true;
     if(refBtn)refBtn.hidden=false;
-    if(outBtn)outBtn.hidden=false;
+    if(outBtn){outBtn.disabled=false;outBtn.title='Sign out of Discord';}
     if(adminCard)adminCard.hidden=String(user.id)!==OWNER_ID;
   }else{
     badge.textContent='Sign in with your Discord account to link your profile.';
     if(inBtn)inBtn.hidden=false;
     if(refBtn)refBtn.hidden=true;
-    if(outBtn)outBtn.hidden=true;
+    if(outBtn){outBtn.disabled=true;outBtn.title='You are not signed in';}
     if(adminCard)adminCard.hidden=true;
   }
 }
@@ -540,7 +984,16 @@ async function syncDiscordAccess(silent=false){
     if(!silent&&msg)msg.textContent=errText;
   }
 }
+window.infCommunity.connect({
+  api,
+  token:()=>getStoredSecret('discordToken',DISCORD_TOKEN_KEY),
+  signIn:()=>$('discordSignInBtn').onclick(),
+  signOut:()=>$('discordSignOutBtn').click(),
+  signInMessage:()=>$('discordStatus')?.textContent||''
+});
 if($('discordSignInBtn')){
+  // Forget the previous Discord application if it was saved on this PC.
+  if(localStorage.getItem(DISCORD_CID_KEY)==='1583215607908929738')localStorage.removeItem(DISCORD_CID_KEY);
   if($('discordClientIdInput'))$('discordClientIdInput').value=localStorage.getItem(DISCORD_CID_KEY)||'';
   if($('discordAllowlistInput'))$('discordAllowlistInput').value=localStorage.getItem(DISCORD_ALLOW_KEY)||'';
   $('discordClientIdInput')?.addEventListener('change',e=>localStorage.setItem(DISCORD_CID_KEY,(e.target.value||'').trim()));
@@ -634,6 +1087,13 @@ if($('discordSignInBtn')){
 }
 setSettingsTab(localStorage.getItem('infSettingsTab')||'general');
 api.revision(d=>{view(d);say('GTA VI revision saved to your vault.')});
+if(typeof api.onCloudProgress==='function'){
+  api.onCloudProgress(info=>{
+    cloudProgress=info&&info.phase!=='done'?info:null;
+    const host=$('inf-cloud-prog-host');
+    if(host)host.innerHTML=cloudProgressHtml(cloudProgress);
+  });
+}
 motion();
 const startPage=new URLSearchParams(window.location.search).get('page');
 {
@@ -644,7 +1104,7 @@ const startPage=new URLSearchParams(window.location.search).get('page');
   $('ps5TestedCard')?.addEventListener('change',()=>localStorage.setItem(KEY,JSON.stringify([...$('ps5TestedCard').querySelectorAll('input:checked')].map(i=>i.value))));
 }
 if(['console','download','upload','library','settings','help','history'].includes(startPage))go(startPage);
-else if(['home','vi','v','vault','cryptoTools'].includes(startPage))open(startPage);
+else if(['home','vi','v','vault','cloud','savedb','cryptoTools'].includes(startPage)){open(startPage);if(startPage==='cloud')refreshCloud();if(startPage==='savedb')loadSaveDb(savedbTitle,1);}
 else open('home');
 api.list().then(r=>{rows=r;render()}).catch(err=>say(err.message,true));
 setInterval(()=>{signed();syncPipeline()},2000);

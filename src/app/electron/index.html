@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' garlic-skin:; img-src 'self' data: garlic-skin:; font-src 'self' data: garlic-skin:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' garlic-skin:; img-src 'self' data: garlic-skin: https://cdn.discordapp.com; font-src 'self' data: garlic-skin:">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>InfamousGTA6 Editor</title>
   <link rel="stylesheet" href="style.css">
@@ -10,7 +10,8 @@
   <link rel="stylesheet" href="youtube_mode.css">
   <script src="youtube_mode.js"></script>
 <link rel="stylesheet" href="infamous/dark.css">
-  <link rel="stylesheet" href="infamous/jb.css"></head>
+  <link rel="stylesheet" href="infamous/jb.css">
+  <link rel="stylesheet" href="infamous/community.css"></head>
 <body data-ui-page="console" data-hub="home">
   <aside class="sidebar"><div id="infside"></div>
     <div class="brand"><span class="classic-brand">Garlic<strong>Transfer</strong></span><span class="cmp-brand cmp-only"><img alt="Spicy Garlic mascot"><span>Spicy<br>Garlic<small>InfamousGTA6 Editor</small></span></span></div>
@@ -646,7 +647,7 @@
                 <div class="settings-actions" style="margin-top:10px">
                   <button id="discordSignInBtn" class="btn-primary" type="button">Sign in with Discord</button>
                   <button id="discordRefreshBtn" type="button" hidden>Refresh Access</button>
-                  <button id="discordSignOutBtn" type="button" hidden>Sign out</button>
+                  <button id="discordSignOutBtn" type="button" disabled title="You are not signed in">Sign out</button>
                   <p id="discordStatus" class="card-hint" role="status" aria-live="polite"></p>
                 </div>
               </div>
@@ -861,6 +862,7 @@
 
         <ul class="jb-tiles">
           <li data-service="loader" data-state="off"><i></i><span>ELF loader</span><strong>Waiting</strong><small>Port 9021</small></li>
+          <li data-service="savemgr" data-state="off"><i></i><span>Garlic SaveMgr</span><strong>Waiting</strong><small>Port 8082</small></li>
           <li data-service="ftp" data-state="off"><i></i><span>FTP server</span><strong>Waiting</strong><small>Port 2121 or 1337</small></li>
           <li data-service="helper" data-state="off"><i></i><span>Infamous Helper</span><strong>Waiting</strong><small>Ports 9023 and 9024</small></li>
           <li data-service="keys" data-state="off"><i></i><span>Transfer keys</span><strong>Waiting</strong><small>Port 9022</small></li>
@@ -870,19 +872,52 @@
           <button type="button" role="tab" data-tab="saves" aria-selected="true">Saves</button>
           <button type="button" role="tab" data-tab="files" aria-selected="false">Files</button>
           <button type="button" role="tab" data-tab="payloads" aria-selected="false">Payloads</button>
+          <button type="button" role="tab" data-tab="worker" aria-selected="false">GarlicWorker</button>
         </div>
 
         <div class="jb-panel" data-panel="saves">
           <div class="jb-panel-head">
-            <div><h3>Save vault</h3><p>Back up, edit with Save tools, then replace. Close the game first and encrypt for the same PSN account.</p></div>
-            <div class="jb-actions"><button id="jbBackups" type="button">Open backups</button><button id="jbList" class="jb-primary" type="button">Load saves</button></div>
+            <div>
+              <h3>Save Manager <span id="jbSaveSource" class="jb-mode-pill">Idle</span></h3>
+              <p>Powered by Garlic SaveMgr (port 8082) with FTP fallback. Mount, decrypt, back up whole titles, add new saves into savedata.db, or pull straight into your Local Save Vault.</p>
+            </div>
+            <div class="jb-actions">
+              <button id="jbSaveMgrLaunch" type="button">Launch SaveMgr</button>
+              <button id="jbBackups" type="button">Open backups</button>
+              <button id="jbList" class="jb-primary" type="button">Load saves</button>
+            </div>
+          </div>
+          <div class="jb-addbar" id="jbAddBar">
+            <span class="jb-addbar-lbl">Add whole save to PS5:</span>
+            <button id="jbAddDecFolder" type="button" title="Create a PFS save from a decrypted folder (with sce_sys/param.sfo) and install into savedata.db">+ Decrypted folder</button>
+            <button id="jbAddDecZip" type="button" title="Install one or more decrypted saves from a ZIP archive into savedata.db">+ Decrypted ZIP</button>
+            <button id="jbAddEncPs5" type="button" title="Upload an encrypted PS5 save image, check Account ID / resign, and install into savedata.db">+ Encrypted PS5</button>
+            <button id="jbAddEncPs4" type="button" title="Upload an encrypted PS4 sdimg_* save and .bin key, resign if needed, and install into savedata.db">+ Encrypted PS4</button>
           </div>
           <div class="jb-filters">
             <input id="jbFilter" type="search" placeholder="Search game, title ID or save name" aria-label="Search saves" spellcheck="false">
             <select id="jbUser" aria-label="PS5 user"><option value="">All users</option></select>
             <select id="jbPlatform" aria-label="Save type"><option value="">PS5 and PS4</option><option value="ps5">PS5 only</option><option value="ps4">PS4 only</option></select>
+            <select id="jbScope" aria-label="Save location"><option value="">All locations</option><option value="system">System only</option><option value="usb">USB only</option><option value="backup">Backups only</option></select>
           </div>
           <div id="jbRows" class="jb-list jb-games"></div>
+          <dialog id="jbMountDialog" class="jb-editor jb-mount-dlg" aria-labelledby="jbMountTitle">
+            <div class="jb-mount-head">
+              <img id="jbMountIcon" alt="" hidden>
+              <div>
+                <h3 id="jbMountTitle">Mounted Save</h3>
+                <p id="jbMountMeta"></p>
+              </div>
+              <div class="jb-actions">
+                <button id="jbMountAddFile" class="jb-primary" type="button">+ Add / Replace file</button>
+                <button id="jbMountPullVault" type="button">Pull to Vault</button>
+                <button id="jbMountDecZip" type="button">Download Decrypted ZIP</button>
+                <button id="jbMountClose" type="button">Unmount &amp; Close</button>
+              </div>
+            </div>
+            <p id="jbMountStatus" class="jb-status" role="status"></p>
+            <div id="jbMountFiles" class="jb-list jb-mount-files"></div>
+          </dialog>
         </div>
 
         <div class="jb-panel" data-panel="files" hidden>
@@ -924,6 +959,19 @@
           <p>nanoDNS blocks PlayStation servers on the PS5. It does not affect this app’s connection.</p>
         </div>
 
+        <div class="jb-panel" data-panel="worker" hidden>
+          <div class="jb-panel-head">
+            <div><h3>GarlicWorker</h3><p id="jbWorkerState" role="status">Enter your PS5’s IP to check.</p></div>
+            <div class="jb-actions"><button id="jbWorkerGet" type="button" hidden>Download GarlicWorker</button><button id="jbWorkerStart" class="jb-primary" type="button">Start</button><button id="jbWorkerStop" type="button">Stop</button><button id="jbWorkerRead" type="button">Read log</button></div>
+          </div>
+          <label class="jb-switch"><input id="jbWorkerKeep" type="checkbox"><i></i><span>Keep it running<small>Restarts it if it stops. This app must stay open and your PC awake.</small></span></label>
+          <label class="jb-switch"><input id="jbWorkerLiveLog" type="checkbox"><i></i><span>Live log (5s)<small>Auto-refreshes /data/garlic/log.txt while this tab is open. Needs InfamousFTP.</small></span></label>
+          <p>Turn off automatic rest mode on the PS5 (Settings → System → Power Saving), or the worker stops when the console sleeps.</p>
+          <ol id="jbWorkerEvents" class="jb-feed"></ol>
+          <h3 id="jbWorkerLogTitle">Worker log</h3>
+          <pre id="jbWorkerLog" class="jb-log">Click Read log. This needs InfamousFTP running on the PS5.</pre>
+        </div>
+
         <details class="jb-panel jb-activity"><summary>Live feed</summary><ol id="jbFeed" class="jb-feed"><li class="empty">Changes on your PS5 appear here.</li></ol></details>
       </section>
 
@@ -939,6 +987,13 @@
             <p id="helpNoResult" class="hint" role="status" hidden>No answer matches your search. Try other words, or report the problem below.</p>
           </div>
         </header>
+
+        <div class="card inf-xfer-card" style="margin-bottom:16px">
+          <div class="inf-dock-title">COMMUNITY SUPPORT</div>
+          <h3>Support Discord</h3>
+          <p class="card-hint">Get help, report problems and follow updates at discord.gg/NN2HZtgbdX.</p>
+          <div class="settings-actions" style="margin-top:10px"><button id="helpDiscordBtn" class="btn-primary" type="button">Join the Discord</button></div>
+        </div>
 
         <div class="inf-help-workbench">
           <!-- Left Column: One-Click Windows Fixer + Live Network Check -->
@@ -1417,6 +1472,7 @@
   <script src="history.js"></script>
   <script src="jb_ui.js"></script>
   <script src="jb_manage.js"></script>
+  <script src="jb_worker_ui.js"></script>
 <a class="inf-donate-fab" href="https://www.buymeacoffee.com/christheinfamous" target="_blank" rel="noopener noreferrer" aria-label="Donations on Buy Me a Coffee" title="Support InfamousGTA6 Editor"><span class="inf-donate-fab-ico" aria-hidden="true">😏</span><span class="inf-donate-fab-txt">DONATIONS</span></a>
-<script src="infamous/icons.js"></script><script src="infamous/app.js"></script></body>
+<script src="infamous/icons.js"></script><script src="infamous/community.js"></script><script src="infamous/app.js"></script></body>
 </html>

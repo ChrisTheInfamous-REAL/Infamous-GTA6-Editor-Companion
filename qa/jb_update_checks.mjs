@@ -41,3 +41,8 @@ test('keeps the old payload when the download does not match its checksum', asyn
   await assert.rejects(checker.update(item), /checksum/);
   assert.ok(fs.readFileSync(item.file).equals(elf('old')));
 });
+
+test('shows no note for payloads included with the app', async () => {
+  const checker = createUpdateChecker(async () => { throw new Error('should not be called'); });
+  assert.deepStrictEqual(await checker.check([{ id: 'builtin:helper', name: 'InfamousHelper.elf', bundled: true }]), {});
+});

@@ -16,4 +16,18 @@ function titleName(titleId) {
   return titles.get(String(titleId || '').toUpperCase()) || 'Unknown title';
 }
 
-module.exports = { titleName };
+function searchTitles(query, limit = 12) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const results = [];
+  for (const [id, name] of titles.entries()) {
+    if (!/^(PPSA|CUSA)\d{5}$/.test(id)) continue;
+    if (id.toLowerCase().includes(q) || name.toLowerCase().includes(q)) {
+      results.push({ title_id: id, name, platform: id.startsWith('PPSA') ? 'ps5' : 'ps4' });
+      if (results.length >= limit) break;
+    }
+  }
+  return results;
+}
+
+module.exports = { titleName, searchTitles };

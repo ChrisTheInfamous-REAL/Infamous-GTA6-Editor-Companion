@@ -2093,3 +2093,24 @@ print(json.dumps({'cars':[vehicleshare.preview(open(sys.argv[2],'rb').read(),b['
   const words = added.recordWords.map(w => String(w).replace(/^0x/, ''));
   for (const part of parts) assert.ok(words.includes(part.slice(2)), part);
 });
+
+test('app.js + garage.py: a community car is written into an empty spot with its own parts', { skip: !SAVE_FIXTURE && 'No SARC0000 save fixture available' }, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'community-car-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const first = engine([SAVE_FIXTURE]);
+  const source = first.vehicles.find(v => v.key && v.recordWords?.length && first.catalogue.find(m => m.model === v.model)?.donor);
+  const spot = first.spots.find(s => s.free).id;
+  const ed = openSave(first);
+  const page = { window: {}, document: { addEventListener() {} } };
+  new Function('window', 'document', fs.readFileSync(path.join(UI_DIR, 'communitycars.js'), 'utf8'))(page.window, page.document);
+  const { recipe, read } = page.window.InfCommunityCars;
+  const car = recipe({ model: source.model, parts: source.recordWords, plate: 'FORGE1' });
+  assert.deepEqual(read(JSON.stringify(car)), car);
+  ed.api.S.ga.flySpot = spot;
+  assert.equal(await ed.api.gaStageRecipe(ed.file, car, 'spot', { id: 'community-1', name: 'Test car' }), true);
+  const written = engine([SAVE_FIXTURE, path.join(dir, 'out')], structuredClone(ed.api.gaEdit(ed.api.gaDraft(ed.file))));
+  const added = written.vehicles.find(v => v.spotId === spot);
+  assert.equal(added.model, source.model);
+  const words = added.recordWords.map(w => String(w).replace(/^0x/, ''));
+  for (const part of car.parts) assert.ok(words.includes(part.slice(2)), part);
+});

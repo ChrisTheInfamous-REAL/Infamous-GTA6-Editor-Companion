@@ -37,6 +37,8 @@ const { createStartup } = require('./window_startup.cjs');
 const { LocalHelper, probeHelper } = require('./local_helper.cjs');
 const jb = require('./jb.cjs');
 const { createUpdateChecker } = require('./jb_updates.cjs');
+const jbWorker = require('./jb_worker.cjs');
+const jbSaveMgrMod = require('./jb_savemgr.cjs');
 const { shutdownLocalWorker } = require('./local_worker.cjs');
 const { recordConsoleNames } = require('./console_names.cjs');
 const { classifyDroppedItem } = require('./dropped_item.cjs');
@@ -1114,11 +1116,246 @@ async function jbFtpPort(host) {
   if (!port) throw new Error('No FTP server found on port 2121 or 1337. Click Send InfamousFTP first.');
   return port;
 }
+const jbSaveMgr = jbSaveMgrMod.createSaveMgrClient({ pythonBin: pythonBin() });
+const jbVaultRoot = () => path.join(app.getPath('userData'), 'Save vault');
+function jbVaultCall(req) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(pythonBin(), ['-B', '-u', path.join(resourceRoot, 'vault.py'), jbVaultRoot()], {
+      cwd: resourceRoot, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, PYTHONUTF8: '1', PYTHONDONTWRITEBYTECODE: '1' },
+    });
+    let out = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', chunk => { out += chunk; if (out.length > 12e6) child.kill(); });
+    child.stderr.resume();
+    child.on('error', reject);
+    child.stdin.on('error', () => {});
+    child.on('close', () => {
+      let r;
+      try { r = JSON.parse(out); } catch { return reject(new Error('The local Save Vault could not read this save.')); }
+      r.ok ? resolve(r.value) : reject(new Error(r.error));
+    });
+    child.stdin.end(JSON.stringify(req));
+  });
+}
+const saveMgrItem = () => jbPayloadList().find(item => !item.bundled && jbSaveMgrMod.NAME.test(item.name));
+
 ipcMain.handle('jb:status', (_event, host, full) => jb.consoleStatus(host, full === true));
 let jbScan = null;
 ipcMain.handle('jb:scan', () => jbScan ||= jb.scanNetwork().finally(() => { jbScan = null; }));
-ipcMain.handle('jb:saves', (_event, host) => jbTask(async () => jb.listSaves(host, await jbFtpPort(host), dataDir)));
-ipcMain.handle('jb:backup', (_event, host, save) => jbTask(async () => jb.backupSave(host, await jbFtpPort(host), save, jbBackups())));
+ipcMain.handle('jb:savemgr-get', () => jbTask(async () => {
+  if (!saveMgrItem()) await jbUpdates.fetchGarlicSaveMgr(jb.libraryFile(jbLibrary(), 'garlic-savemgr.elf'));
+  return { file: saveMgrItem()?.name || 'garlic-savemgr.elf' };
+}));
+ipcMain.handle('jb:savemgr-start', (_event, host) => jbTask(async () => {
+  if (!saveMgrItem()) await jbUpdates.fetchGarlicSaveMgr(jb.libraryFile(jbLibrary(), 'garlic-savemgr.elf'));
+  const item = saveMgrItem();
+  if (!item) throw new Error('Could not find garlic-savemgr.elf in your payload library.');
+  await jbLaunch(host, item.id);
+  for (let i = 0; i < 20; i++) {
+    if (await jbSaveMgr.isRunning(host, 800)) return { running: true };
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  return { running: false };
+}));
+ipcMain.handle('jb:saves', (_event, host) => jbTask(async () => {
+  if (await jbSaveMgr.isRunning(host, 1500)) {
+    return jbSaveMgr.listSaves(host, dataDir);
+  }
+  const ftpResult = await jb.listSaves(host, await jbFtpPort(host), dataDir);
+  return { source: 'ftp', ...ftpResult };
+}));
+let jbDownloadDir = '';
+async function jbChooseFolder() {
+  if (!jbDownloadDir) await fs.promises.mkdir(jbBackups(), { recursive: true });
+  const chosen = await dialog.showOpenDialog(window, { title: 'Choose where to download', buttonLabel: 'Download here',
+    defaultPath: jbDownloadDir || jbBackups(), properties: ['openDirectory', 'createDirectory'] });
+  if (chosen.canceled || !chosen.filePaths[0]) return null;
+  return jbDownloadDir = chosen.filePaths[0];
+}
+const jbDownloadName = (...parts) => {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return `${parts.map(part => jbSaveMgrMod.localSafeName(part || 'save')).join('-')}-${stamp}`;
+};
+ipcMain.handle('jb:backup', (_event, host, save) => jbTask(async () => {
+  const folder = await jbChooseFolder();
+  if (!folder) return null;
+  if (save?.source === 'savemgr' && Number.isInteger(save?.idx)) {
+    const dest = path.join(folder, jbDownloadName(save.title, save.name) + (save.platform === 'ps4' ? '.zip' : ''));
+    await jbSaveMgr.downloadRawSave(host, save.idx, dest);
+    return dest;
+  }
+  return jb.backupSave(host, await jbFtpPort(host), save, folder, jb.downloadFolder);
+}));
+ipcMain.handle('jb:backup-all', (_event, host, saves) => jbTask(async () => {
+  const folder = await jbChooseFolder();
+  return folder ? jb.backupSaves(host, await jbFtpPort(host), saves, folder, jb.downloadFolder) : null;
+}));
+ipcMain.handle('jb:save-backup-dec', (_event, host, save) => jbTask(async () => {
+  if (!Number.isInteger(save?.idx)) throw new Error('Start Garlic SaveMgr on your PS5 to export decrypted saves.');
+  const folder = await jbChooseFolder();
+  if (!folder) return null;
+  const dest = path.join(folder, `${jbDownloadName(save.title, save.name)}_dec.zip`);
+  await jbSaveMgr.downloadDecryptedSave(host, save.idx, dest);
+  return dest;
+}));
+ipcMain.handle('jb:save-pull-to-vault', (_event, host, save) => jbTask(async () => {
+  if (!Number.isInteger(save?.idx)) throw new Error('Start Garlic SaveMgr on your PS5 to pull decrypted saves to your Vault.');
+  const tmpDir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'inf-jb-pull-'));
+  const zipPath = path.join(tmpDir, `${jbSaveMgrMod.localSafeName(`${save.title}_${save.name}`)}.zip`);
+  try {
+    await jbSaveMgr.downloadDecryptedSave(host, save.idx, zipPath);
+    const record = await jbVaultCall({ action: 'import', paths: [zipPath], title: `${save.title} · ${save.name} (PS5 JB)` });
+    return { record };
+  } finally {
+    await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}));
+ipcMain.handle('jb:save-backup-title', (_event, host, titleId, uid, decrypted) => jbTask(async () => {
+  const folder = await jbChooseFolder();
+  if (!folder) return null;
+  const dest = path.join(folder, `${jbDownloadName(titleId)}_${decrypted ? 'dec' : 'enc'}.zip`);
+  await jbSaveMgr.exportTitle(host, titleId, uid, decrypted === true, dest);
+  return dest;
+}));
+ipcMain.handle('jb:save-mount', (_event, host, idx) => jbTask(() => jbSaveMgr.mountSave(host, idx)));
+ipcMain.handle('jb:save-unmount', (_event, host) => jbTask(() => jbSaveMgr.unmountSave(host)));
+ipcMain.handle('jb:save-file-download', (_event, host, name) => jbTask(async () => {
+  const chosen = await dialog.showSaveDialog(window, { defaultPath: path.basename(String(name || 'save.bin')) });
+  if (chosen.canceled || !chosen.filePath) return null;
+  await jbSaveMgr.downloadMountedFile(host, name, chosen.filePath);
+  return chosen.filePath;
+}));
+ipcMain.handle('jb:save-file-upload', (_event, host, targetName) => jbTask(async () => {
+  const chosen = await dialog.showOpenDialog(window, {
+    title: targetName ? `Choose file to replace ${targetName}` : 'Choose file(s) to add to this mounted save',
+    properties: targetName ? ['openFile'] : ['openFile', 'multiSelections'],
+  });
+  if (chosen.canceled || !chosen.filePaths.length) return null;
+  for (const fp of chosen.filePaths) {
+    const destName = targetName || path.basename(fp);
+    await jbSaveMgr.uploadMountedFile(host, destName, fp);
+  }
+  return { count: chosen.filePaths.length, files: await jbSaveMgr.listMountedFiles(host) };
+}));
+ipcMain.handle('jb:save-file-delete', (_event, host, name) => jbTask(async () => {
+  if (!await jbConfirm(`Delete ${name} from this mounted save?`, 'This removes the file from the mounted PS5 save.', 'Delete')) return null;
+  await jbSaveMgr.deleteMountedFile(host, name);
+  return { files: await jbSaveMgr.listMountedFiles(host) };
+}));
+ipcMain.handle('jb:save-add-decrypted', (_event, host, uid, mode) => jbTask(async () => {
+  const isZip = mode === 'zip';
+  const chosen = await dialog.showOpenDialog(window, {
+    title: isZip ? 'Choose a decrypted save ZIP to add to your PS5' : 'Choose a decrypted save folder (containing sce_sys/param.sfo)',
+    properties: [isZip ? 'openFile' : 'openDirectory'],
+    ...(isZip ? { filters: [{ name: 'ZIP archive', extensions: ['zip'] }] } : {}),
+  });
+  if (chosen.canceled || !chosen.filePaths[0]) return null;
+  const target = chosen.filePaths[0];
+  if (isZip) {
+    return jbSaveMgr.importDecryptedZip(host, uid, target, {
+      onConfirmOverwrite: info => jbConfirm(
+        `Overwrite ${info.title_id} / ${info.dir_name} on your PS5?`,
+        `${info.main_title || info.title_id} already has this save slot for user ${uid}. Close the game on the PS5 before overwriting.`,
+        'Overwrite',
+      ),
+    });
+  }
+  const info = await jbSaveMgr.prepareDecryptedFolderImport(host, uid, target);
+  if (info.exists) {
+    const ok = await jbConfirm(
+      `Overwrite ${info.title_id} / ${info.dir_name} on your PS5?`,
+      `${info.main_title || info.title_id} already has this save slot for user ${uid}. Close the game on the PS5 before overwriting.`,
+      'Overwrite',
+    );
+    if (!ok) { await jbSaveMgr.unmountSave(host); return null; }
+  }
+  const result = await jbSaveMgr.finishImport(host, uid);
+  return { imported: [result], total: 1 };
+}));
+ipcMain.handle('jb:save-add-encrypted', (_event, host, uid, isPs4) => jbTask(async () => {
+  const chosen = await dialog.showOpenDialog(window, {
+    title: isPs4 ? 'Choose encrypted PS4 sdimg_* save (its .bin key must be beside it)' : 'Choose encrypted PS5 save image to add',
+    properties: ['openFile'],
+  });
+  if (chosen.canceled || !chosen.filePaths[0]) return null;
+  const imgPath = chosen.filePaths[0];
+  let binPath = '';
+  if (isPs4) {
+    const base = path.basename(imgPath).replace(/^sdimg_/, '');
+    const candidate = path.join(path.dirname(imgPath), `${base}.bin`);
+    if (fs.existsSync(candidate)) binPath = candidate;
+    else {
+      const keyPick = await dialog.showOpenDialog(window, {
+        title: `Choose the matching ${base}.bin key file`,
+        properties: ['openFile'],
+        filters: [{ name: 'PS4 Save Key', extensions: ['bin'] }],
+      });
+      if (keyPick.canceled || !keyPick.filePaths[0]) return null;
+      binPath = keyPick.filePaths[0];
+    }
+  }
+  const check = await jbSaveMgr.prepareEncryptedImport(host, uid, imgPath, { binPath, isPs4: isPs4 === true });
+  if (check.exists) {
+    const ok = await jbConfirm(
+      `Overwrite ${check.title_id} / ${check.dir_name} on your PS5?`,
+      `${check.main_title || check.title_id} already exists for user ${uid}. Close the game on the PS5 first.`,
+      'Overwrite',
+    );
+    if (!ok) { await jbSaveMgr.unmountSave(host); return null; }
+  }
+  if (check.match === false) {
+    const ok = await jbConfirm(
+      'Account ID mismatch — resign to this PS5 profile?',
+      `Save account: ${check.save_aid || 'unknown'}\nPS5 profile account: ${check.user_aid || 'unknown'}\n\nSaveMgr can resign it automatically during import.`,
+      'Resign & Import',
+    );
+    if (!ok) { await jbSaveMgr.unmountSave(host); return null; }
+  }
+  let result = await jbSaveMgr.finishImport(host, uid, { force: Boolean(check.sfo_zeroed) });
+  if (result?.sfo_zeroed) {
+    const ok = await jbConfirm(
+      'Zeroed param.sfo detected — import anyway?',
+      'This save has an empty param.sfo. Force-importing will still install it, or cancel and regenerate SFO inside SaveMgr.',
+      'Import Anyway',
+    );
+    if (!ok) { await jbSaveMgr.unmountSave(host); return null; }
+    result = await jbSaveMgr.finishImport(host, uid, { force: true });
+  }
+  return result;
+}));
+ipcMain.handle('jb:save-import-usb', (_event, host, idx, uid) => jbTask(async () => {
+  if (!await jbConfirm('Import this USB save to your PS5?', `The save will be installed for user ${uid}. Close the game on your PS5 first.`, 'Import')) return null;
+  return jbSaveMgr.importUsbSave(host, idx, uid);
+}));
+ipcMain.handle('jb:save-dump-usb', (_event, host, idx) => jbTask(async () => {
+  const drives = await jbSaveMgr.listUsb(host);
+  const usbNum = drives.length && Number.isInteger(drives[0]?.num) ? drives[0].num : 0;
+  return jbSaveMgr.dumpToUsb(host, idx, usbNum);
+}));
+ipcMain.handle('jb:save-dump-title-usb', (_event, host, titleId, uid, decrypted) => jbTask(async () => {
+  const drives = await jbSaveMgr.listUsb(host);
+  const usbNum = drives.length && Number.isInteger(drives[0]?.num) ? drives[0].num : 0;
+  return jbSaveMgr.dumpTitleToUsb(host, titleId, uid, usbNum, decrypted === true);
+}));
+ipcMain.handle('jb:save-delete', (_event, host, save) => jbTask(async () => {
+  if (!await jbConfirm(
+    `Delete ${save.name} (${save.title}) from your PS5?`,
+    'This removes the save from disk and from savedata.db. Back it up first — this cannot be undone.',
+    'Delete save',
+  )) return false;
+  await jbSaveMgr.deleteSave(host, save.idx);
+  return true;
+}));
+ipcMain.handle('jb:save-delete-title', (_event, host, titleId, uid, isUsb) => jbTask(async () => {
+  if (!await jbConfirm(
+    `Delete ALL saves for ${titleId} (${isUsb ? 'USB' : `user ${uid}`})?`,
+    'This deletes every save slot for this game from disk and savedata.db. This cannot be undone.',
+    'Delete all saves',
+  )) return false;
+  await jbSaveMgr.deleteTitle(host, titleId, uid, isUsb === true);
+  return true;
+}));
 ipcMain.handle('jb:replace', (_event, host, save) => jbTask(async () => {
   const chosen = await dialog.showOpenDialog(window, {
     title: save?.platform === 'ps4' ? `Choose the edited sdimg_${save?.name} (its .bin must be beside it)` : `Choose the edited save image for ${save?.name}`,
@@ -1260,9 +1497,66 @@ ipcMain.handle('jb:stop', (_event, host, pid, name) => jbTask(async () => {
   if (!await jbConfirm(`Stop ${name}?`, ftp ? 'Saves, files and running status stop working until you launch it again.'
     : 'Stopping some payloads, such as kernel patches, can crash the PS5.', 'Stop')) return false;
   const port = await jbFtpPort(host);
+  // Stopped on purpose, so it must not be started again.
+  if (jbWorker.NAME.test(name)) garlicKeeper.off();
   if (ftp) await jb.withFtp(host, port, async client => { await client.command('KILL', [200, 221]).catch(() => {}); });
   else await jb.stopProcess(host, port, pid);
   return true;
+}));
+
+// GarlicWorker
+const garlicItem = () => jbPayloadList().find(item => !item.bundled && jbWorker.NAME.test(item.name));
+let garlicKillPort = jbWorker.KILL_PORT;
+const garlicKeeper = jbWorker.createKeeper({
+  probe: async host => {
+    const running = await jb.portOpen(host, garlicKillPort);
+    return { running, loader: running || await jb.portOpen(host, jbWorker.LOADER_PORT) };
+  },
+  launch: host => {
+    const item = garlicItem();
+    if (!item) throw new Error('Download GarlicWorker first.');
+    return jbLaunch(host, item.id);
+  },
+  log: async host => jbWorker.readLog(jb, host, await jbFtpPort(host)),
+  send: async host => {
+    const socket = net.createConnection({ host, port: garlicKillPort });
+    await new Promise((resolve, reject) => {
+      socket.setTimeout(3000, () => socket.destroy(new Error('GarlicWorker did not answer.')));
+      socket.once('error', reject);
+      socket.once('connect', () => socket.end('kill', resolve));
+    });
+  },
+});
+// The config names the stop port and tells whether a worker key is set. Needs the FTP server.
+async function garlicConfig(host) {
+  const port = await jb.findFtp(host);
+  if (!port) return null;
+  const config = await jbWorker.readConfig(jb, host, port);
+  garlicKillPort = config.killPort;
+  return config;
+}
+ipcMain.handle('jb:worker-state', async (_event, host) => {
+  const [running, loader] = await Promise.all([jb.portOpen(host, garlicKillPort), jb.portOpen(host, jbWorker.LOADER_PORT)]);
+  return { running, loader, file: garlicItem()?.name || '', ...garlicKeeper.state(host) };
+});
+ipcMain.handle('jb:worker-details', async (_event, host) => {
+  const config = await garlicConfig(host);
+  return config && { hasKey: config.hasKey, log: await jbWorker.readLog(jb, host, await jbFtpPort(host)) };
+});
+ipcMain.handle('jb:worker-keep', async (_event, host, enabled) => {
+  if (enabled === true) await garlicConfig(host).catch(() => {});
+  garlicKeeper.keep(String(host), enabled === true);
+});
+ipcMain.handle('jb:worker-start', async (_event, host) => {
+  await garlicConfig(host).catch(() => {});
+  return garlicKeeper.start(host);
+});
+ipcMain.handle('jb:worker-stop', async (_event, host) => {
+  await garlicConfig(host).catch(() => {});
+  return garlicKeeper.stop(host);
+});
+ipcMain.handle('jb:worker-get', () => jbTask(async () => {
+  if (!garlicItem()) await jbUpdates.fetchGarlicWorker(jb.libraryFile(jbLibrary(), 'garlic-worker-ps5.elf'));
 }));
 
 ipcMain.handle('dialog:export-zip', async (_event, { output, entryId, suggestedName, storage = false }) => {

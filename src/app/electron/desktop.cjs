@@ -7,6 +7,9 @@ const path=require('node:path');
 const fs=require('node:fs/promises');
 const {resourceRoot,pythonBin}=require('./paths.cjs');
 const discordAuth=require('./discord_auth.cjs');
+const {createCommunityClient}=require('./community.cjs');
+const {createCloudClient,sanitizeBackupName}=require('./cloud_vault.cjs');
+const {searchTitles}=require('./titles.cjs');
 const base=path.join(app.getPath('userData'),'Save vault');
 const icon=path.join(__dirname,'infamous','skull.png');
 const py=(file,params=[],env={})=>spawn(pythonBin(),['-B','-u',path.join(resourceRoot,file),...params],{
@@ -26,6 +29,19 @@ function vault(req) {
       r.ok?resolve(r.value):reject(new Error(r.error));
     });
     child.stdin.end(JSON.stringify(req));
+  });
+}
+function readXmlCar(xml){
+  return new Promise((resolve,reject)=>{
+    const child=py('infamous/engine/communitycar.py');
+    let out='';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data',chunk=>{out+=chunk;if(out.length>2e6)child.kill()});
+    child.stderr.resume();
+    child.on('error',reject);
+    child.stdin.on('error',()=>{});
+    child.on('close',()=>{try{resolve(JSON.parse(out))}catch{reject(new Error('That XML could not be read.'))}});
+    child.stdin.end(JSON.stringify({xml}));
   });
 }
 module.exports=function setup(win, getSettings){
@@ -82,6 +98,99 @@ module.exports=function setup(win, getSettings){
     const resp=await dialog.showMessageBox(win,{type:'warning',message:'Remove this backup from the vault?',detail:d.name+'\nOnly this copy will be removed. Other revisions and the source stay in place.',buttons:['Keep','Remove copy'],cancelId:0,defaultId:0});
     if(resp.response===1)return vault({action:'remove',id});
   });
+  handler('removeAll',async game=>{
+    const list=(await vault({action:'list'})).filter(d=>!game||d.game===game);
+    if(!list.length)return false;
+    const count=list.length+(list.length===1?' save':' saves');
+    const resp=await dialog.showMessageBox(win,{type:'warning',message:'Delete all '+count+(game?' for '+game:'')+' from the vault?',detail:'This removes every '+(game?game+' ':'')+'copy and revision stored in the Save vault. It cannot be undone. Files you exported, console saves and cloud backups are not touched.',buttons:['Keep','Delete all'],cancelId:0,defaultId:0});
+    if(resp.response!==1)return false;
+    await vault({action:'remove_all',ids:list.map(d=>d.id)});
+    return true;
+  });
+  const cloud=createCloudClient({getSettings});
+  const sendCloudProgress=info=>{if(!win.isDestroyed())win.webContents.send('inf:cloudProgress',info)};
+  let cloudBusy=false;
+  async function withCloudLock(fn){
+    if(cloudBusy)throw Error('Wait for the current Cloud Vault transfer to finish.');
+    cloudBusy=true;
+    try{return await fn()}finally{cloudBusy=false}
+  }
+  handler('cloudList',()=>cloud.listBackups());
+  handler('cloudPickFile',async()=>{
+    const r=await dialog.showOpenDialog(win,{title:'Choose a save file or ZIP to upload to Cloud Vault',properties:['openFile']});
+    if(r.canceled||!r.filePaths.length)return null;
+    const fp=r.filePaths[0];
+    const st=await fs.stat(fp);
+    return {filePath:fp,name:path.basename(fp),size:st.size};
+  });
+  handler('cloudUploadFile',async opts=>withCloudLock(async()=>{
+    const {filePath,name,titleId=''}=opts||{};
+    if(!filePath||typeof filePath!=='string'||!path.isAbsolute(filePath))throw Error('Choose a local file to upload.');
+    return cloud.uploadFile({filePath,name,titleId,onProgress:sendCloudProgress});
+  }));
+  handler('cloudUploadVault',async opts=>withCloudLock(async()=>{
+    const {vaultId,name,titleId=''}=opts||{};
+    const d=await vault({action:'info',id:vaultId});
+    const baseName=sanitizeBackupName(name||(d.name.replace(/\.zip$/i,'')+'.zip'));
+    const finalName=/\.zip$/i.test(baseName)?baseName:baseName+'.zip';
+    const tmp=await fs.mkdtemp(path.join(app.getPath('temp'),'InfamousCloud-'));
+    try{
+      const zipPath=path.join(tmp,finalName);
+      sendCloudProgress({phase:'packaging',name:finalName,loaded:0,total:d.size||0});
+      await vault({action:'export',id:vaultId,index:null,dest:zipPath});
+      const autoTitle=titleId||(/^(PPSA|CUSA)\d{5}$/i.test(String(d.titleId||''))?String(d.titleId):'');
+      return await cloud.uploadFile({filePath:zipPath,name:finalName,titleId:autoTitle,onProgress:sendCloudProgress});
+    }finally{await fs.rm(tmp,{recursive:true,force:true})}
+  }));
+  handler('cloudDownload',async opts=>withCloudLock(async()=>{
+    const {id,name='backup.zip',size_bytes=0,mode='disk'}=opts||{};
+    const safeName=sanitizeBackupName(name||'backup.zip');
+    if(mode==='vault'){
+      const tmp=await fs.mkdtemp(path.join(app.getPath('temp'),'InfamousCloud-'));
+      try{
+        const tmpFile=path.join(tmp,safeName);
+        await cloud.downloadBackup({id,destPath:tmpFile,expectedSize:Number(size_bytes||0),name:safeName,onProgress:sendCloudProgress});
+        sendCloudProgress({phase:'importing',id,name:safeName,loaded:Number(size_bytes||0),total:Number(size_bytes||0)});
+        const record=await vault({action:'import',paths:[tmpFile]});
+        return {ok:true,mode:'vault',record};
+      }finally{await fs.rm(tmp,{recursive:true,force:true})}
+    }
+    const r=await dialog.showSaveDialog(win,{
+      title:'Save cloud backup to PC',
+      defaultPath:path.join(app.getPath('downloads'),safeName.replace(/[<>:"/\\|?*]/g,'_')),
+    });
+    if(r.canceled||!r.filePath)return {ok:false,canceled:true};
+    const res=await cloud.downloadBackup({id,destPath:r.filePath,expectedSize:Number(size_bytes||0),name:safeName,onProgress:sendCloudProgress});
+    shell.showItemInFolder(r.filePath);
+    return {...res,mode:'disk'};
+  }));
+  handler('cloudDescribe',async opts=>cloud.setDescription(opts||{}));
+  handler('cloudDelete',async opts=>cloud.deleteBackup(opts||{}));
+  handler('savedbSearchTitles',async query=>searchTitles(query,12));
+  handler('savedbList',async opts=>cloud.listSaveDb(opts||{}));
+  handler('savedbDownload',async opts=>withCloudLock(async()=>{
+    const {entryId,titleId,title='',mode='vault'}=opts||{};
+    const safeName=sanitizeBackupName(`savedb-${entryId}-${titleId}.zip`);
+    if(mode==='vault'){
+      const tmp=await fs.mkdtemp(path.join(app.getPath('temp'),'InfamousSaveDb-'));
+      try{
+        const tmpFile=path.join(tmp,safeName);
+        await cloud.downloadSaveDb({entryId,titleId,destPath:tmpFile,onProgress:sendCloudProgress});
+        sendCloudProgress({phase:'importing',id:String(entryId),name:safeName,loaded:1,total:1});
+        const record=await vault({action:'import',paths:[tmpFile],title:title?`${title} (Save DB #${entryId})`:undefined});
+        return {ok:true,mode:'vault',record};
+      }finally{await fs.rm(tmp,{recursive:true,force:true})}
+    }
+    const r=await dialog.showSaveDialog(win,{
+      title:'Save community archive to PC',
+      defaultPath:path.join(app.getPath('downloads'),safeName.replace(/[<>:"/\\|?*]/g,'_')),
+      filters:[{name:'ZIP Archive',extensions:['zip']},{name:'All Files',extensions:['*']}],
+    });
+    if(r.canceled||!r.filePath)return {ok:false,canceled:true};
+    const res=await cloud.downloadSaveDb({entryId,titleId,destPath:r.filePath,onProgress:sendCloudProgress});
+    shell.showItemInFolder(r.filePath);
+    return {...res,mode:'disk'};
+  }));
   handler('credits',()=>shell.openExternal('https://github.com/NotHGM/save-garage'));
   handler('notices',()=>shell.openPath(path.join(resourceRoot,'licenses')));
   const installDir=app.isPackaged?path.dirname(app.getPath('exe')):path.resolve(__dirname,'..','..','..');
@@ -117,7 +226,8 @@ module.exports=function setup(win, getSettings){
   async function writeSecrets(obj){
     await fs.writeFile(secretPath,JSON.stringify(obj),{encoding:'utf8',mode:0o600});
   }
-  handler('secretGet',async key=>{
+  handler('secretGet',key=>readSecret(key));
+  async function readSecret(key){
     if(!ALLOWED_SECRETS.has(key))return '';
     const map=await readSecrets();
     const entry=map[key];
@@ -128,7 +238,7 @@ module.exports=function setup(win, getSettings){
       }
       return '';
     }catch{return ''}
-  });
+  }
   handler('secretSet',async(key,val)=>{
     if(!ALLOWED_SECRETS.has(key))return false;
     const text=String(val||'').trim();
@@ -146,6 +256,55 @@ module.exports=function setup(win, getSettings){
     return true;
   });
   handler('discordSignIn',async opts=>discordAuth.signIn(opts||{}));
+  const community=createCommunityClient();
+  const picked=new Map();
+  async function communityRequest(req,owner){
+    let shared=picked.get(owner)||[];
+    const keepShots=list=>{shared=list;picked.set(owner,list)};
+    // Files and screenshots are chosen and read here; the page can't name a path.
+    const {meta,file,shots,...request}=req||{};
+    if(request.action==='xmlCar')return readXmlCar(String(request.xml||'').slice(0,500000));
+    if(request.action==='pickShots'){
+      const chosen=await dialog.showOpenDialog(owner,{title:'Choose up to 5 screenshots',properties:['openFile','multiSelections'],filters:[{name:'Images',extensions:['png','jpg','jpeg','webp']}]});
+      if(chosen.canceled)return {names:shared.map(p=>path.basename(p))};
+      for(const p of chosen.filePaths.slice(0,5))if((await fs.stat(p)).size>8*1024*1024)throw Error('Each screenshot can be up to 8 MB.');
+      keepShots(chosen.filePaths.slice(0,5));
+      return {names:shared.map(p=>path.basename(p))};
+    }
+    if(request.action==='clearShots'){keepShots([]);return {names:[]}}
+    if(request.action==='upload'){
+      const tmp=await fs.mkdtemp(path.join(app.getPath('temp'),'InfamousForge-'));
+      try{
+        let save=null;
+        if(meta?.kind==='save'){
+          const dest=path.join(tmp,'share.zip');
+          await vault({action:'share',id:request.vaultId,dest});
+          if((await fs.stat(dest)).size>100*1024*1024)throw Error('Shared saves can be up to 100 MB.');
+          save=await fs.readFile(dest);
+        }
+        const result=await community({...request,meta,file:save,shots:await Promise.all(shared.map(p=>fs.readFile(p)))});
+        keepShots([]);
+        return result;
+      }finally{await fs.rm(tmp,{recursive:true,force:true})}
+    }
+    if(request.action==='shot'){
+      const image=await community(request);
+      return {url:'data:'+image.type+';base64,'+image.bytes.toString('base64')};
+    }
+    if(request.action==='pull'){
+      const {bytes}=await community({...request,action:'download'});
+      const tmp=await fs.mkdtemp(path.join(app.getPath('temp'),'InfamousForge-'));
+      try{
+        const zip=path.join(tmp,'shared-save.zip');
+        await fs.writeFile(zip,bytes);
+        const record=await vault({action:'import',paths:[zip],title:String(request.title||'Shared save').slice(0,80)});
+        return {name:record.name};
+      }finally{await fs.rm(tmp,{recursive:true,force:true})}
+    }
+    if(request.action==='download')throw Error('Unknown community action.');
+    return community(request);
+  }
+  handler('community',req=>communityRequest(req,win));
   handler('discordCheck',async opts=>discordAuth.checkAccess(opts||{}));
   handler('gistAdminLoad',async opts=>discordAuth.gistAdminLoad(opts||{}));
   handler('gistAdminSave',async opts=>discordAuth.gistAdminSave(opts||{}));
@@ -277,6 +436,14 @@ module.exports=function setup(win, getSettings){
     }finally{launching=false}
   });
   const authorized=e=>studio&&!studio.win.isDestroyed()&&e.sender===studio.win.webContents&&e.senderFrame===e.sender.mainFrame&&e.senderFrame.url.startsWith(studio.origin+'/');
+  // Studio's community cars. Its page never sees the Discord sign-in, and can only post modded cars.
+  const STUDIO_ACTIONS=['status','me','uploads','shot','pickShots','clearShots','upload','like','report','remove'];
+  ipcMain.handle('studio:community',async (e,req)=>{
+    if(!authorized(e))throw Error('Unknown editor window.');
+    const {discordToken,vaultId,...request}=req||{};
+    if(!STUDIO_ACTIONS.includes(request.action)||(request.action==='upload'&&request.meta?.kind!=='modded'))throw Error('Unknown community action.');
+    return communityRequest({...request,discordToken:await readSecret('discordToken')},studio.win);
+  });
   ipcMain.handle('studio:home',e=>{if(authorized(e)){studio.win.minimize();focus()}});
   ipcMain.handle('studio:snapshot',async (e,selection)=>{
     if(!authorized(e))throw Error('Unknown editor window.');

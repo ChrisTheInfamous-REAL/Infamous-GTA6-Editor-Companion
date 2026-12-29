@@ -12,7 +12,7 @@ const CALLBACK_PORT = 48765;
 const REDIRECT_URI = `http://127.0.0.1:${CALLBACK_PORT}/callback`;
 
 // Baked-in defaults (fill these in before building your final EXE so users never see any config fields):
-const DEFAULT_CLIENT_ID = '1583215607908929738';
+const DEFAULT_CLIENT_ID = '1295448836075950242';
 const DEFAULT_ALLOWLIST_URL = 'https://gist.githubusercontent.com/ChrisTheInfamous-REAL/ec14ea350b2e9d3539a6f53942f48787/raw/allowlist.json';
 const OWNER_DISCORD_ID = '818129246102355998';
 const DEFAULT_GIST_ID = 'ec14ea350b2e9d3539a6f53942f48787';

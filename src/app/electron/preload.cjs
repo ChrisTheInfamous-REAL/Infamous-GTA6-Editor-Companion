@@ -4,8 +4,26 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('jbTools', {
   status: (...args) => ipcRenderer.invoke('jb:status', ...args),
   scan: (...args) => ipcRenderer.invoke('jb:scan', ...args),
+  saveMgrGet: (...args) => ipcRenderer.invoke('jb:savemgr-get', ...args),
+  saveMgrStart: (...args) => ipcRenderer.invoke('jb:savemgr-start', ...args),
   saves: (...args) => ipcRenderer.invoke('jb:saves', ...args),
   backup: (...args) => ipcRenderer.invoke('jb:backup', ...args),
+  backupAll: (...args) => ipcRenderer.invoke('jb:backup-all', ...args),
+  backupDec: (...args) => ipcRenderer.invoke('jb:save-backup-dec', ...args),
+  pullToVault: (...args) => ipcRenderer.invoke('jb:save-pull-to-vault', ...args),
+  backupTitle: (...args) => ipcRenderer.invoke('jb:save-backup-title', ...args),
+  mountSave: (...args) => ipcRenderer.invoke('jb:save-mount', ...args),
+  unmountSave: (...args) => ipcRenderer.invoke('jb:save-unmount', ...args),
+  saveFileDownload: (...args) => ipcRenderer.invoke('jb:save-file-download', ...args),
+  saveFileUpload: (...args) => ipcRenderer.invoke('jb:save-file-upload', ...args),
+  saveFileDelete: (...args) => ipcRenderer.invoke('jb:save-file-delete', ...args),
+  addSaveDecrypted: (...args) => ipcRenderer.invoke('jb:save-add-decrypted', ...args),
+  addSaveEncrypted: (...args) => ipcRenderer.invoke('jb:save-add-encrypted', ...args),
+  importUsbSave: (...args) => ipcRenderer.invoke('jb:save-import-usb', ...args),
+  dumpUsb: (...args) => ipcRenderer.invoke('jb:save-dump-usb', ...args),
+  dumpTitleUsb: (...args) => ipcRenderer.invoke('jb:save-dump-title-usb', ...args),
+  deleteSave: (...args) => ipcRenderer.invoke('jb:save-delete', ...args),
+  deleteTitle: (...args) => ipcRenderer.invoke('jb:save-delete-title', ...args),
   replace: (...args) => ipcRenderer.invoke('jb:replace', ...args),
   openBackups: (...args) => ipcRenderer.invoke('jb:open-backups', ...args),
   files: (...args) => ipcRenderer.invoke('jb:files-list', ...args),
@@ -31,6 +49,12 @@ contextBridge.exposeInMainWorld('jbTools', {
   startup: (...args) => ipcRenderer.invoke('jb:startup', ...args),
   processes: (...args) => ipcRenderer.invoke('jb:processes', ...args),
   stop: (...args) => ipcRenderer.invoke('jb:stop', ...args),
+  workerState: (...args) => ipcRenderer.invoke('jb:worker-state', ...args),
+  workerDetails: (...args) => ipcRenderer.invoke('jb:worker-details', ...args),
+  workerKeep: (...args) => ipcRenderer.invoke('jb:worker-keep', ...args),
+  workerStart: (...args) => ipcRenderer.invoke('jb:worker-start', ...args),
+  workerStop: (...args) => ipcRenderer.invoke('jb:worker-stop', ...args),
+  workerGet: (...args) => ipcRenderer.invoke('jb:worker-get', ...args),
 });
 
 // Function Account Bridge
@@ -220,6 +244,7 @@ contextBridge.exposeInMainWorld('infamous',{
   exportCopy:(id,n)=>callInf('export',id,n),
   resolve:(id,n)=>callInf('path',id,n),
   remove:id=>callInf('remove',id),
+  removeAll:game=>callInf('removeAll',game),
   studio:(id,n)=>callInf('studio',id,n,window.localStorage.getItem('extraArt')!=='no'),
   credits:()=>callInf('credits'),
   notices:()=>callInf('notices'),
@@ -234,6 +259,22 @@ contextBridge.exposeInMainWorld('infamous',{
   gistAdminLoad:opts=>callInf('gistAdminLoad',opts),
   gistAdminSave:opts=>callInf('gistAdminSave',opts),
   discordDefaults:()=>callInf('discordDefaults'),
+  community:req=>callInf('community',req),
   npcBuilder:()=>callInf('npcBuilder'),
+  cloudList:()=>callInf('cloudList'),
+  cloudPickFile:()=>callInf('cloudPickFile'),
+  cloudUploadFile:opts=>callInf('cloudUploadFile',opts),
+  cloudUploadVault:opts=>callInf('cloudUploadVault',opts),
+  cloudDownload:opts=>callInf('cloudDownload',opts),
+  cloudDescribe:opts=>callInf('cloudDescribe',opts),
+  cloudDelete:opts=>callInf('cloudDelete',opts),
+  savedbSearchTitles:query=>callInf('savedbSearchTitles',query),
+  savedbList:opts=>callInf('savedbList',opts),
+  savedbDownload:opts=>callInf('savedbDownload',opts),
+  onCloudProgress:cb=>{
+    const listener=(_,info)=>cb(info);
+    ipcRenderer.on('inf:cloudProgress',listener);
+    return ()=>ipcRenderer.removeListener('inf:cloudProgress',listener);
+  },
   revision:cb=>{ipcRenderer.on('inf:revision',(_,copy)=>cb(copy))}
 });
