@@ -950,9 +950,11 @@
         <div class="jb-panel" data-panel="payloads" hidden>
           <div class="jb-panel-head">
             <div><h3>Payloads</h3><p>Start the ELF loader on your PS5 first. Tick “Startup” to include a payload in your one-click set.</p></div>
-            <div class="jb-actions"><button id="jbStartup" class="jb-primary" type="button">Run startup set</button><button id="jbCheckUpdates" type="button">Check for updates</button><button id="jbAdd" type="button">Add a file…</button></div>
+            <div class="jb-actions"><button id="jbStartup" class="jb-primary" type="button">Run startup set</button><button id="jbCheckUpdates" type="button">Check for updates</button><button id="jbGetMissing" type="button" hidden>Get missing payloads</button><button id="jbAdd" type="button">Add a file…</button></div>
           </div>
           <label class="jb-switch"><input id="jbUseHelper" type="checkbox"><i></i><span>Use Infamous Helper<small>For decrypt, encrypt and transfer keys, instead of GarlicSaves online</small></span></label>
+          <div class="jb-pay-tools"><input id="jbPaySearch" type="search" placeholder="Search payloads" aria-label="Search payloads"><button id="jbOrganise" type="button" aria-pressed="false">Organise</button></div>
+          <p id="jbOrganiseHint" hidden>Use ▲ ▼ to reorder, or pick another group. The startup set is sent top to bottom.</p>
           <div id="jbLibrary" class="jb-list"></div>
           <h3>Running on the PS5</h3>
           <div id="jbRunning" class="jb-list"></div>

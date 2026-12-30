@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const path = require('node:path');
+const { LIST_URL, CATALOG, missing } = require('./jb_catalog.cjs');
 
 const MAX_PAYLOAD = 64 * 1024 * 1024;
 const CACHE_MS = 60 * 60 * 1000;
@@ -10,12 +11,10 @@ const CACHE_MS = 60 * 60 * 1000;
 const KNOWN = [
   { match: /^garlic[-_ ]?worker(?!.*ps4)/i, sources: [['earthonion/garlic-worker', /^garlic-worker-ps5\.elf$/]] },
   { match: /^garlic[-_ ]?savemgr/i, sources: [['earthonion/garlic-savemgr', /^garlic-savemgr\.elf$/]] },
-  { match: /^ftpsrv(?!.*ps4)/i, sources: [['ps5-payload-dev/ftpsrv', /^ftpsrv-ps5\.elf$/]] },
   { match: /^nanodns(?!.*ps4)/i, sources: [['drakmor/nanoDNS', /^nanodns\.elf$/]] },
-  { match: /^kstuff/i, sources: [['EchoStretch/kstuff-lite', /^kstuff\.elf$/], ['EchoStretch/kstuff', /^kstuff\.elf$/]] },
-  { match: /^shadowmount/i, sources: [['drakmor/ShadowMountPlus', /^shadowmountplus\.elf$/i]] },
   { match: /^elfldr(?!.*ps4)/i, sources: [['ps5-payload-dev/elfldr', /^elfldr-ps5\.elf$/]] },
   { match: /^klogsrv(?!.*ps4)/i, sources: [['ps5-payload-dev/klogsrv', /^klogsrv-ps5\.elf$/]] },
+  ...CATALOG,
 ];
 
 function createUpdateChecker(fetcher) {
@@ -34,12 +33,34 @@ function createUpdateChecker(fetcher) {
   }
 
   const latestOf = list => list.find(release => !release.prerelease);
-  const assetOf = (release, pattern) => release?.assets.find(asset => pattern.test(asset.name));
+  const assetOf = (release, pattern) => {
+    for (const one of [pattern].flat()) {
+      const found = release?.assets.find(asset => one.test(asset.name));
+      if (found) return found;
+    }
+    return undefined;
+  };
+
+  // The 14.42 list's own copy of a payload, for the builds its projects do not release.
+  async function mirrored(id) {
+    let hit = cache.get(LIST_URL);
+    if (!hit || Date.now() - hit.at >= CACHE_MS) {
+      const response = await fetcher(LIST_URL, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`The payload list answered ${response.status}.`);
+      hit = { at: Date.now(), list: (await response.json()).payloads || [] };
+      cache.set(LIST_URL, hit);
+    }
+    const entry = hit.list.find(item => item.id === id);
+    if (!entry || !/^[0-9a-f]{64}$/i.test(entry.checksum)) throw new Error('The payload list has no checked download for this.');
+    return { version: entry.version, download: { mirror: true, url: entry.url, digest: `sha256:${entry.checksum.toLowerCase()}` } };
+  }
 
   async function identify(name, file) {
     const known = KNOWN.find(item => item.match.test(name));
     if (!known) return { state: 'untracked', note: 'No update source for this file.' };
     const digest = `sha256:${crypto.createHash('sha256').update(await fs.promises.readFile(file)).digest('hex')}`;
+    const mirror = known.mirror ? await mirrored(known.id) : null;
+    if (mirror && mirror.download.digest === digest) return { state: 'current', note: `Up to date (${mirror.version}, 14.42 list)` };
     const sources = [];
     for (const [repo, pattern] of known.sources) sources.push({ repo, pattern, list: await releases(repo) });
     for (const { repo, pattern, list } of sources) {
@@ -52,6 +73,8 @@ function createUpdateChecker(fetcher) {
       return { state: 'outdated', note: `Outdated: you have ${release.tag_name}, latest is ${latest.tag_name}`,
         latest: latest.tag_name, download: asset && { repo, url: asset.browser_download_url, digest: asset.digest } };
     }
+    if (mirror) return { state: 'unknown', note: `Version not recognised. The 14.42 list has ${mirror.version}`,
+      latest: mirror.version, download: mirror.download };
     const newest = sources.map(({ repo, pattern, list }) => ({ repo, latest: latestOf(list), asset: assetOf(latestOf(list), pattern) }))
       .filter(item => item.latest);
     // With two possible projects, replacing an unrecognised file could swap one for the other.
@@ -73,7 +96,11 @@ function createUpdateChecker(fetcher) {
   }
 
   async function fetchAsset(download) {
-    if (!download.url.startsWith(`https://github.com/${download.repo}/releases/download/`)) throw new Error('Unexpected download address.');
+    const url = new URL(download.url);
+    const allowed = download.mirror
+      ? url.protocol === 'https:' && url.hostname === 'thehuskinator.github.io' && url.pathname.startsWith('/ps5-1442-payloads/payloads/')
+      : download.url.startsWith(`https://github.com/${download.repo}/releases/download/`);
+    if (!allowed) throw new Error('Unexpected download address.');
     const response = await fetcher(download.url, { signal: AbortSignal.timeout(120000) });
     if (!response.ok) throw new Error(`The download failed (${response.status}).`);
     const bytes = Buffer.from(await response.arrayBuffer());
@@ -114,7 +141,29 @@ function createUpdateChecker(fetcher) {
     await fs.promises.rename(`${item.file}.new`, item.file);
   }
 
-  return { check, update, fetchGarlicWorker, fetchGarlicSaveMgr };
+  // Adds each payload of the 14.42 set that the library lacks. One failure does not stop the others.
+  async function addMissing(directory, names) {
+    const added = [], failed = [];
+    for (const entry of missing(names)) {
+      try {
+        let download;
+        if (entry.mirror) ({ download } = await mirrored(entry.id));
+        else {
+          const [repo, pattern] = entry.sources[0];
+          const asset = assetOf(latestOf(await releases(repo)), pattern);
+          if (!asset?.digest) throw new Error('No checked download in the latest release.');
+          download = { repo, url: asset.browser_download_url, digest: asset.digest };
+        }
+        const bytes = await fetchAsset(download);
+        await fs.promises.mkdir(directory, { recursive: true });
+        await fs.promises.writeFile(path.join(directory, entry.file), bytes, { flag: 'wx' });
+        added.push(entry.file);
+      } catch (error) { failed.push(`${entry.file}: ${error.message}`); }
+    }
+    return { added, failed };
+  }
+
+  return { check, update, addMissing, fetchGarlicWorker, fetchGarlicSaveMgr };
 }
 
 module.exports = { createUpdateChecker };

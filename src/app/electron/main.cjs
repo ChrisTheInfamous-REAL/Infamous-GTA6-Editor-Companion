@@ -37,6 +37,7 @@ const { createStartup } = require('./window_startup.cjs');
 const { LocalHelper, probeHelper } = require('./local_helper.cjs');
 const jb = require('./jb.cjs');
 const { createUpdateChecker } = require('./jb_updates.cjs');
+const jbCatalog = require('./jb_catalog.cjs');
 const jbWorker = require('./jb_worker.cjs');
 const jbSaveMgrMod = require('./jb_savemgr.cjs');
 const { shutdownLocalWorker } = require('./local_worker.cjs');
@@ -1427,6 +1428,9 @@ const jbBundled = {
   'builtin:helper': { name: 'InfamousHelper.elf', file: () => localWorkerElf },
 };
 function jbPayloadList() {
+  return jbCatalog.arrange(jbPayloadItems(), jbCatalog.readLayout(jbLibrary()));
+}
+function jbPayloadItems() {
   const startup = new Set(jb.startupIds(jbLibrary()));
   return [...Object.entries(jbBundled).map(([id, item]) => ({ id, name: item.name, size: fs.statSync(item.file()).size, bundled: true })),
     ...jb.listLibrary(jbLibrary()).map(item => ({ ...item, id: `file:${item.name}`, bundled: false }))]
@@ -1451,11 +1455,23 @@ ipcMain.handle('jb:updates', () => jbUpdates.check(jbPayloadList().map(jbUpdateI
 ipcMain.handle('jb:update', (_event, id) => jbTask(async () => {
   const item = jbPayloadList().find(entry => entry.id === id && !entry.bundled);
   if (!item) throw new Error('Choose a payload from the list.');
-  if (!await jbConfirm(`Download the latest ${item.name}?`, 'It comes from the project’s official GitHub releases and replaces the copy kept by this app. The old file is kept next to it.', 'Download')) return false;
+  if (!await jbConfirm(`Download the latest ${item.name}?`, 'It comes from the project’s official GitHub releases (some 14.42 builds come from the TheHuskinator list) and replaces the copy kept by this app. The old file is kept next to it.', 'Download')) return false;
   await jbUpdates.update(jbUpdateItem(item));
   return true;
 }));
 ipcMain.handle('jb:library', () => jbPayloadList());
+ipcMain.handle('jb:layout', (_event, change) => {
+  jbCatalog.writeLayout(jbLibrary(), jbCatalog.changeLayout(jbCatalog.readLayout(jbLibrary()), jbPayloadItems(), change));
+  return jbPayloadList();
+});
+const jbMissing = () => jbCatalog.missing(jb.listLibrary(jbLibrary()).map(item => item.name)).map(entry => entry.file);
+ipcMain.handle('jb:missing', () => jbMissing());
+ipcMain.handle('jb:add-missing', () => jbTask(async () => {
+  const names = jbMissing();
+  if (!names.length) return { added: [], failed: [] };
+  if (!await jbConfirm(`Download ${names.length} payload(s)?`, `${names.join('\n')}\n\nThese are third-party programs that run with full control of your PS5. Each one comes from its project’s GitHub releases or the TheHuskinator 14.42 list, and is checked against its published checksum.`, 'Download')) return null;
+  return jbUpdates.addMissing(jbLibrary(), jb.listLibrary(jbLibrary()).map(item => item.name));
+}));
 ipcMain.handle('jb:library-add', async () => {
   const chosen = await dialog.showOpenDialog(window, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'PS5 payload', extensions: ['elf'] }] });
   for (const file of chosen.canceled ? [] : chosen.filePaths) jb.addToLibrary(jbLibrary(), file);

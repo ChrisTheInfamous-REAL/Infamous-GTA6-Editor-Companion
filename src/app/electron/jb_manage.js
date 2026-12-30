@@ -273,23 +273,65 @@
       return `Updated ${item.name}. Stop the old copy, or restart the PS5, before launching it.`;
     });
   }
-  function renderPayloads() {
-    $('jbLibrary').replaceChildren(...library.map(item => {
-      const row = element('div', undefined, 'jb-row-item'), name = element('span', item.name), live = running(item.name);
-      if (live) name.append(element('em', '● Running', 'jb-badge'));
-      name.append(element('small', `${sizeText(item.size)} · ${item.bundled ? 'Included with the app' : 'Your file'}`));
-      const update = updates[item.id];
-      if (update) name.append(element('small', update.note, `jb-update ${update.state}`));
-      const toggle = element('label'), box = element('input');
-      box.type = 'checkbox'; box.checked = item.startup;
-      box.addEventListener('change', async () => { item.startup = box.checked; await api.libraryStartup(item.id, box.checked); });
-      toggle.append(box, 'Startup');
-      row.append(name);
-      if (update?.download) row.append(button('Get latest', () => getLatest(item)));
-      row.append(toggle, live ? button('Stop', () => stop(live)) : button('Launch', () => launch(item), 'jb-primary'));
-      if (!item.bundled) row.append(button('Remove', async () => { library = await api.libraryRemove(item.name); renderPayloads(); }));
+  const GROUPS = ['Included with the app', 'Core', 'Mounting', 'Networking', 'Game Mods', 'Utilities', 'Debug', 'Other'];
+  let organising = false, absent = [];
+  async function arrange(edit) { library = await api.layout(edit); renderPayloads(); }
+  function payloadRow(item, peers) {
+    const row = element('div', undefined, 'jb-row-item'), name = element('span', item.name), live = running(item.name);
+    const star = button(item.pinned ? '★' : '☆', () => arrange({ type: 'pin', id: item.id, value: !item.pinned }), 'jb-star');
+    star.title = item.pinned ? 'Remove from Favourites' : 'Add to Favourites';
+    star.setAttribute('aria-label', `${star.title}: ${item.name}`);
+    if (live) name.append(element('em', '● Running', 'jb-badge'));
+    const update = updates[item.id], detail = element('small', sizeText(item.size));
+    if (update) detail.append(' · ', element('b', update.note, `jb-update ${update.state}`));
+    name.append(detail);
+    row.append(star, name);
+    if (organising) {
+      const up = button('▲', () => arrange({ type: 'move', id: item.id, value: -1 }));
+      const down = button('▼', () => arrange({ type: 'move', id: item.id, value: 1 }));
+      up.setAttribute('aria-label', `Move ${item.name} up`); down.setAttribute('aria-label', `Move ${item.name} down`);
+      up.disabled = peers[0] === item; down.disabled = peers[peers.length - 1] === item;
+      const select = element('select');
+      select.setAttribute('aria-label', `Group for ${item.name}`);
+      for (const group of GROUPS) select.append(new Option(group, group, false, group === item.homeGroup));
+      select.addEventListener('change', () => arrange({ type: 'group', id: item.id, value: select.value }));
+      row.append(up, down, select);
+      if (!item.bundled) row.append(button('Remove', async () => { library = await api.libraryRemove(item.name); await findMissing(); renderPayloads(); }));
       return row;
+    }
+    const toggle = element('label'), box = element('input');
+    box.type = 'checkbox'; box.checked = item.startup;
+    box.addEventListener('change', async () => { item.startup = box.checked; await api.libraryStartup(item.id, box.checked); });
+    toggle.append(box, 'Startup');
+    if (update?.download) row.append(button('Get latest', () => getLatest(item)));
+    row.append(toggle, live ? button('Stop', () => stop(live)) : button('Launch', () => launch(item), 'jb-primary'));
+    return row;
+  }
+  async function findMissing() {
+    absent = await api.missing();
+    $('jbGetMissing').hidden = !absent.length;
+    $('jbGetMissing').textContent = `Get missing payloads (${absent.length})`;
+  }
+  function renderPayloads() {
+    const query = $('jbPaySearch').value.trim().toLowerCase();
+    const groups = new Map();
+    for (const item of library) {
+      if (query && !item.name.toLowerCase().includes(query)) continue;
+      if (!groups.has(item.group)) groups.set(item.group, []);
+      groups.get(item.group).push(item);
+    }
+    $('jbLibrary').replaceChildren(...[...groups].map(([group, items]) => {
+      const box = element('details', undefined, 'jb-group'), head = element('summary', `${group} (${items.length})`);
+      // A search, or organising, shows every group; otherwise each stays as it was left.
+      box.open = !!query || organising || !items[0].closed;
+      head.addEventListener('click', event => {
+        event.preventDefault();
+        if (!query && !organising) arrange({ type: 'close', group, value: box.open });
+      });
+      box.append(head, ...items.map(item => payloadRow(item, items)));
+      return box;
     }));
+    if (query && !groups.size) $('jbLibrary').append(empty('No payload has that name.'));
     $('jbRunning').replaceChildren(...(processes?.length ? processes.map(process => {
       const row = element('div', undefined, 'jb-row-item'), name = element('span', process.name);
       name.append(element('small', `Process ${process.pid}`));
@@ -303,16 +345,31 @@
     if (refreshing || tab !== 'payloads') return;
     refreshing = true;
     try {
-      library = await api.library();
+      library = await api.library(); await findMissing();
       const address = host();
       const found = jb.valid() ? await api.processes(address).catch(() => null) : null;
       if (address === host()) processes = found;
     } finally { refreshing = false; renderPayloads(); }
   }
   $('jbAdd').addEventListener('click', () => run('Adding payload…', async () => {
-    library = await api.libraryAdd(); renderPayloads(); return checkUpdates();
+    library = await api.libraryAdd(); await findMissing(); renderPayloads(); return checkUpdates();
   }));
   $('jbCheckUpdates').addEventListener('click', () => run('Checking for payload updates…', checkUpdates));
+  $('jbPaySearch').addEventListener('input', renderPayloads);
+  $('jbOrganise').addEventListener('click', () => {
+    organising = !organising;
+    $('jbOrganise').textContent = organising ? 'Done organising' : 'Organise';
+    $('jbOrganise').setAttribute('aria-pressed', String(organising));
+    $('jbOrganiseHint').hidden = !organising;
+    renderPayloads();
+  });
+  $('jbGetMissing').addEventListener('click', () => run('Downloading missing payloads…', async () => {
+    const result = await api.addMissing();
+    if (!result) return null;
+    library = await api.library(); await findMissing(); await checkUpdates();
+    if (result.added.length) feed(`Added ${result.added.length} payload(s)`);
+    return result.failed.length ? `Added ${result.added.length}. Not added: ${result.failed.join('; ')}` : `Added ${result.added.length} payload(s).`;
+  }));
   $('jbStartup').addEventListener('click', () => run('Running your startup set…', async () => {
     const count = await api.startup(host());
     if (count) feed(`Sent startup set (${count})`);

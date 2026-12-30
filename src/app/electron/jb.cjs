@@ -82,7 +82,7 @@ class Ftp {
 
   command(line, accepted) {
     if (/[\r\n]/.test(line)) throw new Error('Invalid file name.');
-    this.socket.write(`${line}\r\n`, 'latin1');
+    this.socket.write(`${line}\r\n`, 'utf8');   // the PS5 stores the bytes sent, and lists are read as UTF-8
     return this.reply(accepted);
   }
 

@@ -2,9 +2,14 @@
 
 ## v1.5.0 (December 29, 2026)
 
+### Added
+- InfamousJB: the PS5 14.42 payload set is now covered by **Check for updates**, with **Get missing payloads** to download the ones you don’t have.
+- InfamousJB: the payload list is grouped, searchable and collapsible. Favourite payloads, or use **Organise** to reorder, regroup and remove them.
+
 ### Fixed
 - The 3D preview now shows parts added, swapped or removed under **All parts & compare cars**, including parts from other cars.
 - Changing the plate or upgrades of a personal vehicle that isn’t in a numbered garage spot no longer fails.
+- InfamousJB: file names with accents or other non-English characters are now written correctly to the PS5.
 
 ## v1.4.0 (December 29, 2026)
 
