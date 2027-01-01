@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v1.6.1 (January 1, 2027)
+
+- Maintenance update.
 
 ## v1.6.0 (December 31, 2026)
 
