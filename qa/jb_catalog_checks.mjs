@@ -13,8 +13,8 @@ const elf = Buffer.from('\x7fELFx', 'latin1');
 const hex = crypto.createHash('sha256').update(elf).digest('hex');
 const items = names => names.map(name => ({ id: `file:${name}`, name, bundled: false }));
 
-test('covers the sixteen payloads and recognises its own file names', () => {
-  assert.strictEqual(catalog.CATALOG.length, 16);
+test('covers the seventeen payloads and recognises its own file names', () => {
+  assert.strictEqual(catalog.CATALOG.length, 17);
   assert.deepStrictEqual(catalog.missing(catalog.CATALOG.map(entry => entry.file)), []);
 });
 
@@ -40,7 +40,7 @@ function fetcher(served = elf) {
     const repo = url.split('repos/')[1].split('/releases')[0];
     const names = ['kstuff.elf', 'AniketosHEN.elf', 'x-elninoautoloader.elf', 'ftpsrv-ps5.elf', 'ps5upload-1.0.elf', 'ps5-discord-ng.elf',
       'ViceTuner_v1.elf', 'map_1442.elf', 'map_1442_v2.elf', 'VImodloader-1.elf', 'OpenLeonidaMenu-1.elf', 'HearBridge-1.0.elf',
-      'ps5-dump-forge-1.0-ps5.elf', 'ps5-dev-dumper.elf', 'ps5debug-NG_v1.elf', 'shadowmountplus.elf'];
+      'ps5-dump-forge-1.0-ps5.elf', 'ps5-dev-dumper.elf', 'ps5debug-NG_v1.elf', 'shadowmountplus.elf', 'leonida-ee.elf'];
     return new Response(JSON.stringify([{ tag_name: 'v1', published_at: '1', assets: names.map(name => ({ name, digest: `sha256:${hex}`,
       browser_download_url: `https://github.com/${repo}/releases/download/v1/${name}` })) }]));
   };
@@ -51,7 +51,7 @@ test('adds only the missing payloads and reports them current', async () => {
   fs.writeFileSync(path.join(folder, 'kstuff.elf'), 'mine');
   const checker = createUpdateChecker(fetcher());
   const result = await checker.addMissing(folder, ['kstuff.elf']);
-  assert.deepStrictEqual([result.added.length, result.failed], [15, []]);
+  assert.deepStrictEqual([result.added.length, result.failed], [16, []]);
   assert.strictEqual(fs.readFileSync(path.join(folder, 'kstuff.elf'), 'utf8'), 'mine');
   const found = await checker.check(result.added.map(name => ({ id: name, name, file: path.join(folder, name) })));
   assert.deepStrictEqual(Object.values(found).filter(entry => entry.state !== 'current'), []);
@@ -60,5 +60,5 @@ test('adds only the missing payloads and reports them current', async () => {
 test('writes nothing when a download does not match its checksum', async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'jbc-'));
   const result = await createUpdateChecker(fetcher(Buffer.from('\x7fELFbad'))).addMissing(folder, []);
-  assert.deepStrictEqual([result.added, result.failed.length, fs.readdirSync(folder)], [[], 16, []]);
+  assert.deepStrictEqual([result.added, result.failed.length, fs.readdirSync(folder)], [[], 17, []]);
 });

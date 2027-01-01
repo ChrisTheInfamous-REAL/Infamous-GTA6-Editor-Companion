@@ -1545,7 +1545,7 @@ test('app.js: the 3D preview stance includes Mod Lab slider changes on top of th
   assert.deepEqual(now(), { suspension_all: -10, spacing_all: 5 });
 
   slide('height', 'both', 50);
-  assert.deepEqual(now(), { spacing_all: 5, suspension_all: 30, suspension_front: 20, suspension_rear: 20 });
+  assert.deepEqual(now(), { spacing_all: 5, suspension_all: 30, suspension_front: 15, suspension_rear: 15 });
 
   slide('height', 'both', 0);
   assert.deepEqual(now(), { spacing_all: 5 }, 'a dropped saved word is gone');
@@ -1604,10 +1604,10 @@ test('app.js: garage stance sliders take over Mod Lab height changes on their ow
     dispatchDoc('input', el);
   };
   slide({ 'data-ga-tune': 'height', 'data-axle': 'both' }, 50);
-  assert.deepEqual({ ...geCurrentStance(file, car) }, { suspension_all: 30, suspension_front: 20, suspension_rear: 20 });
+  assert.deepEqual({ ...geCurrentStance(file, car) }, { suspension_all: 30, suspension_front: 15, suspension_rear: 15 });
 
   garage('suspension_front', -5);
-  assert.deepEqual({ ...geCurrentStance(file, car) }, { suspension_all: 30, suspension_front: -5, suspension_rear: 20 });
+  assert.deepEqual({ ...geCurrentStance(file, car) }, { suspension_all: 30, suspension_front: -5, suspension_rear: 15 });
 
   for (const axis of ['suspension_all', 'suspension_front', 'suspension_rear']) garage(axis, 0);
   assert.equal(geCurrentStance(file, car), null);

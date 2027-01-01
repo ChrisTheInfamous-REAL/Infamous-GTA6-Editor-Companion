@@ -11,6 +11,15 @@ const view={tab:'forge',scope:'all',kind:'',q:'',form:null,shots:[],images:{},as
 const reason=e=>String(e?.message||e||'Request failed.').replace(/^Error invoking remote method .*?: (?:Error: )?/,'');
 const call=async(action,options={})=>ctx.api.community({...options,action,discordToken:await ctx.token()});
 
+// Staff also get everything waiting for approval at the top of "Everything", so a new upload is seen at once.
+async function listUploads(me){
+  const ask=async scope=>(await call('uploads',{scope,kind:view.kind,q:view.q})).uploads;
+  const staff=RANK[me.role]>=RANK.moderator&&!me.timeoutUntil;
+  if(!staff||view.scope!=='all')return ask(view.scope);
+  const [waiting,shown]=await Promise.all([ask('queue'),ask('all')]);
+  return [...waiting,...shown.filter(u=>!waiting.some(w=>w.id===u.id))];
+}
+
 async function load(){
   if(!ctx||!root?.isConnected)return;
   const mine=++round;
@@ -23,7 +32,7 @@ async function load(){
       if(next.me.username&&!next.me.banned){
         next.news=(await call('announcements')).announcements;
         if(RANK[next.me.role]>=RANK.moderator&&!next.me.timeoutUntil)next.members=(await call('members',{q:next.q})).members;
-        if(view.tab==='forge')try{next.uploads=(await call('uploads',{scope:view.scope,kind:view.kind,q:view.q})).uploads}catch(e){next.forgeError=reason(e)}
+        if(view.tab==='forge')try{next.uploads=await listUploads(next.me)}catch(e){next.forgeError=reason(e)}
       }
     }
   }catch(e){next.error=reason(e)}
@@ -73,14 +82,20 @@ function shareForm(){
 function card(u,me){
   const staff=RANK[me.role]>=RANK.moderator&&!me.timeoutUntil;
   const button=(cm,text,cls='')=>`<button type="button" class="${cls}" data-cm="${cm}" data-id="${u.id}">${text}</button>`;
-  const status={pending:'Waiting for approval',rejected:'Not approved'}[u.status];
+  // Green works on PS5, yellow waits for approval, red is crashing or not approved.
+  const tag=(text,cls='')=>`<span class="cm-role ${cls}">${text}</span>`;
+  const tags=(u.status==='pending'?tag('Waiting for approval','is-wait'):u.status==='rejected'?tag('Not approved','is-bad'):staff||u.mine?tag('Approved'):'')
+    +(u.verified?tag('Working on PS5','is-ok'):u.broken?tag('Crashing / doesn\u2019t work','is-bad'):'');
+  // Older server files have no "broken" mark, so the button only shows once the server sends it.
+  const marks=u.kind==='modded'&&staff?button('verify',u.verified?'Remove PS5 mark':'Mark Working on PS5')+(u.broken===undefined?'':button('broken',u.broken?'Remove broken mark':'Mark broken')):'';
+  const reject=staff&&!u.mine&&(u.status==='pending'||(u.status==='approved'&&u.reports?.length));
   const ask=view.ask&&view.ask.id===String(u.id)?view.ask:null;
-  return `<li class="cm-upload"><div class="cm-head"><strong>${esc(u.title)}</strong><span class="cm-role">${KINDS[u.kind]||'Upload'}</span>${status?`<span class="cm-role is-admin">${status}</span>`:''}${u.verified?'<span class="cm-role is-owner">Working on PS5</span>':''}</div>
+  return `<li class="cm-upload"><div class="cm-head"><strong>${esc(u.title)}</strong><span class="cm-role">${KINDS[u.kind]||'Upload'}</span>${tags}</div>
   <small>${esc(u.author||'Member')} · ${new Date(u.createdAt).toLocaleDateString()}${u.game?' · '+esc(u.game):''}${u.kind==='save'?' · '+size(u.size):''} · ${u.downloads} download${u.downloads===1?'':'s'}</small>
-  ${u.description?`<p>${esc(u.description)}</p>`:''}${u.note?`<p class="cm-hint">Staff note: ${esc(u.note)}</p>`:''}${u.reports?.length?`<p class="cm-note">Reported: ${u.reports.map(esc).join(' · ')}</p>`:''}
-  ${(view.images[u.id]||[]).map(src=>`<img class="cm-shot" src="${esc(src)}" alt="Screenshot of ${esc(u.title)}">`).join('')}
+  ${u.description?`<p class="cm-desc">${esc(u.description)}</p>`:''}${u.note?`<p class="cm-hint">Staff note: ${esc(u.note)}</p>`:''}${u.reports?.length?`<p class="cm-note">Reported: ${u.reports.map(esc).join(' · ')}</p>`:''}
+  ${(view.images[u.id]||[]).map(src=>`<img class="cm-shot" src="${esc(src)}" alt="Screenshot of ${esc(u.title)}" title="Click to close" data-cm="hide" data-id="${u.id}">`).join('')}
   ${u.kind==='modded'?'<p class="cm-hint">Add it to your save in GTA VI Studio: Garage, then Modded/Community Vehicles.</p>':''}
-  <div class="cm-actions">${u.kind==='modded'?(staff?button('verify',u.verified?'Remove PS5 mark':'Mark Working on PS5'):''):button(u.kind==='save'?'pull':'copy',u.kind==='save'?'Pull to Vault':'Copy code','cm-main')}${button('like',(u.liked?'♥ ':'♡ ')+u.likes)}${u.shots&&!view.images[u.id]?button('images',`Screenshots (${u.shots})`):''}${u.mine?'':button('report','Report')}${staff&&u.status!=='approved'?button('approve','Approve'):''}${staff&&u.status!=='rejected'&&!u.mine?button('reject','Reject'):''}${u.reports?.length?button('dismiss','Dismiss reports'):''}${u.mine||staff?button('delete','Delete','cm-danger'):''}</div>
+  <div class="cm-actions">${u.kind==='modded'?marks:button(u.kind==='save'?'pull':'copy',u.kind==='save'?'Pull to Vault':'Copy code','cm-main')}${button('like',(u.liked?'♥ ':'♡ ')+u.likes)}${view.images[u.id]?button('hide','Close screenshots'):u.shots?button('images',`Screenshots (${u.shots})`):''}${u.mine?'':button('report','Report')}${staff&&u.status!=='approved'?button('approve','Approve'):''}${reject?button('reject','Reject'):''}${u.reports?.length?button('dismiss','Dismiss reports'):''}${u.mine||staff?button('delete','Delete','cm-danger'):''}</div>
   ${ask?`<form class="cm-form" data-cm-form="${ask.what}"><input name="text" required minlength="3" maxlength="300" placeholder="${ask.what==='report'?'What is wrong with it?':'Why is it not approved?'}" aria-label="Reason"><button type="submit" class="if-btn">Send</button></form>`:''}</li>`;
 }
 
@@ -142,12 +157,12 @@ async function refresh(){
   if(busy||state.loading||!root?.isConnected||document.hidden||view.tab!=='forge'||view.form||view.ask||!state.me?.username||root.contains(document.activeElement))return;
   const mine=round;
   try{
-    const {uploads}=await call('uploads',{scope:view.scope,kind:view.kind,q:view.q});
+    const uploads=await listUploads(state.me);
     if(mine===round&&!view.form&&!view.ask&&JSON.stringify(uploads)!==JSON.stringify(state.uploads)){state.uploads=uploads;draw()}
   }catch{}
 }
 window.addEventListener('focus',refresh);
-setInterval(refresh,30000);
+setInterval(refresh,10000);
 
 async function click(e){
   const b=e.target.closest('[data-cm]');
@@ -184,6 +199,8 @@ async function click(e){
   if(item&&cm==='like')return act(()=>call('like',{id,on:!item.liked}),'');
   if(item&&cm==='approve')return act(()=>call('review',{id,status:'approved'}),'Upload approved.');
   if(item&&cm==='verify')return act(()=>call('verify',{id,verified:!item.verified}),'PS5 mark updated.');
+  if(item&&cm==='broken')return act(()=>call('verify',{id,verified:item.broken?false:'broken'}),'Broken mark updated.');
+  if(cm==='hide'){delete view.images[id];draw();return}
   if(cm==='dismiss')return act(()=>call('dismiss',{id}),'Reports dismissed.');
   if(cm==='delete'){if(confirm('Delete this upload from the Forge?'))await act(()=>call('remove',{id}),'Upload deleted.');return}
   if(item&&cm==='pull')return act(()=>call('pull',{id,title:item.title}),'Added to your Save Vault.');

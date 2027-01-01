@@ -509,9 +509,9 @@ class LocalPcStore {
   }
 
   // Function = Check Import Folder
-  checkImportFolder(expectedRoot, files) {
+  checkImportFolder(expectedRoot, files, options) {
     return this.serial(async () => {
-      try { await this.planImport(expectedRoot, files); }
+      try { await this.planImport(expectedRoot, files, options); }
       catch (error) {
         if (error.folderChoice) return error.folderChoice;
         throw error;

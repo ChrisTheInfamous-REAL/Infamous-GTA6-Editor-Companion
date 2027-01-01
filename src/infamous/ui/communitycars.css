@@ -1,12 +1,16 @@
-.cc { display:flex; flex-direction:column; gap:12px; padding:14px; border-radius:12px; border:1px solid rgba(255,90,40,.32); background:rgba(255,70,30,.05) }
+.cc { display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:12px; border:1px solid rgba(255,90,40,.32); background:rgba(255,70,30,.05) }
 .cc-head, .cc-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 .cc-head strong { font-size:15px }
 .cc-form { display:flex; flex-direction:column; gap:10px; max-width:720px }
 .cc-form label { display:flex; flex-direction:column; gap:5px; font-size:12px }
-.cc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px }
-.cc-card { display:flex; flex-direction:column; gap:8px; padding:14px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.28); overflow-wrap:anywhere }
+.cc-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:8px }
+.cc .cc-row > .in { width:auto; flex:1; min-width:160px }
+.cc-card { display:flex; flex-direction:column; gap:6px; padding:10px; border-radius:10px; font-size:12px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.28); overflow-wrap:anywhere }
 .cc-card p { margin:0; white-space:pre-wrap }
-.cc-card img { max-width:100%; max-height:180px; object-fit:contain; border-radius:8px }
+.cc-card .cc-desc { max-height:4.6em; overflow-y:auto }
+.cc-card img { max-width:100%; height:120px; object-fit:contain; border-radius:8px; cursor:zoom-out }
 .cc-tag { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid rgba(255,160,80,.5) }
-.cc-tag.is-ok { border-color:rgba(74,222,128,.5); color:#86efac }
+.cc-tag.is-ok { border-color:#4ade80; color:#86efac }
+.cc-tag.is-wait { border-color:#facc15; color:#fde047 }
+.cc-tag.is-bad { border-color:#ef4444; color:#fca5a5 }
 .cc-note { color:#ffb84d; margin:0 }

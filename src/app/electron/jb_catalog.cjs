@@ -21,6 +21,7 @@ const CATALOG = [
   { id: 'map-by-tzc', file: 'map_1442.elf', match: /^map_\d{4}/i, category: 'Game Mods', sources: [['re4re43/map', [/^map_1442_v\d+\.elf$/, /^map_1442\.elf$/]]] },
   { id: 'vi-modloader', file: 'vimodloader.elf', match: /^vimodloader/i, category: 'Game Mods', sources: [['flashierpeak/VIModLoader', /^VImodloader.*\.elf$/i]] },
   { id: 'openleonida-menu', file: 'openleonida-menu.elf', match: /^openleonida/i, category: 'Game Mods', sources: [['jamesst20/OpenLeonidaMenu', /^OpenLeonidaMenu.*\.elf$/i]] },
+  { id: 'leonida-ee', file: 'leonida-ee.elf', match: /^leonida[-_ ]?(ee(?![a-z])|enhanced)/i, category: 'Game Mods', sources: [['lowbit/leonida-enhanced-edition', /^leonida-ee\.elf$/i]] },
   { id: 'hearbridge', file: 'HearBridge.elf', match: /^hearbridge/i, category: 'Utilities', sources: [['X-F1REBALL-X/HearBridge-PS5', /^HearBridge-[\d.]+\.elf$/]] },
   { id: 'dump-forge', file: 'ps5-dump-forge.elf', match: /^ps5-dump-forge/i, category: 'Utilities', sources: [['quer3q/ps5-dump-forge', /^ps5-dump-forge-[\d.]+-ps5\.elf$/]] },
   { id: 'ps5-dev-dumper', file: 'ps5-dev-dumper.elf', match: /^ps5-dev-dumper/i, category: 'Utilities', sources: [['geodox/ps5-dev-dumper', /^ps5-dev-dumper\.elf$/]] },

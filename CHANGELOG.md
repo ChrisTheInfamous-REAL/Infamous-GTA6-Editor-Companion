@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+## v1.6.0 (December 31, 2026)
+
+- The payload list checks for updates to Leonida Enhanced Edition (leonida-ee.elf).
+- Screenshots can be closed again (button or click the picture). The Modded/Community Vehicles cards and search row take less room.
+- Forge uploads are smaller cards in a grid. Badges are green (working on PS5), yellow (waiting) and red (crashing or not approved). Staff can mark a car broken (needs the new server file). Reject no longer shows on approved uploads unless they are reported.
+- The Forge shows uploads waiting for approval at the top of "Everything" for staff, and refreshes every 10 seconds.
+- Mod Lab ride height now stops at +45 (was +60). The Sky-High Lifted 54s preset uses +45.
+- Encrypting a save over one with the same name now works after you accept the replacement. The old save is kept in the backup folder.
+
 ## v1.5.0 (December 29, 2026)
 
 ### Added

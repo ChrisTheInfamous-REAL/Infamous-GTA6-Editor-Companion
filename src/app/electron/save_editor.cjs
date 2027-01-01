@@ -1942,15 +1942,13 @@ function registerSaveEditor({ ipcMain, app, dialog, shell, python, resourceRoot,
         accountId: useCurrent ? save.accountId : accountId,
         filename: save.encryptedName,
       }));
-      const folderChoice = await pcStore.checkImportFolder(options.localRoot, outputs);
-      checkCanceled(signal);
-      if (folderChoice) return folderChoice;
       // A save with this name already in Save storage is reported before the
       // encryption job, so the app can ask to replace it instead of failing
-      // after the work is done.
+      // after the work is done. Once the user accepts, the check allows it.
       const replace = options.replace === true;
-      if (!replace) await pcStore.planImport(options.localRoot, outputs);
+      const folderChoice = await pcStore.checkImportFolder(options.localRoot, outputs, { replace });
       checkCanceled(signal);
+      if (folderChoice) return folderChoice;
 
       const temp = await temporaryStore.create('external-result-');
       try {

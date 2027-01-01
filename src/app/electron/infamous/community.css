@@ -23,12 +23,19 @@
 #infhub .cm-share{display:flex;flex-direction:column;gap:10px;max-width:720px}
 #infhub :is(.cm-share,.cm-form) :is(select,input,textarea){background:#0c0b0c;border:1px solid var(--line);border-radius:6px;color:inherit;font:inherit;padding:10px}
 #infhub .cm-form select{flex:0 0 auto;width:auto;min-width:170px}
-#infhub .cm-uploads{list-style:none;margin:0;padding:0}
-#infhub .cm-upload{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
-#infhub .cm-upload p{margin:8px 0;white-space:pre-wrap}
+#infhub .cm-uploads{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+#infhub .cm-upload{display:flex;flex-direction:column;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:12px;overflow-wrap:anywhere}
+#infhub .cm-upload p{margin:6px 0 0;white-space:pre-wrap}
+#infhub .cm-upload .cm-desc{max-height:4.6em;overflow-y:auto}
+#infhub .cm-upload .cm-head{gap:5px}
+#infhub .cm-upload .cm-head strong{width:100%;font-size:14px}
+#infhub .cm-upload .cm-role{padding:1px 7px;font-size:9px}
+#infhub .cm-upload .cm-role.is-ok{border-color:#4ade80;color:#86efac}
+#infhub .cm-upload .cm-role.is-wait{border-color:#facc15;color:#fde047}
+#infhub .cm-upload .cm-role.is-bad{border-color:#ef4444;color:#fca5a5}
 #infhub .cm-upload small{opacity:.7}
 #infhub .cm-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
-#infhub .cm-shot{max-width:min(320px,100%);max-height:200px;margin:8px 8px 0 0;border-radius:8px;border:1px solid var(--line)}
-#infhub .cm-upload .cm-actions{margin-top:10px}
-#infhub :is(.cm-upload,.cm-share) button:not(.if-btn){padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:#1d181a;font-size:12px}
+#infhub .cm-shot{width:100%;height:120px;object-fit:contain;margin:6px 0 0;cursor:zoom-out;border-radius:8px;border:1px solid var(--line)}
+#infhub .cm-upload .cm-actions{margin-top:auto;padding-top:8px;gap:5px}
+#infhub :is(.cm-upload,.cm-share) button:not(.if-btn){padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:#1d181a;font-size:12px}
 #infhub .cm-upload button.cm-main{border-color:var(--accent)}

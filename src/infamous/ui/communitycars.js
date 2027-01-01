@@ -79,13 +79,13 @@
     const model = car && ctx.models.find(m => m.model === car.model);
     const button = (act, text, cls = 'quiet', off = false) => `<button type="button" class="btn small ${cls}" data-cc="${act}" data-id="${u.id}"${off ? ' disabled' : ''}>${text}</button>`;
     return `<div class="cc-card">
-      <div class="cc-row"><strong>${esc(u.title)}</strong>${u.verified ? '<span class="cc-tag is-ok">✓ Working on PS5</span>' : ''}${u.status !== 'approved' ? `<span class="cc-tag">${u.status === 'pending' ? 'Waiting for approval' : 'Not approved'}</span>` : ''}</div>
+      <div class="cc-row"><strong>${esc(u.title)}</strong>${u.verified ? '<span class="cc-tag is-ok">✓ Working on PS5</span>' : u.broken ? '<span class="cc-tag is-bad">Crashing / doesn\u2019t work</span>' : ''}${u.status !== 'approved' ? `<span class="cc-tag ${u.status === 'pending' ? 'is-wait' : 'is-bad'}">${u.status === 'pending' ? 'Waiting for approval' : 'Not approved'}</span>` : ''}</div>
       <span class="note">${esc(model?.label || model?.name || car?.model || 'Unknown car')} · ${car ? car.parts.length : 0} parts · by ${esc(u.author || 'Member')}</span>
-      ${u.description ? `<p>${esc(u.description)}</p>` : ''}${u.note ? `<p class="note">Staff note: ${esc(u.note)}</p>` : ''}
-      ${(view.images[u.id] || []).map(src => `<img src="${esc(src)}" alt="Screenshot of ${esc(u.title)}">`).join('')}
+      ${u.description ? `<p class="cc-desc">${esc(u.description)}</p>` : ''}${u.note ? `<p class="note">Staff note: ${esc(u.note)}</p>` : ''}
+      ${(view.images[u.id] || []).map(src => `<img src="${esc(src)}" alt="Screenshot of ${esc(u.title)}" title="Click to close" data-cc="hide" data-id="${u.id}">`).join('')}
       <div class="cc-row">${button('add', staged ? 'Added ✓ · Add Another' : '+ Add to Garage / Spot', 'primary', !car || !model || !ctx.canSpot)}${button('replace', 'Replace Chosen Car', 'quiet', !car || !model || !ctx.canReplace)}
       ${staged ? `<button type="button" class="btn small quiet" data-act="ga-fly-undo" data-fly="community-${u.id}">Undo</button>` : ''}
-      ${u.shots && !view.images[u.id] ? button('images', `Screenshots (${u.shots})`) : ''}${button('like', `${u.liked ? '♥' : '♡'} ${u.likes}`)}${u.mine ? button('remove', 'Delete') : button('report', 'Report')}</div>
+      ${view.images[u.id] ? button('hide', 'Close screenshots') : u.shots ? button('images', `Screenshots (${u.shots})`) : ''}${button('like', `${u.liked ? '♥' : '♡'} ${u.likes}`)}${u.mine ? button('remove', 'Delete') : button('report', 'Report')}</div>
       ${view.report === String(u.id) ? `<div class="cc-row"><input class="in" maxlength="300" data-cc-field="reason" placeholder="What is wrong with it?">${button('send', 'Send')}</div>` : ''}
     </div>`;
   }
@@ -158,6 +158,7 @@
       else if (act === 'submit') await submit();
       else if (act === 'refresh') { view.note = ''; await load(); }
       else if (act === 'report') view.report = id;
+      else if (act === 'hide') delete view.images[id];
       else if (act === 'send') { await call('report', {id, reason: view.reason || ''}); view.report = ''; view.note = 'Report sent to staff.'; }
       else if (item && (act === 'add' || act === 'replace')) { const car = read(item.code); if (car) await ctx.stage(car, act === 'add' ? 'spot' : 'replace', {id: 'community-' + item.id, name: item.title}); }
       else if (item && act === 'like') { await call('like', {id, on: !item.liked}); await load(); }

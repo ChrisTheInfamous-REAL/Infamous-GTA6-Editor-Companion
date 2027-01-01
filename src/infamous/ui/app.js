@@ -13150,7 +13150,7 @@
     wbCamber: { grp: 'Stance', label: 'Widebody Camber', add: ['ed91edf6'], drop: [] },
   };
   const GA_TUNE_SLIDERS = {
-    height:  { label: 'Ride Height (Lift / Drop)', stem: 'suspension',    up: 'raise',    down: 'lower',    min: -30, max: 60, def: 0, cap: 30, pair: 'stack', hint: '-30 slam · +50 sky-high lift (PS5-verified) · above +50 untested' },
+    height:  { label: 'Ride Height (Lift / Drop)', stem: 'suspension',    up: 'raise',    down: 'lower',    min: -30, max: 45, def: 0, cap: 30, pair: 'stack', hint: '-30 slam · +45 sky-high lift (max)' },
     rim:     { label: 'Rim Size (Sizing 1–27)',    stem: null,            up: '',         down: '',         min: 1,   max: 27, def: 7, cap: 27, gap: 12, pair: 'rim',   hint: '7 stock · 27 max shop rim (supports staggered F/R)' },
     wheel:   { label: 'Wheel & Tire Size (54s!)',  stem: 'wheel_size',    up: 'increase', down: 'decrease', min: -15, max: 30, def: 0, cap: 15, pair: 'stack', hint: '+15 w/ Rim 27 = 54" wheels · +30 = monster truck' },
     width:   { label: 'Tire / Wheel Width',        stem: 'wheel_width',   up: 'increase', down: 'decrease', min: -3,  max: 15, def: 0, cap: 15, pair: 'stack', hint: '-1 skinny drag fronts · up to +10 fat rears (PS5-verified)' },
@@ -14153,20 +14153,20 @@
             const bp5On = bp5Words.every(w => effSet.has(w));
             const rcInSave = gaNormHex(tv?.finish || '') === 'a6efcf0a' && savedSet.has('d03471e1');
             const rcOn = gaNormHex(g.finishes?.[selKey] || tv?.finish || '') === 'a6efcf0a' && effSet.has('d03471e1');
-            const l54InSave = savedSet.has('30f7ca29') && gaTuneRead(savedRead, 'height').F >= 50 && gaTuneRead(savedRead, 'wheel').F >= 15;
-            const l54On = effSet.has('30f7ca29') && gaTuneRead(effRead, 'height').F >= 50 && gaTuneRead(effRead, 'wheel').F >= 15;
+            const l54InSave = savedSet.has('30f7ca29') && gaTuneRead(savedRead, 'height').F >= 45 && gaTuneRead(savedRead, 'wheel').F >= 15;
+            const l54On = effSet.has('30f7ca29') && gaTuneRead(effRead, 'height').F >= 45 && gaTuneRead(effRead, 'wheel').F >= 15;
             return `<div style="margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,69,34,.38);background:rgba(20,9,12,.72)">
               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
                 <div>
                   <h4 style="margin:0;color:#fff">2b. Lift Kits, 54" Monster Wheels &amp; Forza Stance Sliders</h4>
-                  <p class="note" style="margin:2px 0 0;font-size:11px">Stack lift/lowering kits and dial in independent Front &amp; Rear Ride Height (up to +60), Rim Size (1–27), Wheel Size (up to +30), Width, Offset &amp; Camber.</p>
+                  <p class="note" style="margin:2px 0 0;font-size:11px">Stack lift/lowering kits and dial in independent Front &amp; Rear Ride Height (up to +45), Rim Size (1–27), Wheel Size (up to +30), Width, Offset &amp; Camber.</p>
                 </div>
                 <label class="toggle" title="Uncheck for staggered Front &amp; Rear rims, Carolina Squat, or Drag Rake"><input type="checkbox" data-ga-tune-link${linked ? ' checked' : ''}><span class="track" aria-hidden="true"></span><span style="font-size:12px">Link Front &amp; Rear</span></label>
               </div>
               <div style="margin-bottom:10px">
                 <span class="note" style="font-size:11px;display:block;margin-bottom:4px">1-Click Pro Setups (PS5-Verified; Monster Truck only tested on the buggy):</span>
                 <div class="inf-mg-pills">
-                  <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="lifted54">Sky-High Lifted 54s (+50 / Rim 27 / Wheel +15)${badgeFor(l54InSave, l54On)}</button>
+                  <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="lifted54">Sky-High Lifted 54s (+45 / Rim 27 / Wheel +15)${badgeFor(l54InSave, l54On)}</button>
                   <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="redchrome" style="background:linear-gradient(135deg,#991b1b,#dc2626);border-color:#f87171">All Red Chrome (Hellfire Monochrome)${badgeFor(rcInSave, rcOn)}</button>
                   <button type="button" class="btn small primary" data-act="ga-tune-combo" data-combo="monster">Monster Truck (Buggy Stance)${badgeFor(GA_MONSTER_STANCE.every(w => savedSet.has(w)), GA_MONSTER_STANCE.every(w => effSet.has(w)))}</button>
                   <button type="button" class="btn small" data-act="ga-tune-combo" data-combo="slampoke">Slammed with Poke</button>
@@ -17273,7 +17273,7 @@
     const d = val < 0 ? (spec.neg || 'decrease') : (spec.pos || 'increase');
     return `${spec.prefix || ''}${d}_${String(Math.abs(val)).padStart(2, '0')}`;
   };
-  // "All 4" ride height runs to 60: one word stops at 30, so the rest is stacked on as front and rear words (the game adds
+  // "All 4" ride height runs to 45: one word stops at 30, so the rest is stacked on as front and rear words (the game adds
   // them up). A front/rear difference set with the axle sliders is kept.
   const geSignedCommon = (all, f, r) => (Math.abs(all) === 30 && Math.sign(f) === Math.sign(all) && Math.sign(r) === Math.sign(all)
     ? Math.sign(all) * Math.min(Math.abs(f), Math.abs(r)) : 0);
@@ -17628,7 +17628,7 @@
     const stanceOf = geStanceReader(s.file, pv);
     const stanceSliderHtml = (one) => {
       const susp = one.key === 'suspension_all';
-      const spec = susp ? {...one, min: -60, max: 60} : one;
+      const spec = susp ? {...one, min: -60, max: 45} : one;
       const axes = Object.fromEntries(GE_SUSP_AXES.map(k => [k, stanceOf(k)]));
       const saved = Object.fromEntries(GE_SUSP_AXES.map(k => [k, pv?.stance?.[k] ?? 0]));
       const val = susp ? geSuspTotal(...Object.values(axes)) : stanceOf(spec.key);
@@ -18895,7 +18895,7 @@
     const one = geStanceSpecs(s.file).find(x => x.key === ax);
     if (!one) return;
     const susp = ax === 'suspension_all';
-    const spec = susp ? {...one, min: -60, max: 60} : one;
+    const spec = susp ? {...one, min: -60, max: 45} : one;
     const set = susp ? geSuspSplit(val, ...GE_SUSP_AXES.map(geStanceReader(s.file, car.v))) : {[ax]: val};
     const pct = Math.round(100 * (val - spec.min) / Math.max(1, spec.max - spec.min));
     el.style.setProperty('--p', `${pct}%`);
@@ -27632,11 +27632,11 @@
           };
           if (cid === 'lifted54') {
             gaTuneStageWords(s.file, selKey, tv, [...GA_STANCE_KITS.liftkit.add, ...GA_STANCE_KITS.wide.add], new Set([...GA_OTHER_SIZES, ...GA_AIR_PARTS]));
-            gaTuneStageFamily(s.file, selKey, tv, 'height', 50, 50);
+            gaTuneStageFamily(s.file, selKey, tv, 'height', 45, 45);
             gaTuneStageFamily(s.file, selKey, tv, 'rim', 27, 27);
             gaTuneStageFamily(s.file, selKey, tv, 'wheel', 15, 15);
             gaTuneStageFamily(s.file, selKey, tv, 'spacing', 12, 12);
-            done('Staged Sky-High Lifted 54s (+50 lift, Rim 27, Wheel +15, Wide Track)!');
+            done('Staged Sky-High Lifted 54s (+45 lift, Rim 27, Wheel +15, Wide Track)!');
           } else if (cid === 'redchrome') {
             g.exp = true;
             g.finishes ||= {};

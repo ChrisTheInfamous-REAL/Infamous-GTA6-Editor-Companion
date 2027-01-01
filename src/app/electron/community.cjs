@@ -28,7 +28,7 @@ const ROUTES = {
   report: ({ id, reason }) => ['POST', one(id) + '/report', { reason }],
   dismiss: ({ id }) => ['DELETE', one(id) + '/reports'],
   review: ({ id, status, note }) => ['PATCH', one(id), { status, note }],
-  verify: ({ id, verified }) => ['PATCH', one(id), { verified: verified === true }],
+  verify: ({ id, verified }) => ['PATCH', one(id), { verified: verified === 'broken' ? verified : verified === true }],
   remove: ({ id }) => ['DELETE', one(id)],
   shot: ({ id, n }) => ['GET', one(id) + '/shots/' + Number(n)],
   download: ({ id }) => ['GET', one(id) + '/file'],
